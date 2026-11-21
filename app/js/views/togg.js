@@ -222,7 +222,7 @@ function aracSimdiCard(M) {
         <div class="sm-buyuk"><b>≈ %${num(A.soc)}</b><span>≈ ${num(A.menzil)} km menzil</span></div></div>
       <button class="kr-pill tk-duzen" id="ok-gir">${icon('edit')}Güncelle</button>
     </div>
-    <div class="sm-pil"><i style="width:${Math.max(2, Math.min(100, A.soc)).toFixed(1)}%"></i><b style="left:${A.alt}%"></b></div>
+    <div class="sm-pil"><i style="width:${Math.max(2, Math.min(100, A.soc)).toFixed(1)}%"></i><b style="left:${A.alt}%" data-l="%${A.alt}"></b></div>
     <p class="kr-not">${A.sarjda
       ? (A.cikis ? `Şarjda · ${A.cikis.not} ≈ %${num(A.cikis.soc)}${A.cikis.dolu ? ' (dolmuş olur)' : ''}` : 'Şarjda')
       : `${A.son?.okuma ? `Son okuma ${new Date(A.son.end * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} %${num(A.basSoc)}` : `Son şarj %${num(A.basSoc)}`} · o günden beri ≈ ${num(A.km)} km`}${A.odo ? ` · araç ≈ ${num(A.odo)} km` : ''} · bugün ${num(A.c, 1)} kWh/100 km</p>
@@ -764,7 +764,7 @@ export function renderTogg(el, M, app) {
     </div>
     ${ucCard(M)}
     <div class="card">
-      <div class="card-head"><h2>Şarj oturumları</h2><span class="muted" style="font-size:12px;font-weight:700">${M.sessions.length} kayıt</span></div>
+      <div class="card-head"><h2>Şarj oturumları</h2><span class="muted ses-top">${M.sessions.length} kayıt${M.sessions.length ? ` · <b>${((k) => num(k, k < 100 ? 1 : 0))(M.sessions.reduce((t, s) => t + (Number(s.kwh) || 0), 0))} kWh</b> · <b>${tl(M.sessions.reduce((t, s) => t + (M.sarjTl(s) || 0), 0))}</b>` : ''}</span></div>
       ${M.sessions.length ? `<div class="sess">${list.map((s) => sessItem(M, s)).join('')}</div>` : '<div class="empty">Henüz oturum yok. Şarj başlayınca otomatik görünür.</div>'}
       ${M.sessions.length > 8 ? `<button class="btn ghost" id="more" style="margin-top:10px">${showAll ? 'Daha az göster' : 'Tümünü göster'}</button>` : ''}
     </div>`;

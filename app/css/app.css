@@ -1040,3 +1040,12 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .yp-sure > svg { width: 14px; height: 14px; }
 .yp-sure > span { white-space: normal; overflow: visible; line-height: 1.3; }
 .yp-sure small { white-space: nowrap; }
+
+/* Araç şimdi: %20 eşik çizgisinin küçük etiketi (çubuğun içinde, çizginin sağında) */
+.sm-pil b::after { content: attr(data-l); position: absolute; left: 4px; top: 50%; transform: translateY(-50%); font-size: 7.5px; font-weight: 800;
+  line-height: 1; letter-spacing: .02em; color: #fff; opacity: .75; white-space: nowrap; pointer-events: none; }
+:root[data-theme="light"] .sm-pil b::after { color: rgba(20, 35, 60, .75); }
+
+/* Şarj oturumları başlığı: kayıt · toplam kWh · toplam ₺ */
+.ses-top { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ses-top b { color: var(--text); font-weight: 800; font-variant-numeric: tabular-nums; }

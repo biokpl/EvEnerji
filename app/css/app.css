@@ -1046,6 +1046,6 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
   line-height: 1; letter-spacing: .02em; color: #fff; opacity: .75; white-space: nowrap; pointer-events: none; }
 :root[data-theme="light"] .sm-pil b::after { color: rgba(20, 35, 60, .75); }
 
-/* Şarj oturumları başlığı: kayıt · toplam kWh · toplam ₺ */
+/* Şarj oturumları başlığı: kayıt sayısı · toplam kWh · toplam ₺ */
 .ses-top { font-size: 12px; font-weight: 700; white-space: nowrap; }
 .ses-top b { color: var(--text); font-weight: 800; font-variant-numeric: tabular-nums; }

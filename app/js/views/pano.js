@@ -156,7 +156,7 @@ function kmCard(M) {
         <div class="kmk-buyuk"><b>${yak}${num(ev, 2)}</b><span>₺/km</span></div></div>
       <span class="kr-pill">${icon('car')}LPG'den %${ucuz} ucuz</span>
     </div>
-    <p class="kr-not" style="margin-top:2px">Evde şarj · bu ay ${num(birim, 2)} ₺/kWh · araç ${num(M.aracTuketim, 1)} kWh/100 km${M.ogrenme.model ? '' : M.per100Bat ? ` (son ${num(M.per100Km)} km)` : ' (Trumore)'} · şarj kaybı dahil</p>
+    <p class="kr-not" style="margin-top:2px">Evde şarj · bu ay ${num(birim, 2)} ₺/kWh · araç ${num(M.maliyetTuk, 1)} kWh/100 km${M.ogrenme.model ? (M.t30 != null ? ` (30 gün ort. ${num(M.t30, 0)} °C)` : '') : M.per100Bat ? ` (son ${num(M.per100Km)} km)` : ' (Trumore)'} · şarj kaybı dahil</p>
     <div class="kr-bars">
       ${satir('Togg · Evde', ev, 'var(--ev)', true)}
       ${satir(`Togg · DC (${num(dc, dc % 1 ? 2 : 0)} ₺)`, dcKm, 'var(--home)', false)}

@@ -249,7 +249,18 @@ export function build(raw) {
   const aracTuketim = ogrenme.bugun ?? yedekTuk;                                  // yoksa son sürüşler / Ayarlar
   const per100 = per100Bat ? per100Bat / car.eff : null;                          // geriye uyum: prizden
   // Prizden çekilen kWh/100 km = araç tüketimi ÷ şarj verimi (maliyet hesabı için: şarj kaybı dahil)
-  const per100Duvar = aracTuketim / car.eff;
+  // Maliyet için tüketim: son 30 günün ortalama yol sıcaklığıyla (günlük havaya göre zıplamasın)
+  const t30 = (() => {
+    const v = [];
+    for (let i = 1; i <= 30; i++) {
+      const h = hava[iso(new Date(now.getTime() - i * DAY))];
+      const T = h ? ((h.sabah ?? h.ort) + (h.aksam ?? h.ort)) / 2 : NaN;
+      if (Number.isFinite(T)) v.push(T);
+    }
+    return v.length >= 5 ? v.reduce((a, b) => a + b, 0) / v.length : null;
+  })();
+  const maliyetTuk = ogrenme.model && t30 != null ? ogrenme.model.tahmin(t30) : aracTuketim;
+  const per100Duvar = maliyetTuk / car.eff;
   const per100Tahmini = !per100Bat && !ogrenme.model;
   // Kendi hesaplama modu: girilmemiş yüzde/km öğrenilen modelle doldurulur (öğrenmeye katılmaz)
   if (ogrenme.oto) {
@@ -370,7 +381,7 @@ export function build(raw) {
   return {
     raw, now, y, mi, today, S, t, tNext, durum, projDurum, devices, enabled, home, evs, plugs, winderDev,
     homeMonths, projMonths, evMonths, evTlByMonth, ytd, ytdEst, rate, son30, proj, butce, evYtd, evShare, evProj, evTl, evAvgTl, noEvProj,
-    exceedDate, level, levelText, scenarios, nextYear, kademeAylari, sessions, per100, per100Km, per100Bat, aracTuketim, ogrenme, aracSimdi, hava, carEff: car.eff, per100Duvar, per100Tahmini, menzilOf, histSarj: histSarjlar(y, cap / car.eff), karar, activeSession, covEnd, start, holeStart, holeEnd, estTotal, estMonths, nowDurum,
+    exceedDate, level, levelText, scenarios, nextYear, kademeAylari, sessions, per100, per100Km, per100Bat, aracTuketim, maliyetTuk, t30, ogrenme, aracSimdi, hava, carEff: car.eff, per100Duvar, per100Tahmini, menzilOf, histSarj: histSarjlar(y, cap / car.eff), karar, activeSession, covEnd, start, holeStart, holeEnd, estTotal, estMonths, nowDurum,
     priceNow: birimFiyat(t, projDurum, mi + 1), toggAyBirim,
     sarjTl: (sx) => (sx.kwh || 0) * toggAyBirim(new Date(sx.start * 1000).getMonth()),
     monthTl: projDurum.aylikTl[mi], monthKwh: projMonths[mi],

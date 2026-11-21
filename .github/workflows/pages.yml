@@ -1,4 +1,6 @@
 # app/ klasörünü GitHub Pages'e yayınlar (collector/ yayınlanmaz)
+# Paketleme (build) ve yayın (deploy) ayrı işlerde: aynı işte art arda yapılınca yayın adımı az önce
+# yüklenen paketi bazen henüz göremiyordu ("No artifacts named github-pages were found").
 name: Pages
 on:
   push:
@@ -11,24 +13,22 @@ permissions:
   id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: app
   deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.d.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: app
       - id: d
-        uses: actions/deploy-pages@v4
-        continue-on-error: true
-      # GitHub ara ara "Deployment failed, try again later" veriyor: 30 sn bekleyip bir kez daha dene
-      - if: steps.d.outcome == 'failure'
-        run: sleep 30
-      - if: steps.d.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

@@ -26,3 +26,9 @@ jobs:
           path: app
       - id: d
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+      # GitHub ara ara "Deployment failed, try again later" veriyor: 30 sn bekleyip bir kez daha dene
+      - if: steps.d.outcome == 'failure'
+        run: sleep 30
+      - if: steps.d.outcome == 'failure'
+        uses: actions/deploy-pages@v4

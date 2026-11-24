@@ -22,6 +22,42 @@ function sessItem(M, s) {
   </button>`;
 }
 
+// Dışarıda (DC) şarj satırı: iade bekleniyorsa iade sonrası tutar gösterilir
+function disItem(d) {
+  const t = new Date(d.start * 1000);
+  return `
+  <button class="sess-item dis" data-dis="${esc(d.id)}">
+    <div class="sess-date"><b>${t.getDate()}</b><span>${AY_K[t.getMonth()]}</span></div>
+    <div class="sess-main">
+      <div class="t">${esc(d.yer)} DC · ${GUN_K[t.getDay()]} ${hm(d.start)}</div>
+      <div class="s">${d.iadeBirim ? `${num(d.birim, 2)} → ${num(d.iadeBirim, 2)} ₺ (iade)` : `${num(d.birim, 2)} ₺/kWh${d.odo ? ` · ${num(d.odo)} km` : ''}`}</div>
+    </div>
+    <div class="sess-amt"><b>${num(d.kwh, 1)} kWh</b>${tl(d.tl)}</div>
+  </button>`;
+}
+
+function openDis(M, d, app) {
+  let onay = 0;
+  openSheet(`
+    <h3>${esc(d.yer)} DC şarj</h3>
+    <div class="sh-sub">${new Date(d.start * 1000).toLocaleString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', hour: '2-digit', minute: '2-digit' })}</div>
+    <div class="mini-stats" style="grid-template-columns:1fr 1fr 1fr">
+      <div><b>${num(d.kwh, 2)}</b><span>kWh</span></div>
+      <div><b>${num(d.odenen)}</b><span>ödenen ₺</span></div>
+      <div><b>${num(d.tl)}</b><span>${d.iadeBirim ? 'iade sonrası ₺' : 'net ₺'}</span></div>
+    </div>
+    <div class="btn-row" style="margin-top:14px">
+      <button class="btn ghost" id="cancel">Kapat</button>
+      <button class="btn ghost" id="sil" style="color:var(--bad)">${icon('trash')}Sil</button>
+    </div>`, (sh) => {
+    sh.querySelector('#cancel').onclick = () => closeSheet();
+    sh.querySelector('#sil').onclick = async (e) => {
+      if (!onay) { onay = 1; e.currentTarget.lastChild.textContent = 'Emin misin?'; setTimeout(() => { onay = 0; }, 4000); return; }
+      try { await app.store.patch('settings/dis_sarj', { [d.id]: null }); closeSheet(); toast('Silindi'); } catch { toast('Silinemedi'); }
+    };
+  });
+}
+
 const socVal = (v) => { const x = parseFloat(String(v).replace(',', '.')); return Number.isFinite(x) && x >= 0 && x <= 100 ? Math.round(x) : null; };
 
 // Şarj sürerken: aracın şu anki yüzdesini sor, bu şarjda eklenen kadarını düşüp başlangıç olarak kaydet
@@ -571,18 +607,34 @@ function openOkuma(M, app) {
       <input class="input num" id="ok-y" inputmode="numeric" placeholder="%"></div>
     <div class="field"><div><label for="ok-km">Toplam km</label>${A?.odo ? `<small>Tahmin ≈ ${num(A.odo)} km</small>` : ''}</div>
       <input class="input num" id="ok-km" inputmode="numeric" placeholder="km"></div>
+    <label class="ok-dis"><input type="checkbox" id="ok-dc"><span>Dışarıda (DC) şarj ettim</span></label>
+    <div class="ok-dis-alan" id="ok-dc-alan" hidden>
+      <div class="field"><div><label for="ok-kwh">Şarj edilen kWh</label><small>Birden çok şarj varsa toplamı</small></div>
+        <input class="input num" id="ok-kwh" inputmode="decimal" placeholder="kWh"></div>
+      <div class="field"><div><label for="ok-bf">₺/kWh</label></div>
+        <input class="input num" id="ok-bf" inputmode="decimal" value="${num(Number(M.car.public_tl) || 12, 2)}"></div>
+    </div>
     <div class="btn-row" style="margin-top:14px">
       <button class="btn ghost" id="cancel">Vazgeç</button>
       <button class="btn primary" id="save">${icon('check')}Kaydet</button>
     </div>`, (sh) => {
     sh.querySelector('#cancel').onclick = () => closeSheet();
+    sh.querySelector('#ok-dc').onchange = (e) => { sh.querySelector('#ok-dc-alan').hidden = !e.target.checked; };
     sh.querySelector('#save').onclick = async () => {
       const y = socVal(sh.querySelector('#ok-y').value);
       const km = parseInt(String(sh.querySelector('#ok-km').value).replace(/\D/g, ''), 10);
       if (y == null) return toast('0–100 arası bir yüzde gir');
       if (!(km > 0)) return toast('Toplam km gir');
       const ts = Date.now();
-      try { await app.store.patch('settings/okuma', { [ts]: { soc: y, odo: km, ts } }); closeSheet(); toast('Kaydedildi'); }
+      const dc = sh.querySelector('#ok-dc').checked;
+      const ondalik = (id) => parseFloat(String(sh.querySelector(id).value).replace(/\./g, '').replace(',', '.'));
+      const dkwh = dc ? ondalik('#ok-kwh') : 0, dbf = dc ? ondalik('#ok-bf') : 0;
+      if (dc && !(dkwh > 0)) return toast('Şarj edilen kWh gir');
+      if (dc && !(dbf > 0)) return toast('₺/kWh gir');
+      try {
+        if (dc) await app.store.patch('settings/dis_sarj', { [ts - 1]: { ts: ts - 1, kwh: dkwh, birim: dbf, odo: km, yer: 'DC' } });
+        await app.store.patch('settings/okuma', { [ts]: { soc: y, odo: km, ts, ...(dc ? { dc: true } : {}) } }); closeSheet(); toast('Kaydedildi');
+      }
       catch { toast('Kaydedilemedi'); }
     };
   });
@@ -719,7 +771,11 @@ export function renderTogg(el, M, app) {
   const tlPer100 = M.per100Duvar * M.toggAyBirim(M.mi);   // prizden çekilen enerjinin bu ayki Togg birim maliyetiyle bedeli
   const yak = M.per100Tahmini ? '≈ ' : '';
   const skttCost = M.evYtd * M.t.sktt_tl;
-  const list = showAll ? M.sessions : M.sessions.slice(0, 8);
+  const tum = [...M.sessions.map((x) => ({ t: x.start, h: () => sessItem(M, x) })), ...(M.disSarj || []).map((d) => ({ t: d.start, h: () => disItem(d) }))]
+    .sort((a, b) => b.t - a.t);
+  const list = showAll ? tum : tum.slice(0, 8);
+  const topKwh = M.sessions.reduce((t, x) => t + (Number(x.kwh) || 0), 0) + (M.disSarj || []).reduce((t, d) => t + d.kwh, 0);
+  const topTl = M.sessions.reduce((t, x) => t + (M.sarjTl(x) || 0), 0) + (M.disSarj || []).reduce((t, d) => t + d.tl, 0);
   el.innerHTML = `
     <div class="card hero">
       <div class="row-between" style="position:relative;z-index:1">
@@ -764,14 +820,18 @@ export function renderTogg(el, M, app) {
     </div>
     ${ucCard(M)}
     <div class="card">
-      <div class="card-head"><h2>Şarj oturumları</h2><span class="muted ses-top">${M.sessions.length} kayıt${M.sessions.length ? ` · <b>${((k) => num(k, k < 100 ? 1 : 0))(M.sessions.reduce((t, s) => t + (Number(s.kwh) || 0), 0))} kWh</b> · <b>${tl(M.sessions.reduce((t, s) => t + (M.sarjTl(s) || 0), 0))}</b>` : ''}</span></div>
-      ${M.sessions.length ? `<div class="sess">${list.map((s) => sessItem(M, s)).join('')}</div>` : '<div class="empty">Henüz oturum yok. Şarj başlayınca otomatik görünür.</div>'}
-      ${M.sessions.length > 8 ? `<button class="btn ghost" id="more" style="margin-top:10px">${showAll ? 'Daha az göster' : 'Tümünü göster'}</button>` : ''}
+      <div class="card-head"><h2>Şarj oturumları</h2><span class="muted ses-top">${tum.length} kayıt${tum.length ? ` · <b>${num(topKwh, topKwh < 100 ? 1 : 0)} kWh</b> · <b>${tl(topTl)}</b>` : ''}</span></div>
+      ${tum.length ? `<div class="sess">${list.map((x) => x.h()).join('')}</div>` : '<div class="empty">Henüz oturum yok. Şarj başlayınca otomatik görünür.</div>'}
+      ${tum.length > 8 ? `<button class="btn ghost" id="more" style="margin-top:10px">${showAll ? 'Daha az göster' : 'Tümünü göster'}</button>` : ''}
     </div>`;
 
   el.querySelectorAll('.sess-item').forEach((b) => b.addEventListener('click', () => {
     const s = M.sessions.find((x) => x.sid === b.dataset.sid && x.dev === b.dataset.dev);
     if (s) openSession(M, s, app);
+  }));
+  el.querySelectorAll('.sess-item.dis').forEach((b) => b.addEventListener('click', () => {
+    const d = (M.disSarj || []).find((x) => x.id === b.dataset.dis);
+    if (d) openDis(M, d, app);
   }));
   el.querySelector('#more')?.addEventListener('click', () => { showAll = !showAll; app.refresh(); });
   el.querySelector('#tk-duzen')?.addEventListener('click', () => openTakvim(M, app));

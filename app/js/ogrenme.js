@@ -84,7 +84,7 @@ export function parcalar(sessions, { cap, eff, hedef, hava }) {
   const out = [];
   let A = null, araEk = 0;                                         // A: son bilinen bitiş noktası
   for (const s of sessions) {
-    if (A && s.socStart != null && s.odo) {
+    if (A && !s.kesik && s.socStart != null && s.odo) {          // kesik: arada dışarıda şarj (enerjisi bilinmiyor)
       const km = s.odo - A.odo, dus = A.soc + araEk - s.socStart;
       if (km > 0 && km < 3000 && dus >= 0) {
         const kwh = (dus / 100) * cap;

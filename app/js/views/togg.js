@@ -607,6 +607,7 @@ function openOkuma(M, app) {
       <input class="input num" id="ok-y" inputmode="numeric" placeholder="%"></div>
     <div class="field"><div><label for="ok-km">Toplam km</label>${A?.odo ? `<small>Tahmin ≈ ${num(A.odo)} km</small>` : ''}</div>
       <input class="input num" id="ok-km" inputmode="numeric" placeholder="km"></div>
+    <label class="ok-dis"><input type="checkbox" id="ok-kamp"><span>Araçta bekleme / kamp vardı<small>Bu aralık tüketim öğrenmesine katılmaz</small></span></label>
     <label class="ok-dis"><input type="checkbox" id="ok-dc"><span>Dışarıda (DC) şarj ettim</span></label>
     <div class="ok-dis-alan" id="ok-dc-alan" hidden>
       <div class="field"><div><label for="ok-kwh">Şarj edilen kWh</label><small>Birden çok şarj varsa toplamı</small></div>
@@ -626,14 +627,14 @@ function openOkuma(M, app) {
       if (y == null) return toast('0–100 arası bir yüzde gir');
       if (!(km > 0)) return toast('Toplam km gir');
       const ts = Date.now();
-      const dc = sh.querySelector('#ok-dc').checked;
+      const dc = sh.querySelector('#ok-dc').checked, kamp = sh.querySelector('#ok-kamp').checked;
       const ondalik = (id) => parseFloat(String(sh.querySelector(id).value).replace(/\./g, '').replace(',', '.'));
       const dkwh = dc ? ondalik('#ok-kwh') : 0, dbf = dc ? ondalik('#ok-bf') : 0;
       if (dc && !(dkwh > 0)) return toast('Şarj edilen kWh gir');
       if (dc && !(dbf > 0)) return toast('₺/kWh gir');
       try {
         if (dc) await app.store.patch('settings/dis_sarj', { [ts - 1]: { ts: ts - 1, kwh: dkwh, birim: dbf, odo: km, yer: 'DC' } });
-        await app.store.patch('settings/okuma', { [ts]: { soc: y, odo: km, ts, ...(dc ? { dc: true } : {}) } }); closeSheet(); toast('Kaydedildi');
+        await app.store.patch('settings/okuma', { [ts]: { soc: y, odo: km, ts, ...(dc ? { dc: true } : {}), ...(kamp ? { kamp: true } : {}) } }); closeSheet(); toast('Kaydedildi');
       }
       catch { toast('Kaydedilemedi'); }
     };

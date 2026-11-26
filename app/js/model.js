@@ -223,7 +223,7 @@ export function build(raw) {
   const sirali = [...sessions].sort((a, b) => a.start - b.start);
   // Ara okumalar: şarj beklemeden girilen araç yüzdesi + km (Trumore). Şarjsız bir nokta: hem önceki sürüşü
   // kapatır hem yenisini başlatır; yalnız öğrenmeye ve tahmine katılır (şarj listesine girmez)
-  const okumalar = Object.entries(S.okuma || {}).map(([k, o]) => ({ sid: `okuma-${k}`, okuma: true, kesik: !!o.dc, start: (o.ts || Number(k)) / 1000,
+  const okumalar = Object.entries(S.okuma || {}).map(([k, o]) => ({ sid: `okuma-${k}`, okuma: true, kesik: !!(o.dc || o.kamp), start: (o.ts || Number(k)) / 1000,
     end: (o.ts || Number(k)) / 1000, kwh: 0, odo: Number(o.odo) || null, socStart: Number(o.soc), socEnd: Number(o.soc) }))
     .filter((o) => Number.isFinite(o.socStart) && o.odo);
   const ogrSira = [...sirali, ...okumalar].sort((a, b) => a.start - b.start);

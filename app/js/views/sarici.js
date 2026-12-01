@@ -37,36 +37,87 @@ function plug(x, y, angle) {
   </g>`;
 }
 
-function reel(state) {
-  const spin = state === 'sariyor' ? 'go' : state === 'aciliyor' ? 'rev' : '';
-  const wound = state === 'sarili' ? 1 : state === 'acik' ? 0.15 : 0.55;
-  const rings = Array.from({ length: 6 }, (_, i) => 34 + i * 8).filter((_, i) => i < Math.round(6 * wound) || i === 0);
-  const hang = state === 'acik' || state === 'aciliyor';
-  const rOut = rings[rings.length - 1];
-  // Kablonun ucu ve fiş (ağzı aşağı): sarılıyken kablo makaranın üstünden çıkıp sağda asılı fişe iner,
-  // açıkken makaranın altında sarkar
-  const tail = hang
-    ? `<path d="M105 ${105 + rOut} C 104 170, 128 178, 132 214" fill="none" stroke="var(--cable)" stroke-width="7.5" stroke-linecap="round"/>${plug(132, 214, 90)}`
-    : (() => {
-        // Fiş dik asılı (ağzı aşağı).
-        // Kablonun son kontrol noktası fiş ekseni üzerinde: kablo fişe kırılmadan, eksenine teğet girer.
-        const px = 220, py = 132, a = (90 * Math.PI) / 180, L = 58;
-        const c2x = px - Math.cos(a) * L, c2y = py - Math.sin(a) * L;
-        return `<path d="M105 ${105 - rOut} C 190 ${100 - rOut}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${px} ${py}" fill="none" stroke="var(--cable)" stroke-width="7.5" stroke-linecap="round"/>${plug(px, py, 90)}`;
-      })();
+// Sahne: makara kutunun tam ortasında; kablo sağ üstteki küçük makaradan dikey iner. Her şey tek sayıdan
+// (gösterilen metre) çizilir: makara açısı, sarılı halkalar, kablo boyu ve fiş hep birbiriyle uyumludur.
+const CX = 150, CY = 112, R0 = 34, DR = 8, HALKA = 6;      // makara merkezi, en iç halka, halka aralığı, halka sayısı
+const PX = 250, PY = 34, PR = 11;                           // küçük makara
+const FIS_UST = 66, FIS_ALT = 204;                          // fişin kablo girişi: parkta / en altta
+const FISX = PX + PR;
+const kutup = (a, rr) => [CX + rr * Math.cos((a * Math.PI) / 180), CY + rr * Math.sin((a * Math.PI) / 180)];
+function reel() {
   return `
-  <svg viewBox="-6 -4 268 312" aria-hidden="true" style="--cable:#7cc8f5;--cable-hi:#c4e6fb">
-    <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent2)"/><stop offset="1" stop-color="var(--accent)"/></linearGradient></defs>
-    <circle cx="105" cy="105" r="92" fill="var(--card-hi)" stroke="var(--line)" stroke-width="2"/>
-    <g class="reel-spin ${spin}">
-      ${rings.map((r) => `<circle cx="105" cy="105" r="${r}" fill="none" stroke="var(--cable)" stroke-width="7.5"/><circle cx="105" cy="105" r="${r}" fill="none" stroke="var(--cable-hi)" stroke-width="1.2" stroke-dasharray="3 5" opacity=".8"/>`).join('')}
-      <circle cx="105" cy="105" r="80" fill="none" stroke="url(#rg)" stroke-width="5"/>
-      <circle cx="105" cy="105" r="22" fill="var(--card-solid)" stroke="url(#rg)" stroke-width="4"/>
-      ${[0, 60, 120, 180, 240, 300].map((a) => `<line x1="105" y1="105" x2="${105 + 78 * Math.cos((a * Math.PI) / 180)}" y2="${105 + 78 * Math.sin((a * Math.PI) / 180)}" stroke="url(#rg)" stroke-width="3" opacity=".55"/>`).join('')}
-      <circle cx="105" cy="105" r="6" fill="var(--accent)"/>
+  <svg class="kc-svg" viewBox="0 4 300 290" aria-hidden="true" style="--cable:#7cc8f5;--cable-hi:#d5eefc">
+    <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent2)"/><stop offset="1" stop-color="var(--accent)"/></linearGradient>
+      <radialGradient id="kc-isik"><stop offset="0" stop-color="var(--accent)" stop-opacity=".28"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></radialGradient></defs>
+    <circle class="kc-hale" cx="${CX}" cy="${CY}" r="112" fill="url(#kc-isik)"/>
+    <circle cx="${CX}" cy="${CY}" r="92" fill="var(--card-hi)" stroke="var(--line)" stroke-width="2"/>
+    <g data-k="don">
+      ${Array.from({ length: HALKA }, (_, n) => `<g data-halka="${n}"><circle cx="${CX}" cy="${CY}" r="${R0 + n * DR}" fill="none" stroke="var(--cable)" stroke-width="7.5"/><circle cx="${CX}" cy="${CY}" r="${R0 + n * DR}" fill="none" stroke="var(--cable-hi)" stroke-width="1.2" stroke-dasharray="4 6" opacity=".75"/></g>`).join('')}
+      ${[0, 60, 120, 180, 240, 300].map((a) => { const [x, y] = kutup(a, 84); return `<line x1="${CX}" y1="${CY}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="url(#rg)" stroke-width="4" stroke-linecap="round" opacity=".6"/>`; }).join('')}
+      <circle cx="${CX}" cy="${CY}" r="85" fill="none" stroke="url(#rg)" stroke-width="5"/>
+      <circle cx="${CX}" cy="${CY}" r="22" fill="var(--card-solid)" stroke="url(#rg)" stroke-width="4"/>
+      <circle cx="${CX}" cy="${CY - 13}" r="2.6" fill="var(--accent)"/>
+      <circle cx="${CX}" cy="${CY}" r="6" fill="var(--accent)"/>
     </g>
-    ${tail}
+    <path data-k="kablo" fill="none" stroke="var(--cable)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path data-k="iz" fill="none" stroke="var(--cable-hi)" stroke-width="1.6" stroke-dasharray="7 13" stroke-linecap="round" opacity=".85"/>
+    <g data-k="kmak"><circle cx="${PX}" cy="${PY}" r="${PR - 3}" fill="var(--card-solid)" stroke="url(#rg)" stroke-width="3"/><line x1="${PX - 5}" y1="${PY}" x2="${PX + 5}" y2="${PY}" stroke="var(--accent)" stroke-width="2"/></g>
+    <g data-k="fis">${plug(0, 0, 90)}</g>
   </svg>`;
+}
+
+// Gösterilen metre cihazdan gelen değere yumuşakça yaklaşır; hareket sürerken iki haber arası (0,7 sn) tahminle
+// doldurulur, geri sıçramaz. Ekran yeniden çizilse de kaldığı yerden sürer.
+const G = { mm: null, hedef: 0, yon: 0, t: 0, inis: 5000, kare: 0, son: 0, el: null };
+const azHareket = () => matchMedia('(prefers-reduced-motion: reduce)').matches && document.documentElement.dataset.motion !== 'force';
+
+function sahneCiz() {
+  const q = (k) => G.el.querySelector(`[data-k="${k}"]`);
+  const don = q('don');
+  if (!don) return;
+  const f = Math.max(0, Math.min(1, G.mm / Math.max(G.inis, 1)));
+  const dolu = 1 + (HALKA - 1) * (1 - f);                       // görünen halka (kesirli: en dıştaki solarak çıkar)
+  G.el.querySelectorAll('[data-halka]').forEach((h, n) => h.setAttribute('opacity', Math.max(0, Math.min(1, dolu - n)).toFixed(2)));
+  const rr = R0 + (dolu - 1) * DR;
+  don.setAttribute('transform', `rotate(${((G.mm / 1050) * 540 % 360).toFixed(2)} ${CX} ${CY})`);
+  q('kmak').setAttribute('transform', `rotate(${((G.mm / 69) * 90 % 360).toFixed(2)} ${PX} ${PY})`);
+  // iki dairenin üst ortak dış teğeti
+  const dx = PX - CX, dy = PY - CY, L = Math.hypot(dx, dy), a = Math.atan2(dy, dx) - Math.acos((rr - PR) / L);
+  const n = [Math.cos(a), Math.sin(a)];
+  const x1 = CX + rr * n[0], y1 = CY + rr * n[1], x2 = PX + PR * n[0], y2 = PY + PR * n[1];
+  const fy = FIS_UST + (FIS_ALT - FIS_UST) * f;
+  const d = `M${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)} A${PR} ${PR} 0 0 1 ${FISX} ${PY} L${FISX} ${fy.toFixed(1)}`;
+  q('kablo').setAttribute('d', d); q('iz').setAttribute('d', d);
+  q('iz').setAttribute('stroke-dashoffset', (-(G.mm * 0.17) % 20).toFixed(2));
+  q('fis').setAttribute('transform', `translate(${FISX} ${fy.toFixed(1)})`);
+}
+
+function kareAt(t) {
+  G.kare = 0;
+  if (!G.el?.isConnected) return;
+  const dt = Math.min(0.1, (t - (G.son || t)) / 1000);
+  G.son = t;
+  let h = G.hedef;
+  if (G.yon) {
+    h += G.yon * Math.min((performance.now() - G.t) / 1000, 1.5) * (G.yon > 0 ? 90 : 65);
+    h = G.yon > 0 ? Math.min(Math.max(h, G.mm), Math.max(G.inis, G.hedef)) : Math.max(Math.min(h, G.mm), 0);
+  }
+  G.mm += (h - G.mm) * (1 - Math.exp(-dt * 4));
+  if (!G.yon && Math.abs(h - G.mm) < 1) G.mm = h;
+  sahneCiz();
+  if (G.yon || G.mm !== h) G.kare = requestAnimationFrame(kareAt);
+}
+
+function sahneGuncelle(el, w, online) {
+  const yon = online && w.state === 'aciliyor' ? 1 : online && w.state === 'sariyor' ? -1 : 0;
+  const mm = Math.max(0, w.mm || 0);
+  if (mm !== G.hedef || yon !== G.yon) G.t = performance.now();
+  G.el = el.querySelector('.reel-stage'); G.hedef = mm; G.yon = yon; G.inis = w.inis || 5000;
+  if (G.mm === null || azHareket() || document.hidden) G.mm = mm;
+  if (!G.el) return;
+  G.el.classList.toggle('hareketli', !!yon);
+  sahneCiz();
+  if (!G.kare) { G.son = 0; G.kare = requestAnimationFrame(kareAt); }
 }
 export { reel };
 
@@ -100,7 +151,11 @@ function sonSatir(w) {
 }
 
 function infoLine(w) {
-  return `${w.bilinir ? (w.mm < -24 ? `parkın ${num(-w.mm / 10, 0)} cm üstünde` : `${num(metre(w), 2)} m aşağıda`) : 'konum bilinmiyor'} · iniş ${num(inisM(w), 2)} m · ${ago(w.ts)}`;
+  const eski = Date.now() / 1000 - w.ts > 60 ? ` · ${ago(w.ts)}` : '';
+  if (!w.bilinir) return `<b>–</b><span>konum bilinmiyor${eski}</span>`;
+  if (w.mm < -24) return `<b>${num(-w.mm / 10, 0)} cm</b><span>park noktasının üstünde${eski}</span>`;
+  const m = metre(w);
+  return `<b>${num(m, 2)} m</b><span>${m < 0.05 ? 'kablo yukarıda' : 'kablo aşağıda'} · iniş boyu ${num(inisM(w), 2)} m${eski}</span>`;
 }
 
 export function renderSarici(el, M, app) {
@@ -115,15 +170,15 @@ export function renderSarici(el, M, app) {
   drawn = sig(M);
   el.innerHTML = `
     <div class="card hero">
-      <div class="reel-stage">${reel(online ? (['durdu', 'hata', 'bilinmiyor'].includes(w.state) && w.mm > 300 ? 'acik' : w.state) : 'sarili')}</div>
+      <div class="reel-stage">${reel()}</div>
       <div class="state-pill"><span class="badge ${online ? st.cls : 'mid'}">${icon(online ? st.ic : 'wifi')}${online ? st.t : 'Bağlı değil'}</span>
-        ${online ? `<div class="muted" id="kc-bilgi" style="font-size:12px;margin-top:6px;font-weight:600">${infoLine(w)}</div>
+        ${online ? `<div class="kc-metre" id="kc-bilgi">${infoLine(w)}</div>
         <div class="progress" style="max-width:260px;margin:10px auto 0"><i id="kc-cubuk" style="width:${doluluk(w)}%"></i></div>` : ''}</div>
       ${online && w.hata ? `<div style="position:relative;z-index:1;margin-top:12px">${alertBox('warn', 'alert', 'Hata', esc(w.hata))}</div>` : ''}
-      <div class="btn-grid" style="position:relative;z-index:1;margin-top:14px">
-        <button class="btn ghost" data-a="indir" ${offMove || !w.bilinir || boyunda(w) ? 'disabled' : ''}>${icon('downArrow')}İndir</button>
-        <button class="btn danger" data-a="dur" ${!online ? 'disabled' : ''}>${icon('stop')}Dur</button>
-        <button class="btn primary" data-a="topla" ${offMove || !w.bilinir || (w.state === 'sarili' && w.mm <= 0) ? 'disabled' : ''}>${icon('up')}Topla</button>
+      <div class="kc-dugme">
+        <button class="kc-btn indir" data-a="indir" ${offMove || !w.bilinir || boyunda(w) ? 'disabled' : ''}>${icon('downArrow')}<span>İndir</span></button>
+        <button class="kc-btn topla" data-a="topla" ${offMove || !w.bilinir || (w.state === 'sarili' && w.mm <= 0) ? 'disabled' : ''}>${icon('up')}<span>Topla</span></button>
+        <button class="kc-btn dur ${moving ? 'aktif' : ''}" data-a="dur" ${!online ? 'disabled' : ''}>${icon('stop')}<span>Dur</span></button>
       </div>
       ${neden ? `<div class="hint" style="position:relative;z-index:1;margin-top:8px;text-align:center">${neden}</div>` : ''}
       ${online && !w.bilinir ? `<div style="position:relative;z-index:1;margin-top:12px">${alertBox('warn', 'alert', 'Konum bilinmiyor', 'Adım adım yukarı al, soket yuvaya yanaşınca "Burası park"a bas.')}</div>` : ''}
@@ -131,7 +186,7 @@ export function renderSarici(el, M, app) {
       ${online && zayif(w) ? `<div style="position:relative;z-index:1;margin-top:10px">${alertBox('warn', 'wifi', 'Wi-Fi zayıf', `${num(w.rssi, 0)} dBm: komutlar gecikebilir.`)}</div>` : ''}
     </div>
     ${online ? `<div class="card"><h2>İnce ayar</h2>
-      <div class="btn-grid" style="grid-template-columns:1fr 1fr">
+      <div class="btn-grid kc-adim">
         <button class="btn ghost" data-a="asagi:50" ${offMove ? 'disabled' : ''}>${icon('downArrow')}5 cm sal</button>
         <button class="btn ghost" data-a="yukari:50" ${offMove ? 'disabled' : ''}>${icon('up')}5 cm topla</button>
         <button class="btn ghost" data-a="asagi:200" ${offMove ? 'disabled' : ''}>${icon('downArrow')}20 cm sal</button>
@@ -153,6 +208,8 @@ export function renderSarici(el, M, app) {
     </div>
     ${online ? '' : `<div class="card"><h2>Bağlantı</h2><p class="hint">Kablo çekicinin ESP32 kartı Wi-Fi'ye bağlanınca durumunu buraya yazar.
       ${w.ts > 1.7e9 ? `Son haber: ${ago(w.ts)}.` : 'Henüz haber gelmedi.'} Kart açık ve Wi-Fi'ye bağlıysa birkaç saniye içinde görünür.</p></div>`}`;
+
+  sahneGuncelle(el, w, online);
 
   const send = async (b, action) => {
     if (action !== 'dur') b.disabled = true;
@@ -183,7 +240,8 @@ export function updateSarici(el, M) {
   const w = M.winder;
   if (!isOnline(w)) return true;
   cihazYaniti(w);
-  const b = el.querySelector('#kc-bilgi'); if (b) b.textContent = infoLine(w);
+  sahneGuncelle(el, w, true);
+  const b = el.querySelector('#kc-bilgi'); if (b) b.innerHTML = infoLine(w);
   const c = el.querySelector('#kc-cubuk'); if (c) c.style.width = `${doluluk(w)}%`;
   return true;
 }

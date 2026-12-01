@@ -4,12 +4,12 @@
 import { ago, alertBox, esc, icon, num, toast } from '../ui.js';
 
 const STATES = {
-  sarili: { t: 'Park: soket yuvada', cls: 'good', ic: 'lock' },
+  sarili: { t: 'Park: yukarıda', cls: 'good', ic: 'lock' },
   acik: { t: 'Kablo aşağıda', cls: 'mid', ic: 'plug' },
   sariyor: { t: 'Toplanıyor…', cls: 'mid', ic: 'up' },
   aciliyor: { t: 'İniyor…', cls: 'mid', ic: 'downArrow' },
   durdu: { t: 'Durduruldu', cls: 'mid', ic: 'stop' },
-  bilinmiyor: { t: 'Konum bilinmiyor: önce Topla', cls: 'mid', ic: 'alert' },
+  bilinmiyor: { t: 'Konum bilinmiyor', cls: 'mid', ic: 'alert' },
   hata: { t: 'Hata', cls: 'bad', ic: 'alert' },
 };
 const MOVING = ['sariyor', 'aciliyor'];
@@ -70,16 +70,37 @@ function reel(state) {
 }
 export { reel };
 
-const isOnline = (w) => !!(w?.online && w.ts > 1.7e9 && Date.now() / 1000 - w.ts < 300);
+const isOnline = (w) => !!(w?.online && w.ts > 1.7e9 && Date.now() / 1000 - w.ts < 100);
 const metre = (w) => Math.max(0, w?.mm || 0) / 1000;
 const inisM = (w) => (w?.inis || 0) / 1000;
 const doluluk = (w) => (w.bilinir && inisM(w) ? Math.min(100, (metre(w) / inisM(w)) * 100) : 0);
 // Bu imza değişmedikçe ekran yeniden çizilmez; yalnız metre/çubuk/zaman güncellenir
-const sig = (M) => { const w = M.winder; return JSON.stringify([isOnline(w), w?.state, w?.hata, w?.bilinir, M.evW > 50]); };
+const sig = (M) => { const w = M.winder; return JSON.stringify([isOnline(w), w?.state, w?.hata, w?.bilinir, w?.inis, w?.son, boyunda(w), zayif(w), M.evW > 50]); };
+// iniş boyuna varıldı mı (bir sensör adımı = 4,75 cm pay); wifi -82 dBm altı komutları geciktirir
+const boyunda = (w) => !!(w?.bilinir && w.inis && w.mm >= w.inis - 48);
+const zayif = (w) => (w?.rssi || 0) < -82;
 let drawn = '';
+let cvNo = null;            // cihazın son yanıt numarası: yenisi gelince sonuç ekranda gösterilir
+const OLAGAN = ['tamam', 'iniyor', 'toplanıyor'];
+const SONUC = { tamam: 'tamamlandı', durdu: 'kablo akmadı, durdu', akim: 'motor zorlandı', dur: 'elle durduruldu', makara: 'kablo makarada boşaldı', sure: 'süre aşımı', geri: 'takıldı, gevşeklik geri sarıldı' };
+
+// Pi yalnız "iletildi" der; komutu cihazın kabul edip etmediği winder/state.cv = [no, komut, sonuç] ile gelir
+function cihazYaniti(w) {
+  const cv = w?.cv;
+  if (!Array.isArray(cv)) return;
+  if (cvNo !== null && cv[0] !== cvNo && cv[2] && !OLAGAN.includes(cv[2])) toast(`Cihaz: ${cv[2]}`);
+  cvNo = cv[0];
+}
+
+// Firebase diziyi parça parça da gönderebilir; son = [mm, h1, h2, tepe, sonuç, ort, taban, ms, %]
+function sonSatir(w) {
+  const n = w.son;
+  if (!n || n[4] === '-' || n[7] == null || !(n[7] > 0)) return '';
+  return `Son hareket: ${num(n[0] / 10, 0)} cm · ${num(n[7] / 1000, 1)} sn · ${SONUC[n[4]] || esc(n[4])}`;
+}
 
 function infoLine(w) {
-  return `${w.bilinir ? `${num(metre(w), 2)} m aşağıda` : 'konum bilinmiyor'} · iniş ${num(inisM(w), 2)} m · ${ago(w.ts)}`;
+  return `${w.bilinir ? (w.mm < -24 ? `parkın ${num(-w.mm / 10, 0)} cm üstünde` : `${num(metre(w), 2)} m aşağıda`) : 'konum bilinmiyor'} · iniş ${num(inisM(w), 2)} m · ${ago(w.ts)}`;
 }
 
 export function renderSarici(el, M, app) {
@@ -89,36 +110,44 @@ export function renderSarici(el, M, app) {
   const charging = M.evW > 50;
   const moving = online && MOVING.includes(w.state);
   const offMove = !online || charging || moving;
+  const neden = !online ? '' : charging ? 'Şarj sürerken kablo hareket etmez.' : '';
+  cihazYaniti(w);
   drawn = sig(M);
   el.innerHTML = `
     <div class="card hero">
-      <div class="reel-stage">${reel(online ? w.state : 'sarili')}</div>
+      <div class="reel-stage">${reel(online ? (['durdu', 'hata', 'bilinmiyor'].includes(w.state) && w.mm > 300 ? 'acik' : w.state) : 'sarili')}</div>
       <div class="state-pill"><span class="badge ${online ? st.cls : 'mid'}">${icon(online ? st.ic : 'wifi')}${online ? st.t : 'Bağlı değil'}</span>
         ${online ? `<div class="muted" id="kc-bilgi" style="font-size:12px;margin-top:6px;font-weight:600">${infoLine(w)}</div>
         <div class="progress" style="max-width:260px;margin:10px auto 0"><i id="kc-cubuk" style="width:${doluluk(w)}%"></i></div>` : ''}</div>
       ${online && w.hata ? `<div style="position:relative;z-index:1;margin-top:12px">${alertBox('warn', 'alert', 'Hata', esc(w.hata))}</div>` : ''}
       <div class="btn-grid" style="position:relative;z-index:1;margin-top:14px">
-        <button class="btn ghost" data-a="indir" ${offMove || w.state === 'acik' ? 'disabled' : ''}>${icon('downArrow')}İndir</button>
-        <button class="btn danger" data-a="dur" ${!moving ? 'disabled' : ''}>${icon('stop')}Dur</button>
-        <button class="btn primary" data-a="topla" ${offMove || w.state === 'sarili' ? 'disabled' : ''}>${icon('up')}Topla</button>
+        <button class="btn ghost" data-a="indir" ${offMove || !w.bilinir || boyunda(w) ? 'disabled' : ''}>${icon('downArrow')}İndir</button>
+        <button class="btn danger" data-a="dur" ${!online ? 'disabled' : ''}>${icon('stop')}Dur</button>
+        <button class="btn primary" data-a="topla" ${offMove || !w.bilinir || (w.state === 'sarili' && w.mm <= 0) ? 'disabled' : ''}>${icon('up')}Topla</button>
       </div>
+      ${neden ? `<div class="hint" style="position:relative;z-index:1;margin-top:8px;text-align:center">${neden}</div>` : ''}
+      ${online && !w.bilinir ? `<div style="position:relative;z-index:1;margin-top:12px">${alertBox('warn', 'alert', 'Konum bilinmiyor', 'Adım adım yukarı al, soket yuvaya yanaşınca "Burası park"a bas.')}</div>` : ''}
+      ${online && sonSatir(w) ? `<div class="muted" style="position:relative;z-index:1;font-size:12px;margin-top:10px;text-align:center">${sonSatir(w)}</div>` : ''}
+      ${online && zayif(w) ? `<div style="position:relative;z-index:1;margin-top:10px">${alertBox('warn', 'wifi', 'Wi-Fi zayıf', `${num(w.rssi, 0)} dBm: komutlar gecikebilir.`)}</div>` : ''}
     </div>
     ${online ? `<div class="card"><h2>İnce ayar</h2>
       <div class="btn-grid" style="grid-template-columns:1fr 1fr">
+        <button class="btn ghost" data-a="asagi:50" ${offMove ? 'disabled' : ''}>${icon('downArrow')}5 cm sal</button>
+        <button class="btn ghost" data-a="yukari:50" ${offMove ? 'disabled' : ''}>${icon('up')}5 cm topla</button>
         <button class="btn ghost" data-a="asagi:200" ${offMove ? 'disabled' : ''}>${icon('downArrow')}20 cm sal</button>
         <button class="btn ghost" data-a="yukari:200" ${offMove ? 'disabled' : ''}>${icon('up')}20 cm topla</button>
       </div>
       <div class="field" style="margin-top:6px"><label>İniş boyu (m)<small>Soket şarj ağzına rahat yetişsin, fazlası yerde kalmasın.</small></label>
         <span style="display:flex;gap:8px;align-items:center"><input class="input num" id="kc-inis" inputmode="decimal" placeholder="${num(inisM(w), 2)}" aria-label="İniş boyu (m)">
         <button class="btn sm ghost" id="kc-kaydet">Kaydet</button></span></div>
-      <div class="field"><label>Burası park<small>Soket şu an park kılıfındaysa konumu sıfırlar.</small></label>
-        <button class="btn sm ghost" data-a="burasi_park" ${moving ? 'disabled' : ''}>${icon('lock')}Sıfırla</button></div>
+      <div class="field"><label>Burası park<small>Soket yukarıda, yuvanın ağzındaysa konumu 0 yapar.</small></label>
+        <button class="btn sm ghost" data-a="burasi_park" ${moving || !online ? 'disabled' : ''}>${icon('lock')}Sıfırla</button></div>
     </div>` : ''}
     <div class="card">
       <h2>Güvenlik kuralları</h2>
       <div class="alerts">
         ${alertBox(charging ? 'warn' : 'ok', 'bolt', charging ? 'Şarj sürüyor' : 'Şarj yok', charging ? 'Şarj bitmeden kablo indirilip toplanamaz (Dur her zaman çalışır).' : 'Kablo çekici komut alabilir.')}
-        ${alertBox('info', 'lock', 'Parktayken şarj açılmaz', 'Soket yuvadayken ya da kablo hareket halindeyken Togg prizi uzaktan açılamaz.')}
+        ${alertBox('info', 'lock', 'Parktayken şarj açılmaz', 'Kablo yukarıdayken, hareket halindeyken ya da hatada Togg prizi uzaktan açılamaz.')}
         ${alertBox('info', 'bell', 'Şarj bitince', 'Pi "şarj bitti" bildirimi gönderir; kablo aşağıdaysa buradan tek dokunuşla toplayabilirsin.')}
       </div>
     </div>
@@ -126,10 +155,10 @@ export function renderSarici(el, M, app) {
       ${w.ts > 1.7e9 ? `Son haber: ${ago(w.ts)}.` : 'Henüz haber gelmedi.'} Kart açık ve Wi-Fi'ye bağlıysa birkaç saniye içinde görünür.</p></div>`}`;
 
   const send = async (b, action) => {
-    b.disabled = true;
+    if (action !== 'dur') b.disabled = true;
     try {
       const r = await app.store.command('sarici', action);
-      toast(r.msg || (r.ok ? 'Gönderildi' : 'Başarısız'));
+      toast(r.ok ? (action === 'dur' ? 'Dur komutu gitti' : 'Komut cihaza gitti') : (r.msg || 'Başarısız'));
       if (r.needKey) app.go('ayarlar');
     } catch { toast('Komut gönderilemedi'); }
     app.refresh();
@@ -137,7 +166,8 @@ export function renderSarici(el, M, app) {
   el.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => {
     const a = b.dataset.a;
     if (a === 'indir' && !confirm('Kablo inecek. Altında kimse yok, araç üstü boş mu?')) return;
-    if (a === 'burasi_park' && !confirm('Soket şu an park kılıfında mı? Konum sıfırlanacak.')) return;
+    if (a === 'topla' && !confirm('Soket araçtan çıkarıldı mı? Kablo toplanacak.')) return;
+    if (a === 'burasi_park' && !confirm('Soket şu an yukarıda, yuvanın ağzında mı? Konum 0 sayılacak; yanlışsa Topla kabloyu yarıda bırakır ya da yuvayı zorlar.')) return;
     send(b, a);
   }));
   el.querySelector('#kc-kaydet')?.addEventListener('click', (e) => {
@@ -152,6 +182,7 @@ export function updateSarici(el, M) {
   if (sig(M) !== drawn) return false;
   const w = M.winder;
   if (!isOnline(w)) return true;
+  cihazYaniti(w);
   const b = el.querySelector('#kc-bilgi'); if (b) b.textContent = infoLine(w);
   const c = el.querySelector('#kc-cubuk'); if (c) c.style.width = `${doluluk(w)}%`;
   return true;

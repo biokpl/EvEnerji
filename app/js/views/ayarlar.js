@@ -145,7 +145,7 @@ export function renderAyarlar(el, M, app) {
   const save = async (path, val, msg = 'Kaydedildi') => { try { await st.put(path, val); toast(msg); } catch { toast('Kaydedilemedi (bağlantı?)'); } };
 
   $('#fFoto').onclick = () => $('#fDosya').click();
-  $('#fDosya').onchange = (e) => { const d = e.target.files?.[0]; e.target.value = ''; if (d) faturaEkle(d, M, st); };
+  $('#fDosya').onchange = (e) => { const d = e.target.files?.[0]; e.target.value = ''; if (d) faturaEkle(d, M, st, app); };
   $('#ys').onclick = (e) => { const b = e.target.closest('[data-y]'); if (b) { yearSel = +b.dataset.y; app.refresh(); } };
   $('#saveT').onclick = () => {
     const v = { limit_kwh: n($('#lim').value), normal_tl: n($('#nt').value), sktt_tl: n($('#st').value), kademe_kwh_gun: n($('#ky').value), kademe_kwh_ay: null, kademe2_tl: n($('#k2').value),
@@ -257,7 +257,7 @@ export function renderAyarlar(el, M, app) {
 }
 
 // Fatura fotoğrafı: telefonda oku → değerleri ve kontrol tutarını göster → tek dokunuşla kaydet
-async function faturaEkle(dosya, M, st) {
+async function faturaEkle(dosya, M, st, app) {
   openSheet(`<h3>Fatura okunuyor</h3>
     <div class="sh-sub" id="fDur">Yazı tanıma hazırlanıyor…</div>
     <div class="f-bar"><i id="fBar"></i></div>`, () => {});
@@ -315,7 +315,7 @@ async function faturaEkle(dosya, M, st) {
       try {
         await st.patch(`settings/tariff/${h.yil}`, t);
         await st.patch(`settings/bills/${h.yil}`, { [h.ay]: +h.kwh.toFixed(3) });
-        closeSheet(); toast(`${AYLAR[h.ayIdx]} faturası kaydedildi`);
+        closeSheet(); toast(`${AYLAR[h.ayIdx]} faturası kaydedildi`); setTimeout(() => app.refresh(), 350);
       } catch { e.currentTarget.disabled = false; toast('Kaydedilemedi (bağlantı?)'); }
     };
   });

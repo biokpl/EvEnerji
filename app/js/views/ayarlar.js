@@ -1,5 +1,5 @@
 // Ayarlar: tarife, geçmiş faturalar, uyarılar, araç, kontrol anahtarı, görünüm, dışa aktarım
-import { AY_K, SURUM, downloadFile, esc, icon, num, toast } from '../ui.js';
+import { AYLAR, AY_K, SURUM, closeSheet, downloadFile, esc, icon, num, openSheet, toast } from '../ui.js';
 import { yasalLimit } from '../tariff.js';
 import { cikisYap, girisYap, oturum } from '../auth.js';
 import { bildirimAc, bildirimDurumu } from '../push.js';
@@ -31,6 +31,12 @@ export function renderAyarlar(el, M, app) {
   const esik = (M.S.alerts?.esikler || [70, 85, 95]).join(', ');
   const st = app.store;
   el.innerHTML = `
+    <div class="card fatura-kart">
+      <button class="btn primary" id="fFoto">${icon('camera')}Faturayı fotoğraftan ekle</button>
+      <input type="file" id="fDosya" accept="image/*" hidden>
+      <p class="chart-note" style="margin:8px 2px 0">Fatura ekran görüntüsünü seç: tüketim, son okuma tarihi, birim fiyatlar ve günlük kademe kendiliğinden yazılır. Görüntü telefonda okunur, hiçbir yere gönderilmez.</p>
+    </div>
+
     <div class="card">
       <div class="card-head"><h2>Tarife</h2>
         <div class="seg" id="ys">${[M.y, M.y + 1].map((y) => `<button data-y="${y}" class="${y === yr ? 'on' : ''}">${y}</button>`).join('')}</div></div>
@@ -138,6 +144,8 @@ export function renderAyarlar(el, M, app) {
   const $ = (s) => el.querySelector(s);
   const save = async (path, val, msg = 'Kaydedildi') => { try { await st.put(path, val); toast(msg); } catch { toast('Kaydedilemedi (bağlantı?)'); } };
 
+  $('#fFoto').onclick = () => $('#fDosya').click();
+  $('#fDosya').onchange = (e) => { const d = e.target.files?.[0]; e.target.value = ''; if (d) faturaEkle(d, M, st); };
   $('#ys').onclick = (e) => { const b = e.target.closest('[data-y]'); if (b) { yearSel = +b.dataset.y; app.refresh(); } };
   $('#saveT').onclick = () => {
     const v = { limit_kwh: n($('#lim').value), normal_tl: n($('#nt').value), sktt_tl: n($('#st').value), kademe_kwh_gun: n($('#ky').value), kademe_kwh_ay: null, kademe2_tl: n($('#k2').value),
@@ -246,4 +254,69 @@ export function renderAyarlar(el, M, app) {
     M.sessions.forEach((s) => rows.push([new Date(s.start * 1000).toLocaleString('tr-TR'), s.end ? new Date(s.end * 1000).toLocaleString('tr-TR') : '', num(s.kwh, 3), num(s.tl ?? s.kwh * M.priceNow, 2), s.peak_w ?? '', s.odo ?? '']));
     downloadFile(`togg-sarj-${M.today}.csv`, rows.map((r) => r.join(';')).join('\n'));
   };
+}
+
+// Fatura fotoğrafı: telefonda oku → değerleri ve kontrol tutarını göster → tek dokunuşla kaydet
+async function faturaEkle(dosya, M, st) {
+  openSheet(`<h3>Fatura okunuyor</h3>
+    <div class="sh-sub" id="fDur">Yazı tanıma hazırlanıyor…</div>
+    <div class="f-bar"><i id="fBar"></i></div>`, () => {});
+  const dur = (y, p) => {
+    const a = document.getElementById('fDur'), b = document.getElementById('fBar');
+    if (a) a.textContent = y;
+    if (b && p != null) b.style.width = `${Math.round(p * 100)}%`;
+  };
+  let r, h;
+  try {
+    const { faturaOku, faturaHesap } = await import('../fatura.js');
+    r = await faturaOku(dosya, dur);
+    h = faturaHesap(r);
+  } catch (e) {
+    closeSheet(true);
+    return toast(e?.message || 'Fatura okunamadı', 4000);
+  }
+  if (!h) {
+    closeSheet(true);
+    return openSheet(`<h3>Fatura okunamadı</h3>
+      <div class="sh-sub">Okuma tarihleri, tüketim ya da birim fiyat bulunamadı. Fatura detayının (Fatura Detayı · Okuma Günü · Fatura Tutarı) göründüğü, kırpılmamış bir ekran görüntüsü dene.</div>
+      <div class="btn-row" style="margin-top:14px"><button class="btn ghost" id="fK">Kapat</button></div>`,
+      (sh) => { sh.querySelector('#fK').onclick = () => closeSheet(); });
+  }
+  const T = M.S.tariff?.[h.yil] || {};
+  const tarih = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const satir = (ad, yeni, eski) => `<div class="f-sat"><span>${ad}</span><b>${yeni}</b>${eski != null && eski !== '' ? `<small>şu an ${eski}</small>` : ''}</div>`;
+  const fy = (v) => num(v, 3);
+  closeSheet(true);
+  openSheet(`
+    <h3>${AYLAR[h.ayIdx]} ${h.yil} faturası</h3>
+    <div class="sh-sub">${tarih(r.ilk)} – ${tarih(h.son)} · ${h.gun} gün</div>
+    <div class="f-liste">
+      ${satir(`${AYLAR[h.ayIdx]} tüketimi`, `${num(h.kwh, 1)} kWh`, M.S.bills?.[h.yil]?.[h.ay] != null ? `${num(M.S.bills[h.yil][h.ay], 1)} kWh` : null)}
+      ${satir('Son okuma', tarih(h.son), T.son_okuma ? tarih(T.son_okuma) : null)}
+      ${satir('Normal fiyat', `${fy(h.normal)} ₺`, T.normal_tl ? `${fy(T.normal_tl)} ₺` : null)}
+      ${h.kademe2 ? satir('Kademe üstü', `${fy(h.kademe2)} ₺`, T.kademe2_tl ? `${fy(T.kademe2_tl)} ₺` : null) : ''}
+      ${h.kademeGun ? satir('Günlük kademe', `${h.kademeGun} kWh/gün`, T.kademe_kwh_gun ? `${T.kademe_kwh_gun} kWh/gün` : null) : ''}
+    </div>
+    <div class="f-kontrol ${h.tutarli ? 'iyi' : 'kotu'}">${icon(h.tutarli ? 'check' : 'alert')}<span>${h.tutarli
+      ? `Kontrol: bu değerlerle hesap <b>${num(h.hesap, 2)} ₺</b>, faturada <b>${num(h.tutar, 2)} ₺</b>. Tutuyor.`
+      : `Kontrol tutmadı${h.tutar ? ` (hesap ${num(h.hesap, 2)} ₺, fatura ${num(h.tutar, 2)} ₺)` : ''}. Değerleri karşılaştır; yanlışsa kaydetme.`}</span></div>
+    <p class="chart-note" style="margin:8px 2px 0">Fiyatlar vergiler dahil (faturadaki BTV ve KDV oranıyla).</p>
+    <div class="btn-row" style="margin-top:12px">
+      <button class="btn ghost" id="fIptal">Vazgeç</button>
+      <button class="btn primary" id="fKaydet">${icon('check')}Kaydet</button>
+    </div>`, (sh) => {
+    sh.querySelector('#fIptal').onclick = () => closeSheet();
+    sh.querySelector('#fKaydet').onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      const t = { normal_tl: h.normal };
+      if (h.kademe2) t.kademe2_tl = h.kademe2;
+      if (h.kademeGun) { t.kademe_kwh_gun = h.kademeGun; t.kademe_kwh_ay = null; }
+      if (!T.son_okuma || h.son > T.son_okuma) t.son_okuma = h.son;
+      try {
+        await st.patch(`settings/tariff/${h.yil}`, t);
+        await st.patch(`settings/bills/${h.yil}`, { [h.ay]: +h.kwh.toFixed(3) });
+        closeSheet(); toast(`${AYLAR[h.ayIdx]} faturası kaydedildi`);
+      } catch { e.currentTarget.disabled = false; toast('Kaydedilemedi (bağlantı?)'); }
+    };
+  });
 }

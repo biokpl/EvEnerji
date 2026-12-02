@@ -1075,3 +1075,19 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .ok-dis-alan { margin-top: 6px; }
 .ok-dis span small { display: block; font-size: 11px; font-weight: 600; color: var(--muted); margin-top: 1px; }
 .ok-dis + .ok-dis { margin-top: 8px; }
+
+/* Fatura fotoğrafı: ilerleme çubuğu, okunan değerler, kontrol kutusu */
+.fatura-kart .btn svg { width: 18px; height: 18px; }
+.f-bar { height: 6px; border-radius: 99px; margin-top: 14px; background: color-mix(in srgb, var(--text) 10%, transparent); overflow: hidden; }
+.f-bar i { display: block; height: 100%; width: 0; background: var(--ev); transition: width .3s; }
+.f-liste { display: grid; gap: 2px; margin-top: 10px; }
+.f-sat { display: grid; grid-template-columns: 1fr auto; align-items: baseline; column-gap: 10px; padding: 8px 2px; border-bottom: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.f-sat span { font-size: 13.5px; color: var(--muted); }
+.f-sat b { font-size: 15px; font-variant-numeric: tabular-nums; text-align: right; }
+.f-sat small { grid-column: 2; text-align: right; font-size: 11.5px; color: var(--muted); }
+.f-kontrol { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.4; }
+.f-kontrol svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.f-kontrol.iyi { background: color-mix(in srgb, var(--good, #22c55e) 14%, transparent); }
+.f-kontrol.iyi svg { color: var(--good, #22c55e); }
+.f-kontrol.kotu { background: color-mix(in srgb, var(--bad, #ef4444) 14%, transparent); }
+.f-kontrol.kotu svg { color: var(--bad, #ef4444); }

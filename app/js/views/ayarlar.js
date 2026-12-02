@@ -291,7 +291,7 @@ async function faturaEkle(dosya, M, st) {
     <h3>${AYLAR[h.ayIdx]} ${h.yil} faturası</h3>
     <div class="sh-sub">${tarih(r.ilk)} – ${tarih(h.son)} · ${h.gun} gün</div>
     <div class="f-liste">
-      ${satir(`${AYLAR[h.ayIdx]} tüketimi`, `${num(h.kwh, 1)} kWh`, M.S.bills?.[h.yil]?.[h.ay] != null ? `${num(M.S.bills[h.yil][h.ay], 1)} kWh` : null)}
+      ${satir(`${AYLAR[h.ayIdx]} tüketimi`, `${num(h.kwh, 3)} kWh`, M.S.bills?.[h.yil]?.[h.ay] != null ? `${num(M.S.bills[h.yil][h.ay], 3)} kWh` : null)}
       ${satir('Son okuma', tarih(h.son), T.son_okuma ? tarih(T.son_okuma) : null)}
       ${satir('Normal fiyat', `${fy(h.normal)} ₺`, T.normal_tl ? `${fy(T.normal_tl)} ₺` : null)}
       ${h.kademe2 ? satir('Kademe üstü', `${fy(h.kademe2)} ₺`, T.kademe2_tl ? `${fy(T.kademe2_tl)} ₺` : null) : ''}

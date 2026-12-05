@@ -21,6 +21,7 @@ Firebase düzeni (base_path altında):
 """
 from __future__ import annotations
 
+import collections
 import hashlib
 import hmac
 import json
@@ -37,6 +38,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from pathlib import Path
+
+import requests
 
 from fb import FB
 from meter import JOB_END_S, JOB_RUN_W, DeviceMeter, JobTracker, SessionTracker, day_key, merge_months, next_wait
@@ -56,8 +59,8 @@ log = logging.getLogger("collector")
 
 WINDER_BLOCKS_CHARGE = {"sarili", "sariyor", "aciliyor", "hata"}
 # Kablo çekici komutları (ESP32 winder/cmd {c, v, ts} okur); hareket ettirenler şarj sürerken reddedilir
-WINDER_CMDS = {"indir", "topla", "dur", "asagi", "yukari", "inis", "burasi_park"}
-WINDER_MOVES = {"indir", "topla", "asagi", "yukari"}
+WINDER_CMDS = {"indir", "topla", "dur", "asagi", "yukari", "inis", "burasi_park", "sarim_gevset", "sarim_sar"}
+WINDER_MOVES = {"indir", "topla", "asagi", "yukari", "sarim_gevset", "sarim_sar"}
 OTO_KAPAT_W = 40          # iş bittikten sonra bu gücün altındaysa priz kapatılabilir (Bambu bekleme ~15 W)
 LAN_PORT = 8099           # ev ağı "prizi aç" kapısı (yalnız açar, asla kapatmaz)
 
@@ -145,6 +148,8 @@ class Collector:
         self.jobs: dict[str, JobTracker] = {}   # prizlerde "iş bitti" algılama
         self.settings: dict = {}
         self.winder: dict = {}
+        self.komut_kilit = threading.Lock()
+        self.komut_islenen = collections.deque(maxlen=200)
         self.live: dict[str, Reading] = {}
         self.live_ts: dict[str, float] = {}
         self.used_nonces: dict[str, float] = {}
@@ -608,22 +613,61 @@ class Collector:
             del self.used_nonces[k]
         return True
 
+    def komut_dinle(self):
+        """Kablo çekici komutları beklemesin: Firebase olay akışını dinler, "sarici" komutunu hemen işler.
+        Ölçüm döngüsü (prizler) uzun sürse de Dur gecikmez. Diğer cihaz komutları ana döngüde kalır."""
+        fb = FB.__new__(FB)                    # ana döngünün oturumundan ayrı (requests.Session iş parçacığı güvenli değil)
+        fb.root, fb.auth, fb.s = self.fb.root, self.fb.auth, requests.Session()
+        while self.running:
+            try:
+                with fb.s.get(fb._u("commands"), params=fb.auth, headers={"Accept": "text/event-stream"},
+                              stream=True, timeout=(10, 60)) as r:
+                    r.raise_for_status()
+                    olay = ""
+                    for satir in r.iter_lines(chunk_size=1, decode_unicode=True):
+                        if not self.running:
+                            return
+                        if satir.startswith("event:"):
+                            olay = satir[6:].strip()
+                            if olay in ("cancel", "auth_revoked"):
+                                break
+                        elif satir.startswith("data:") and olay in ("put", "patch"):
+                            d = json.loads(satir[5:]) or {}
+                            yol, veri = (d.get("path") or "/").strip("/"), d.get("data")
+                            if not veri:
+                                continue
+                            kalem = {yol: veri} if yol and "/" not in yol else (veri if not yol else {})
+                            for key, c in kalem.items():
+                                if isinstance(c, dict) and c.get("device") == "sarici" and "sig" in c:
+                                    self.komut_uygula(key, c, fb)
+            except Exception as e:
+                log.warning("Komut akışı koptu: %s", self.fb.redact(e))
+            time.sleep(2)
+
+    def komut_uygula(self, key, c, fb):
+        with self.komut_kilit:                 # akış ve ana döngü aynı komutu iki kez uygulamasın
+            if key in self.komut_islenen:
+                return
+            self.komut_islenen.append(key)
+            gecerli = isinstance(c, dict) and self.verify(c)
+        res = {"ok": False, "ts": int(time.time() * 1000)}
+        try:
+            if not gecerli:
+                res["msg"] = "İmza geçersiz (Ayarlar > Kontrol anahtarı)"
+            else:
+                res.update(self.execute(c["device"], c["action"], fb))
+        except Exception as e:
+            res["msg"] = fb.redact(e) if hasattr(fb, "redact") else str(e)
+        log.info("Komut %s -> %s", c, res)
+        fb.safe(fb.put, f"command_results/{key}", res)
+        fb.safe(fb.delete, f"commands/{key}")
+
     def run_commands(self):
         cmds = self.fb.safe(self.fb.get, "commands") or {}
         for key, c in list(cmds.items()):
-            res = {"ok": False, "ts": int(time.time() * 1000)}
-            try:
-                if not isinstance(c, dict) or not self.verify(c):
-                    res["msg"] = "İmza geçersiz (Ayarlar > Kontrol anahtarı)"
-                else:
-                    res.update(self.execute(c["device"], c["action"]))
-            except Exception as e:
-                res["msg"] = str(e)
-            log.info("Komut %s -> %s", c, res)
-            self.fb.safe(self.fb.put, f"command_results/{key}", res)
-            self.fb.safe(self.fb.delete, f"commands/{key}")
+            self.komut_uygula(key, c, self.fb)
 
-    def execute(self, did: str, action: str) -> dict:
+    def execute(self, did: str, action: str, fb=None) -> dict:
         if did == "bildirim":
             if action != "test":
                 return {"msg": "Geçersiz bildirim komutu"}
@@ -651,7 +695,7 @@ class Collector:
                     lv = self.live.get(cid)
                     if m.get("type") == "ev_sarj" and lv and (lv.w or 0) > 50:
                         return {"msg": "Şarj sürüyor; önce şarjı bitir."}
-            self.fb.put("winder/cmd", {"c": ad, "v": float(deger or 0), "ts": int(time.time() * 1000)})
+            (fb or self.fb).put("winder/cmd", {"c": ad, "v": float(deger or 0), "ts": int(time.time() * 1000)})
             return {"ok": True, "msg": "Kablo çekiciye iletildi"}
         m = self.meta.get(did)
         prov = self.providers.get(did)
@@ -693,6 +737,7 @@ class Collector:
             self.lan_baslat()
         except Exception as e:
             log.warning("Ev ağı kapısı açılamadı: %s", e)
+        threading.Thread(target=self.komut_dinle, daemon=True).start()
         while self.running:
             t0 = time.time()
             if t0 - self.t_meta >= 60:

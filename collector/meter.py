@@ -108,7 +108,9 @@ class SessionTracker:
     def update(self, ts: float, w: float | None, kwh_added: float) -> tuple[str | None, dict | None]:
         """('basladi'|'devam'|'bitti'|None, oturum) döndürür.
         'devam': az önce biten şarj SESSION_RESUME_S içinde yeniden başladı (duraklama / fişi çekip takma),
-        aynı oturum yeniden açıldı."""
+        aynı oturum yeniden açıldı.
+        'iptal': oturum SESSION_MIN_KWH'ten küçük bitti (çok kısa tak-çıkar): kaydı silinmeli; yine de
+        SESSION_RESUME_S içinde şarj başlarsa aynı oturum 'devam' ile geri açılır."""
         st = self.st
         if w is None:
             if st["active"]:
@@ -157,9 +159,9 @@ class SessionTracker:
                 tail = a.pop("tail_w", None)
                 a["full"] = bool(tail is not None and tail < FULL_TAIL_RATIO * a["peak_w"])
                 st["active"], st["low_since"] = None, None
-                if a["kwh"] < SESSION_MIN_KWH:
-                    return None, None
                 st["son"] = dict(a)          # 15 dk içinde yeniden başlarsa devam ettirilir
+                if a["kwh"] < SESSION_MIN_KWH:
+                    return "iptal", a
                 return "bitti", a
         else:
             st["low_since"] = None

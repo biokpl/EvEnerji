@@ -322,7 +322,13 @@ class Collector:
                     self.on_session_start(did, m, sess)
                 elif ev == "devam":
                     log.info("Şarj devam ediyor (kısa ara): %s", sess["id"])
-                    self.fb.safe(self.fb.patch, f"sessions/{did}/{sess['id']}", {"active": True, "end": None, "full": None})
+                    # tam alanlarla: önceki parça çok kısa olup kaydı silindiyse yeniden oluşur; patch girilen km/yüzdeyi korur
+                    self.fb.safe(self.fb.patch, f"sessions/{did}/{sess['id']}",
+                                 {"id": sess["id"], "start": sess["start"], "kwh": round(sess["kwh"], 3),
+                                  "peak_w": sess["peak_w"], "active": True, "end": None, "full": None})
+                elif ev == "iptal":
+                    log.info("Çok kısa şarj sayılmadı (%.3f kWh): %s", sess["kwh"], sess["id"])
+                    self.fb.safe(self.fb.put, f"sessions/{did}/{sess['id']}", None)
                 elif ev == "bitti":
                     self.on_session_end(did, m, sess)
             if did in self.jobs:

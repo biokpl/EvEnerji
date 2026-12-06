@@ -142,6 +142,16 @@ def test_kisa_aradan_sonra_ayni_oturum_devam_eder():
     assert [e for e, _ in olay] == ["basladi", "bitti", "devam", "bitti"]
     assert len({i for _, i in olay}) == 1                             # hep aynı oturum
 
+def test_cok_kisa_tak_cikar_iptal_sonra_ayni_oturum_devam():
+    s = SessionTracker({})
+    t, olay = 1000, []
+    for w in [2000] * 6 + [0] * 60 + [2000] * 20 + [0] * 50:        # kısa tak-çıkar (0,05 kWh altı), 3 dk sonra asıl şarj
+        ev, ses = s.update(t, w, 0.001 if t < 1150 else 0.01); t += 3
+        if ev:
+            olay.append((ev, ses["id"]))
+    assert [e for e, _ in olay] == ["basladi", "iptal", "devam", "bitti"]
+    assert len({i for _, i in olay}) == 1                             # kısa parça asıl şarja katıldı
+
 
 def test_kablo_cekilince_30_sn_de_biter():
     s = SessionTracker({})

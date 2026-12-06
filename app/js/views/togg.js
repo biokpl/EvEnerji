@@ -38,6 +38,8 @@ function disItem(d) {
 
 function openDis(M, d, app) {
   let onay = 0;
+  const alan = (id, ad, v, not = '') => `<div class="field"><div><label for="${id}">${ad}</label>${not ? `<small>${not}</small>` : ''}</div>
+    <input class="input num" id="${id}" inputmode="decimal" value="${v ?? ''}" placeholder="–"></div>`;
   openSheet(`
     <h3>${esc(d.yer)} DC şarj</h3>
     <div class="sh-sub">${new Date(d.start * 1000).toLocaleString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long', hour: '2-digit', minute: '2-digit' })}</div>
@@ -46,17 +48,36 @@ function openDis(M, d, app) {
       <div><b>${num(d.odenen)}</b><span>ödenen ₺</span></div>
       <div><b>${num(d.tl)}</b><span>${d.iadeBirim ? 'iade sonrası ₺' : 'net ₺'}</span></div>
     </div>
+    ${alan('dz-kwh', 'Şarj edilen kWh', d.kwh)}
+    ${alan('dz-bf', '₺/kWh', d.birim)}
+    ${alan('dz-iade', 'İade sonrası ₺/kWh', d.iadeBirim, 'İndirim sonradan iade edilecekse; yoksa boş')}
+    ${alan('dz-km', 'Kilometre', d.odo)}
+    <div class="field"><div><label for="dz-yer">Yer</label></div><input class="input" id="dz-yer" value="${esc(d.yer)}" style="width:130px;text-align:right"></div>
     <div class="btn-row" style="margin-top:14px">
-      <button class="btn ghost" id="cancel">Kapat</button>
-      <button class="btn ghost" id="sil" style="color:var(--bad)">${icon('trash')}Sil</button>
+      <button class="btn ghost" id="sil" style="color:var(--bad)">${icon('trash')}<span>Sil</span></button>
+      <button class="btn primary" id="save">${icon('check')}Kaydet</button>
     </div>`, (sh) => {
-    sh.querySelector('#cancel').onclick = () => closeSheet();
-    sh.querySelector('#sil').onclick = async (e) => {
-      if (!onay) { onay = 1; e.currentTarget.lastChild.textContent = 'Emin misin?'; setTimeout(() => { onay = 0; }, 4000); return; }
+    const $ = (id) => sh.querySelector(id);
+    $('#save').onclick = async () => {
+      const kwh = ondalikSayi($('#dz-kwh').value), birim = ondalikSayi($('#dz-bf').value);
+      const iade = $('#dz-iade').value.trim() ? ondalikSayi($('#dz-iade').value) : null;
+      const km = parseInt(String($('#dz-km').value).replace(/\D/g, ''), 10);
+      if (!(kwh > 0 && kwh < 200)) return toast('kWh 0–200 arası olmalı');
+      if (!(birim > 0 && birim < 50)) return toast('₺/kWh gir');
+      if (iade != null && !(iade > 0 && iade < 50)) return toast('İade fiyatı geçersiz');
+      try {
+        await app.store.patch(`settings/dis_sarj/${d.id}`, { kwh, birim, iade_birim: iade, odo: Number.isFinite(km) && km > 0 ? km : null, yer: $('#dz-yer').value.trim().slice(0, 30) || 'DC' });
+        closeSheet(); toast('Kaydedildi');
+      } catch { toast('Kaydedilemedi'); }
+    };
+    $('#sil').onclick = async (e) => {
+      if (!onay) { onay = 1; const sp = e.currentTarget.querySelector('span'); sp.textContent = 'Emin misin?'; setTimeout(() => { onay = 0; sp.textContent = 'Sil'; }, 4000); return; }
       try { await app.store.patch('settings/dis_sarj', { [d.id]: null }); closeSheet(); toast('Silindi'); } catch { toast('Silinemedi'); }
     };
   });
 }
+
+const ondalikSayi = (v) => { const t = String(v ?? '').trim().replace(/\s/g, '').replace(',', '.'); const x = t ? Number(t) : NaN; return Number.isFinite(x) ? x : NaN; };
 
 const socVal = (v) => { const x = parseFloat(String(v).replace(',', '.')); return Number.isFinite(x) && x >= 0 && x <= 100 ? Math.round(x) : null; };
 
@@ -192,10 +213,16 @@ function openSession(M, s, app) {
       <input class="input" id="note" placeholder="ör. uzun yol öncesi" value="${esc(s.note ?? '')}" style="width:170px">
     </div>
     <div class="btn-row" style="margin-top:14px">
-      <button class="btn ghost" id="cancel">Kapat</button>
+      ${ended ? `<button class="btn ghost" id="sil" style="color:var(--bad)">${icon('trash')}<span>Sil</span></button>` : '<button class="btn ghost" id="cancel">Kapat</button>'}
       <button class="btn primary" id="save">${icon('check')}Kaydet</button>
-    </div>`, (sh) => {
-    sh.querySelector('#cancel').onclick = () => closeSheet();
+    </div>
+    ${ended ? '<p class="chart-note" style="margin:8px 2px 0">Sil: şarj listeden ve şarj hesaplarından çıkar; ölçülen enerji günlük ve aylık tüketimde kalır.</p>' : ''}`, (sh) => {
+    let onay = 0;
+    sh.querySelector('#cancel')?.addEventListener('click', () => closeSheet());
+    sh.querySelector('#sil')?.addEventListener('click', async (e) => {
+      if (!onay) { onay = 1; const sp = e.currentTarget.querySelector('span'); sp.textContent = 'Emin misin?'; setTimeout(() => { onay = 0; sp.textContent = 'Sil'; }, 4000); return; }
+      try { await app.store.put(`settings/sarj_sil/${s.sid}`, Date.now()); closeSheet(); toast('Silindi'); } catch { toast('Silinemedi'); }
+    });
     sh.querySelector('#save').onclick = async () => {
       const odo = parseInt(sh.querySelector('#odo').value.replace(/\D/g, ''), 10);
       const note = sh.querySelector('#note').value.trim();
@@ -628,7 +655,7 @@ function openOkuma(M, app) {
       if (!(km > 0)) return toast('Toplam km gir');
       const ts = Date.now();
       const dc = sh.querySelector('#ok-dc').checked, kamp = sh.querySelector('#ok-kamp').checked;
-      const ondalik = (id) => parseFloat(String(sh.querySelector(id).value).replace(/\./g, '').replace(',', '.'));
+      const ondalik = (id) => ondalikSayi(sh.querySelector(id).value);
       const dkwh = dc ? ondalik('#ok-kwh') : 0, dbf = dc ? ondalik('#ok-bf') : 0;
       if (dc && !(dkwh > 0)) return toast('Şarj edilen kWh gir');
       if (dc && !(dbf > 0)) return toast('₺/kWh gir');
@@ -709,7 +736,7 @@ function kararCard(M) {
   const k = M.karar;
   if (!k) return '';
   const evde = k.evdeKarli;
-  const enBuyuk = Math.max(k.evde, k.dcInd, k.dcTam);
+  const enBuyuk = Math.max(k.evde, k.evdeLimitsiz || 0, k.dcInd, k.dcTam);
   const w = (x) => `${Math.max(0, (x / enBuyuk) * 100).toFixed(1)}%`;
   const evPay = k.H * k.sktt;                              // evde seçeneğinde evin payı (son kaynak)
   const satir = (ad, top, parcalar, soluk) => `
@@ -731,7 +758,8 @@ function kararCard(M) {
     </div>
     <p class="kr-sub">${evde ? "İndirimli DC'ye göre" : 'Evde şarja göre'} yılda <b>≈ ${num(k.fark)} ₺</b> tasarruf</p>
     <div class="kr-bars">
-      ${satir('Evde şarj · limit aşılır', k.evde, [[evPay, 'var(--home)'], [k.evde - evPay, 'var(--ev)']], false)}
+      ${satir('Evde şarj · limit aşılırsa', k.evde, [[evPay, 'var(--home)'], [k.evde - evPay, 'var(--ev)']], false)}
+      ${k.evdeLimitsiz ? satir('Evde şarj · limit aşılmasaydı', k.evdeLimitsiz, [[k.evNormal, 'var(--home)'], [k.evdeLimitsiz - k.evNormal, 'var(--ev)']], true) : ''}
       ${satir(`DC indirimli · ${dcYaz(k.dc)} ₺`, k.dcInd, [[k.evNormal, 'var(--home)'], [k.evHakTl, 'var(--ev)'], [(k.T - k.hak) * k.dc, 'var(--mid)']], false)}
       ${satir(`DC indirimsiz · ${dcYaz(k.dcTamFiyat)} ₺`, k.dcTam, [[k.evNormal, 'var(--home)'], [k.evHakTl, 'var(--ev)'], [(k.T - k.hak) * k.dcTamFiyat, 'var(--mid)']], true)}
       <div class="kr-lg"><span><i style="background:var(--home)"></i>Ev</span><span><i style="background:var(--ev)"></i>Togg evde</span><span><i style="background:var(--mid)"></i>Togg DC</span></div>

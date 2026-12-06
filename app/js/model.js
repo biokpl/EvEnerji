@@ -195,7 +195,8 @@ export function build(raw) {
   // Oturumlar
   const sessions = [];
   for (const d of evs) {
-    for (const [sid, s] of Object.entries(raw.sessions?.[d.id] || {})) sessions.push({ dev: d.id, sid, ...s });
+    // settings/sarj_sil/{sid}: uygulamadan silinen şarj (Pi kaydı durur, listeden ve hesaplardan çıkar)
+    for (const [sid, s] of Object.entries(raw.sessions?.[d.id] || {})) if (!S.sarj_sil?.[sid]) sessions.push({ dev: d.id, sid, ...s });
   }
   sessions.sort((a, b) => b.start - a.start);
 
@@ -296,6 +297,7 @@ export function build(raw) {
     const hak = Math.max(0, Math.min(T, L * 0.95 - H));        // limit içinde kalırken Togg'un evde şarj hakkı (%5 pay)
     const evHak = sum(gunler.map((g, i) => ayMaliyeti(fiyat, (evGun + hak / yil) * g, false, i + 1)));
     const evde = top * sktt;                                    // her yıl son kaynak (bir önceki yıl limiti aştığı için)
+    const evdeLimitsiz = sum(gunler.map((g, i) => ayMaliyeti(fiyat, (evGun + toggGun) * g, false, i + 1)));   // kıyas: limit hiç aşılmasaydı
     const dcIle = (p) => evHak + (T - hak) * p;
     const dcInd = dcIle(dc), dcTamTl = dcIle(dcTam);
     // İlk yıl: limit yıl içinde aşılır, aşılan ayı izleyen 3. aydan son kaynak
@@ -303,7 +305,7 @@ export function build(raw) {
     const ilk = yilDurumu({ ...fiyat, sktt_tl: sktt, onceki_yil_kwh: proj }, ayKwh);
     return {
       yil: Y, L, T, H, top, sktt, dc, dcTamFiyat: dcTam, hak,
-      evde, dcInd, dcTam: dcTamTl, evNormal, evHakTl: evHak - evNormal,
+      evde, evdeLimitsiz, dcInd, dcTam: dcTamTl, evNormal, evHakTl: evHak - evNormal,
       evdeKarli: evde <= dcInd, fark: Math.abs(dcInd - evde),
       toggBirim: (evde - evNormal) / T,                         // limit cezası dahil Togg'un evdeki 1 kWh'si
       esikSktt: dcInd / top,                                    // son kaynak bunu geçerse DC daha ucuz

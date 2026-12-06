@@ -36,6 +36,7 @@ const P = {
   stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
   up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   downArrow: '<path d="M12 5v14M5 12l7 7 7-7"/>',
+  chevron: '<path d="M6 9l6 6 6-6"/>',
   wifi: '<path d="M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>',
@@ -72,7 +73,7 @@ const _AY_EK = [['ta', 'tan'], ['ta', 'tan'], ['ta', 'tan'], ['da', 'dan'], ['ta
 export const ayDa = (i) => `${AYLAR[i]}'${_AY_EK[i][0]}`;
 export const ayDan = (i) => `${AYLAR[i]}'${_AY_EK[i][1]}`;
 // Uygulama sürümü (yayında sw.js CACHE ile aynı tutulur: 'evenerji-v10.5')
-export const SURUM = 'v12.2';
+export const SURUM = 'v12.3';
 export const AY_K =['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 export const GUN_K = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

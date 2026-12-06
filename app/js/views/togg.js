@@ -1,11 +1,30 @@
 // Togg ekranı: yıl özeti, verimlilik, aylık şarj, oturum listesi
 import { axisStyle, colors, mount } from '../charts.js';
+import { build } from '../model.js';
 import { AYLAR, AY_K, GUN_K, closeSheet, dur, esc, hm, icon, kwh, num, openSheet, pct, tl, toast, watt } from '../ui.js';
 import { chargeCard } from './pano.js';
 import { BAKIM_AY, BAKIM_KM, takvim, tkIkon } from '../takvim.js';
 import { HIZLAR, IL, TATIL, YEDEK, planla, yerKoord, yolHavasi, yolMesafesi } from '../yolculuk.js';
 
 let showAll = false;
+let yilSec = null;                 // Togg yıl özeti: seçilen yıl (null = içinde bulunulan yıl)
+let yilOnbellek = null;            // geçmiş yıl modeli: aynı veri ve yıl için yeniden hesaplanmaz
+
+// Verisi olan yıllar: ev şarjları, DC kayıtları, aktarılan geçmiş (en yeni başta)
+function yillar(M) {
+  const set = new Set([M.y]);
+  M.sessions.forEach((x) => set.add(new Date(x.start * 1000).getFullYear()));
+  (M.disSarj || []).forEach((d) => set.add(new Date(d.start * 1000).getFullYear()));
+  Object.keys(M.history?.days || {}).forEach((k) => set.add(Number(k.slice(0, 4))));
+  return [...set].filter((v) => v > 2000 && v <= M.y).sort((a, b) => b - a);
+}
+function yilModeli(M, yil) {
+  if (yil === M.y) return M;
+  if (yilOnbellek?.raw === M.raw && yilOnbellek.yil === yil) return yilOnbellek.M;
+  const Y = build(M.raw, { now: new Date(yil, 11, 31, 23, 59).getTime() });
+  yilOnbellek = { raw: M.raw, yil, M: Y };
+  return Y;
+}
 
 function sessItem(M, s) {
   const d = new Date(s.start * 1000);
@@ -807,37 +826,43 @@ export function renderTogg(el, M, app) {
     el.innerHTML = `<div class="card"><div class="empty">${icon('car')}<br>Araç şarj prizi tanımlı değil.<br>Cihazlar sekmesinden prizin türünü <b>Araç şarjı</b> yap.</div></div>`;
     return;
   }
-  const yearSess = M.sessions.filter((s) => new Date(s.start * 1000).getFullYear() === M.y);
+  const yilList = yillar(M);
+  if (!yilList.includes(yilSec)) yilSec = M.y;
+  const gecmis = yilSec !== M.y;
+  const Y = yilModeli(M, yilSec);                      // geçmiş yılda o yılın sonundaki durum
+  const yearSess = M.sessions.filter((s) => new Date(s.start * 1000).getFullYear() === yilSec);
   // Şarj sayısı: yalnız tek tek kaydı olan şarjlar (eski uygulamanın günlük verisi kWh/₺ toplamına girer, sayıya girmez)
   const n = yearSess.length;
-  const dcYil = (M.disSarj || []).filter((d) => new Date(d.start * 1000).getFullYear() === M.y);
+  const dcYil = (M.disSarj || []).filter((d) => new Date(d.start * 1000).getFullYear() === yilSec);
   const dcKwh = dcYil.reduce((t, d) => t + d.kwh, 0), dcTl = dcYil.reduce((t, d) => t + d.tl, 0);
-  const topYilKwh = M.evYtd + dcKwh, topYilTl = M.evTl + dcTl, topN = n + dcYil.length;
+  const topYilKwh = Y.evYtd + dcKwh, topYilTl = Y.evTl + dcTl, topN = n + dcYil.length;
   const avg = topN ? (yearSess.reduce((t, x) => t + (Number(x.kwh) || 0), 0) + dcKwh) / topN : 0;   // kayıtlı şarjların ortalaması
-  const tlPer100 = M.per100Duvar * M.toggAyBirim(M.mi);   // prizden çekilen enerjinin bu ayki Togg birim maliyetiyle bedeli
+  const tlPer100 = Y.per100Duvar * Y.toggAyBirim(Y.mi);   // prizden çekilen enerjinin bu ayki Togg birim maliyetiyle bedeli
   const yak = M.per100Tahmini ? '≈ ' : '';
   const skttCost = M.evYtd * M.t.sktt_tl;
-  const tum = [...M.sessions.map((x) => ({ t: x.start, h: () => sessItem(M, x) })), ...(M.disSarj || []).map((d) => ({ t: d.start, h: () => disItem(d) }))]
+  const tum = [...yearSess.map((x) => ({ t: x.start, h: () => sessItem(M, x) })), ...dcYil.map((d) => ({ t: d.start, h: () => disItem(d) }))]
     .sort((a, b) => b.t - a.t);
   const list = showAll ? tum : tum.slice(0, 8);
-  const topKwh = M.sessions.reduce((t, x) => t + (Number(x.kwh) || 0), 0) + (M.disSarj || []).reduce((t, d) => t + d.kwh, 0);
-  const topTl = M.sessions.reduce((t, x) => t + (M.sarjTl(x) || 0), 0) + (M.disSarj || []).reduce((t, d) => t + d.tl, 0);
+  const topKwh = yearSess.reduce((t, x) => t + (Number(x.kwh) || 0), 0) + dcKwh;
+  const topTl = yearSess.reduce((t, x) => t + (M.sarjTl(x) || 0), 0) + dcTl;
   el.innerHTML = `
     <div class="card hero">
       <div class="row-between" style="position:relative;z-index:1">
-        <div><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase">${M.y} şarjı</div>
+        <div>${yilList.length > 1
+          ? `<div class="yil-sec"><select id="yil-sec" aria-label="Yıl seç">${yilList.map((v) => `<option value="${v}"${v === yilSec ? ' selected' : ''}>${v} şarjı</option>`).join('')}</select></div>`
+          : `<div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase">${M.y} şarjı</div>`}
           <div style="font-size:34px;font-weight:800;letter-spacing:-.03em" class="num">${num(topYilKwh)} <small class="muted" style="font-size:15px">kWh</small></div>
           <div class="muted" style="font-weight:700">${tl(topYilTl, 0)}${topN ? ` · ${topN} şarj<br>ort. ${kwh(avg, 1)}` : ''}</div>
-          ${dcYil.length ? `<div class="yil-ayrim"><span><i style="background:var(--ev)"></i>Ev ${n} · ${num(M.evYtd)} kWh · ${tl(M.evTl, 0)}</span><span><i style="background:var(--mid)"></i>DC ${dcYil.length} · ${num(dcKwh)} kWh · ${tl(dcTl, 0)}</span></div>` : ''}</div>
+          ${dcYil.length ? `<div class="yil-ayrim"><span><i style="background:var(--ev)"></i>Ev ${n} · ${num(Y.evYtd)} kWh · ${tl(Y.evTl, 0)}</span><span><i style="background:var(--mid)"></i>DC ${dcYil.length} · ${num(dcKwh)} kWh · ${tl(dcTl, 0)}</span></div>` : ''}</div>
         <div class="car-wrap"><img class="car-img" src="img/t10x.webp" alt="Togg T10X" width="160" height="83"></div>
       </div>
-      <div class="share-bar" style="position:relative;z-index:1" aria-label="Togg payı ${pct(M.evShare * 100)}">
-        <i style="width:${M.evShare * 100}%;background:var(--ev)"></i><i style="flex:1;background:var(--home)"></i></div>
-      <div class="legend" style="position:relative;z-index:1"><span><i style="background:var(--ev)"></i>Togg ${pct(M.evShare * 100)}</span><span><i style="background:var(--home)"></i>Evin geri kalanı</span></div>
+      <div class="share-bar" style="position:relative;z-index:1" aria-label="Togg payı ${pct(Y.evShare * 100)}">
+        <i style="width:${Y.evShare * 100}%;background:var(--ev)"></i><i style="flex:1;background:var(--home)"></i></div>
+      <div class="legend" style="position:relative;z-index:1"><span><i style="background:var(--ev)"></i>Togg ${pct(Y.evShare * 100)}</span><span><i style="background:var(--home)"></i>Evin geri kalanı</span></div>
       <div class="trio">
-        <div><b>${yak}${num(M.maliyetTuk, 1)}</b><span>kWh/100 km</span><small class="tri-not">${M.ogrenme.model ? (M.t30 != null ? `30 gün · ${num(M.t30, 0)} °C` : `${num(M.ogrenme.bugunT ?? 18, 0)} °C · öğrenilen`) : M.per100Bat ? `Son ${num(M.per100Km)} km` : 'Trumore ort.'}</small></div>
+        <div><b>${yak}${num(Y.maliyetTuk, 1)}</b><span>kWh/100 km</span><small class="tri-not">${gecmis ? `Aralık ${yilSec}` : M.ogrenme.model ? (M.t30 != null ? `30 gün · ${num(M.t30, 0)} °C` : `${num(M.ogrenme.bugunT ?? 18, 0)} °C · öğrenilen`) : M.per100Bat ? `Son ${num(M.per100Km)} km` : 'Trumore ort.'}</small></div>
         <div><b>${yak}${num(tlPer100, 0)}</b><span>₺/100 km</span><small class="tri-not">Masraf · ${num(tlPer100 / 100, 2)} ₺/km</small></div>
-        <div><b>≈ ${num(M.evProj)}</b><span>Yıl Sonu kWh</span><small class="tri-not">Beklenen Toplam</small></div>
+        ${gecmis ? `<div><b>${num(Y.evYtd)}</b><span>Ev Şarjı kWh</span><small class="tri-not">${yilSec} Toplamı</small></div>` : `<div><b>≈ ${num(M.evProj)}</b><span>Yıl Sonu kWh</span><small class="tri-not">Beklenen Toplam</small></div>`}
       </div>
     </div>
     ${aracSimdiCard(M)}
@@ -880,6 +905,7 @@ export function renderTogg(el, M, app) {
     const d = (M.disSarj || []).find((x) => x.id === b.dataset.dis);
     if (d) openDis(M, d, app);
   }));
+  el.querySelector('#yil-sec')?.addEventListener('change', (e) => { yilSec = Number(e.target.value); showAll = false; app.refresh(); });
   el.querySelector('#more')?.addEventListener('click', () => { showAll = !showAll; app.refresh(); });
   el.querySelector('#tk-duzen')?.addEventListener('click', () => openTakvim(M, app));
   el.querySelector('#ok-gir')?.addEventListener('click', () => openOkuma(M, app));

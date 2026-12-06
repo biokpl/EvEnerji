@@ -24,8 +24,9 @@ export function monthsOf(raw, id, y) {
   return Array.from({ length: 12 }, (_, i) => Number(m[`${y}-${String(i + 1).padStart(2, '0')}`] || 0));
 }
 
-export function build(raw) {
-  const now = new Date();
+// opts.now: geçmiş bir yılın özeti için o yılın son anı (Togg yıl seçimi); verilmezse şimdi
+export function build(raw, opts = {}) {
+  const now = opts.now ? new Date(opts.now) : new Date();
   const y = now.getFullYear();
   const mi = now.getMonth();
   const today = iso(now);

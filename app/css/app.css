@@ -186,11 +186,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .kpi .k-val small { font-size: 14px; color: var(--muted); font-weight: 700; margin-left: 2px; }
 .kpi .k-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-weight: 600; }
 .kpi.charging { border-color: color-mix(in srgb, var(--ev) 45%, transparent); }
+/* Şarj sürerken çerçevenin etrafında dönen ışın (açı @property ile canlandırılır; evre saate bağlı, yeniden çizimde atlamaz) */
+@property --isin { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
 .kpi.charging::before {
-  content: ''; position: absolute; inset: auto 0 0 0; height: 3px;
-  background: linear-gradient(90deg, transparent, var(--ev), transparent); background-size: 50% 100%;
-  background-repeat: no-repeat; animation: akis 1.6s linear infinite;
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 2px; pointer-events: none;
+  background: conic-gradient(from var(--isin), transparent 0 62%, color-mix(in srgb, var(--ev) 25%, transparent) 76%,
+    var(--ev) 90%, #fff 93%, var(--ev) 95%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  filter: drop-shadow(0 0 4px var(--ev));
+  animation: isin-don 3s linear infinite; animation-delay: var(--id, 0s);
 }
+@keyframes isin-don { to { --isin: 360deg; } }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="force"]) .kpi.charging::before { animation: none; } }
 @keyframes akis { from { background-position: -50% 0; } to { background-position: 150% 0; } }
 .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--ev); box-shadow: 0 0 0 0 var(--ev); animation: pulse 1.6s infinite; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ev) 60%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } }

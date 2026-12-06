@@ -184,7 +184,7 @@ function kpis(M) {
       <div class="k-val" data-live="homeW">${M.home ? wHtml(M.homeW) : '–'}</div>
       <div class="k-sub">${M.home ? `Bugün <span data-live="todayHome">${kwh(M.todayHome)}</span>` : 'Şalter bağlanınca canlı'}</div>
     </div>
-    <div class="kpi ${charging ? 'charging' : ''}" data-go="togg" data-live-cls="evKpi">
+    <div class="kpi ${charging ? 'charging' : ''}" data-go="togg" data-live-cls="evKpi" style="--id:-${(Date.now() % 3000) / 1000}s">
       <div class="k-label">${charging ? '<span class="pulse"></span>' : icon('car')}Togg</div>
       <div class="k-val" data-live="evW">${evDurum(M)}</div>
       <div class="k-sub">Bugün <span data-live="todayEv">${kwh(M.todayEv)}</span></div>

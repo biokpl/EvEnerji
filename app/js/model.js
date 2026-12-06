@@ -163,7 +163,9 @@ export function build(raw, opts = {}) {
   const evTl = sum(evTlByMonth);
   const evAvgTl = evYtd > 0 ? evTl / evYtd : 0;
   const evShare = proj > 0 ? Math.min(1, sum(evMonths.map((k, i) => Math.min(k, projMonths[i]))) / sum(projMonths.slice(0, mi + 1))) : 0;
-  const evProj = proj * evShare;
+  // Togg yıl sonu: bugüne kadarki ev şarjı + kalan günler × son 60 günün günlük şarjı (pay oranı bu ayın
+  // gelecek günlerini Togg'a vermiyordu → aralıkta 'yıl sonu' bugünkü toplama eşit çıkıyordu)
+  const evProj = Math.min(proj, evYtd + toggGun60 * Math.max(0, remain));
   const noEvProj = proj - evProj;
   // Togg'un evi yüksek kademeye taşıdığı aylar
   const kademeAylari = homeMonths.map((h, i) => { const k = kademeSiniri(t, i + 1); return k > 0 && h > k && h - evMonths[i] <= k ? i : -1; }).filter((i) => i >= 0);

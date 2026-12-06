@@ -1091,3 +1091,10 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .f-kontrol.iyi svg { color: var(--good, #22c55e); }
 .f-kontrol.kotu { background: color-mix(in srgb, var(--bad, #ef4444) 14%, transparent); }
 .f-kontrol.kotu svg { color: var(--bad, #ef4444); }
+
+/* İç cam paneller: canlı bulanıklık yok. Kart zaten bulanıklaştırıyor; iç içe backdrop-filter Android Chrome'da
+   kaydırırken titriyordu. Arkada yalnız yumuşak ışıma olduğundan aynı görünüm sabit tonla veriliyor. */
+.kr-cam, .hero.isilti .flow-strip, .hero.isilti .trio div {
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  background: linear-gradient(135deg, rgba(220, 232, 250, .13), rgba(220, 232, 250, .055) 45%, rgba(220, 232, 250, .1)); }
+:root[data-theme="light"] .kr-cam { background: linear-gradient(160deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.48)); }

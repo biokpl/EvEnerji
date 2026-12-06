@@ -738,6 +738,7 @@ function kararCard(M) {
   const evde = k.evdeKarli;
   const enBuyuk = Math.max(k.evde, k.evdeLimitsiz || 0, k.dcInd, k.dcTam);
   const w = (x) => `${Math.max(0, (x / enBuyuk) * 100).toFixed(1)}%`;
+  const asildi = M.exceedDate === 'gecti';                 // bu yılın limiti aşıldıysa şu an zaten son kaynak
   const evPay = k.H * k.sktt;                              // evde seçeneğinde evin payı (son kaynak)
   const satir = (ad, top, parcalar, soluk) => `
     <div class="kr-row${soluk ? ' soluk' : ''}"><span>${ad}</span><b>≈ ${num(top)} ₺</b></div>
@@ -749,6 +750,17 @@ function kararCard(M) {
     : 'Bu tempoyla limit aşılmıyor';
   const ilerleme = Math.min(100, (k.sktt / k.esikSktt) * 100);
   const dcYaz = (v) => num(v, v % 1 ? 2 : 0);
+  // 1 kWh fiyatları (ev: prizden, kayıp dahil → 100 km için duvar tüketimi; DC: kWh doğrudan bataryaya ≈ araç tüketimi)
+  const suan = M.toggAyBirim(M.mi);
+  const bfSatirlar = [
+    ...(asildi ? [] : [{ ad: 'Evde · şu an', b: suan, km: suan * M.per100Duvar, ic: 'home', c: 'var(--ev)' }]),
+    { ad: asildi ? 'Evde · şu an (limit aşıldı)' : 'Evde · limit aşılırsa', b: k.toggBirim, km: k.toggBirim * M.per100Duvar, ic: 'home', c: 'var(--bad)' },
+    { ad: 'DC indirimli', b: k.dc, km: (k.dc * M.maliyetTuk), ic: 'bolt', c: 'var(--mid)' },
+    { ad: 'DC indirimsiz', b: k.dcTamFiyat, km: (k.dcTamFiyat * M.maliyetTuk), ic: 'bolt', c: 'var(--mid)', soluk: true },
+  ];
+  const enUcuz = Math.min(...bfSatirlar.map((r) => r.km));
+  bfSatirlar.forEach((r) => { r.ucuz = r.km === enUcuz; });
+  const bfMax = Math.max(...bfSatirlar.map((r) => r.b));
   return `
   <div class="card karar ${evde ? 'evde' : 'dc'}">
     <div class="kr-head">
@@ -758,21 +770,24 @@ function kararCard(M) {
     </div>
     <p class="kr-sub">${evde ? "İndirimli DC'ye göre" : 'Evde şarja göre'} yılda <b>≈ ${num(k.fark)} ₺</b> tasarruf</p>
     <div class="kr-bars">
-      ${satir('Evde şarj · limit aşılırsa', k.evde, [[evPay, 'var(--home)'], [k.evde - evPay, 'var(--ev)']], false)}
-      ${k.evdeLimitsiz ? satir('Evde şarj · limit aşılmasaydı', k.evdeLimitsiz, [[k.evNormal, 'var(--home)'], [k.evdeLimitsiz - k.evNormal, 'var(--ev)']], true) : ''}
+      ${asildi
+        ? satir('Evde şarj · şu an (limit aşıldı)', k.evde, [[evPay, 'var(--home)'], [k.evde - evPay, 'var(--ev)']], false)
+        : `${k.evdeLimitsiz ? satir('Evde şarj · şu an', k.evdeLimitsiz, [[k.evNormal, 'var(--home)'], [k.evdeLimitsiz - k.evNormal, 'var(--ev)']], false) : ''}
+      ${satir('Evde şarj · limit aşılırsa', k.evde, [[evPay, 'var(--home)'], [k.evde - evPay, 'var(--ev)']], false)}`}
       ${satir(`DC indirimli · ${dcYaz(k.dc)} ₺`, k.dcInd, [[k.evNormal, 'var(--home)'], [k.evHakTl, 'var(--ev)'], [(k.T - k.hak) * k.dc, 'var(--mid)']], false)}
       ${satir(`DC indirimsiz · ${dcYaz(k.dcTamFiyat)} ₺`, k.dcTam, [[k.evNormal, 'var(--home)'], [k.evHakTl, 'var(--ev)'], [(k.T - k.hak) * k.dcTamFiyat, 'var(--mid)']], true)}
       <div class="kr-lg"><span><i style="background:var(--home)"></i>Ev</span><span><i style="background:var(--ev)"></i>Togg evde</span><span><i style="background:var(--mid)"></i>Togg DC</span></div>
     </div>
     <div class="kr-cam">
-      <div class="kr-lbl">Togg'un 1 kWh maliyeti</div>
-      <div class="kr-olcek">
-        <div class="kr-iz"></div>
-        <div class="kr-im ana" style="left:${pos(k.toggBirim)}"><span>Evde ${num(k.toggBirim, 1)}</span></div>
-        <div class="kr-im alt" style="left:${pos(k.dc)}"><span>DC ${dcYaz(k.dc)}</span></div>
-        <div class="kr-im alt soluk" style="left:${pos(k.dcTamFiyat)}"><span>${dcYaz(k.dcTamFiyat)}</span></div>
-      </div>
-      <p class="kr-not">Evdeki maliyete limit aşımı yüzünden evin zamlı faturası da dahil</p>
+      <div class="kr-row" style="margin-top:0"><span class="kr-lbl">Togg'un 1 kWh maliyeti</span><span class="kr-not" style="margin:0">100 km ≈</span></div>
+      <div class="bf-liste">${bfSatirlar.map((r) => `
+        <div class="bf-sat${r.ucuz ? ' ucuz' : ''}${r.soluk ? ' soluk' : ''}" style="--c:${r.c}">
+          <span class="bf-ic">${icon(r.ic)}</span>
+          <div class="bf-orta"><div class="bf-ad">${r.ad}${r.ucuz ? '<em>en ucuz</em>' : ''}</div>
+            <div class="bf-cubuk"><i style="width:${Math.max(4, (r.b / bfMax) * 100).toFixed(1)}%"></i></div></div>
+          <div class="bf-deg"><b>${num(r.b, 2)} ₺</b><small>${num(r.km)} ₺</small></div>
+        </div>`).join('')}</div>
+      <p class="kr-not">Ev fiyatı prizden ölçülür, şarj kaybı dahil${asildi ? '' : '; "limit aşılırsa" evin zamlı faturasını da Togg\'a yükler'}. 100 km: araç ${num(M.maliyetTuk, 1)} kWh/100 km.</p>
       <div class="kr-ayrac"></div>
       <div class="kr-row"><span>${icon('trend')} Karar değişir</span><span class="kr-not" style="margin:0">son kaynak fiyatı</span></div>
       <div class="kr-esik"><b>${num(k.sktt, 2)} ₺</b><span>→</span><b class="hedef">${num(k.esikSktt, 2)} ₺</b></div>
@@ -795,7 +810,10 @@ export function renderTogg(el, M, app) {
   const yearSess = M.sessions.filter((s) => new Date(s.start * 1000).getFullYear() === M.y);
   // Şarj sayısı: Pi'nin kaydettikleri + eski uygulamanın günlük verisinden çıkarılanlar (≈)
   const n = yearSess.length + (M.histSarj || 0);
-  const avg = n ? M.evYtd / n : 0;
+  const dcYil = (M.disSarj || []).filter((d) => new Date(d.start * 1000).getFullYear() === M.y);
+  const dcKwh = dcYil.reduce((t, d) => t + d.kwh, 0), dcTl = dcYil.reduce((t, d) => t + d.tl, 0);
+  const topYilKwh = M.evYtd + dcKwh, topYilTl = M.evTl + dcTl, topN = n + dcYil.length;
+  const avg = topN ? topYilKwh / topN : 0;
   const nYak = M.histSarj ? '≈ ' : '';
   const tlPer100 = M.per100Duvar * M.toggAyBirim(M.mi);   // prizden çekilen enerjinin bu ayki Togg birim maliyetiyle bedeli
   const yak = M.per100Tahmini ? '≈ ' : '';
@@ -809,8 +827,9 @@ export function renderTogg(el, M, app) {
     <div class="card hero">
       <div class="row-between" style="position:relative;z-index:1">
         <div><div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase">${M.y} şarjı</div>
-          <div style="font-size:34px;font-weight:800;letter-spacing:-.03em" class="num">${num(M.evYtd)} <small class="muted" style="font-size:15px">kWh</small></div>
-          <div class="muted" style="font-weight:700">${tl(M.evTl, 0)}${n ? ` · ${nYak}${n} şarj<br>ort. ${kwh(avg, 1)}` : ''}</div></div>
+          <div style="font-size:34px;font-weight:800;letter-spacing:-.03em" class="num">${num(topYilKwh)} <small class="muted" style="font-size:15px">kWh</small></div>
+          <div class="muted" style="font-weight:700">${tl(topYilTl, 0)}${topN ? ` · ${nYak}${topN} şarj<br>ort. ${kwh(avg, 1)}` : ''}</div>
+          ${dcYil.length ? `<div class="yil-ayrim"><span><i style="background:var(--ev)"></i>Ev ${nYak}${n} · ${num(M.evYtd)} kWh · ${tl(M.evTl, 0)}</span><span><i style="background:var(--mid)"></i>DC ${dcYil.length} · ${num(dcKwh)} kWh · ${tl(dcTl, 0)}</span></div>` : ''}</div>
         <div class="car-wrap"><img class="car-img" src="img/t10x.webp" alt="Togg T10X" width="160" height="83"></div>
       </div>
       <div class="share-bar" style="position:relative;z-index:1" aria-label="Togg payı ${pct(M.evShare * 100)}">

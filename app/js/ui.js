@@ -73,7 +73,7 @@ const _AY_EK = [['ta', 'tan'], ['ta', 'tan'], ['ta', 'tan'], ['da', 'dan'], ['ta
 export const ayDa = (i) => `${AYLAR[i]}'${_AY_EK[i][0]}`;
 export const ayDan = (i) => `${AYLAR[i]}'${_AY_EK[i][1]}`;
 // Uygulama sürümü (yayında sw.js CACHE ile aynı tutulur: 'evenerji-v10.5')
-export const SURUM = 'v12.5';
+export const SURUM = 'v12.6';
 export const AY_K =['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 export const GUN_K = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -149,9 +149,11 @@ export function closeSheet(instant = false) {
   if (!sheetEls) return;
   const { bg, sh } = sheetEls;
   sheetEls = null;
-  if (instant) { bg.remove(); sh.remove(); return; }
+  // Kapanınca haber ver: pencere açıkken gelen veri ekranı yenilemiyordu (yazılan silinmesin diye); şimdi yenilensin
+  const haber = () => window.dispatchEvent(new Event('sheet-kapandi'));
+  if (instant) { bg.remove(); sh.remove(); setTimeout(haber, 0); return; }
   bg.classList.remove('open'); sh.classList.remove('open');
-  setTimeout(() => { bg.remove(); sh.remove(); }, 320);
+  setTimeout(() => { bg.remove(); sh.remove(); haber(); }, 320);
 }
 export const sheetOpen = () => !!sheetEls;
 

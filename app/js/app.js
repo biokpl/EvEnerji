@@ -48,6 +48,8 @@ function hashOku() {
 }
 let current = (hashOku() in VIEWS) ? location.hash.slice(1) : 'pano';
 let otomatikSoruldu = false;
+// Pencere kapanınca: açıkken gelip ertelenen yenilemeyi yap (veri aynıysa refresh kendisi atlar)
+window.addEventListener('sheet-kapandi', () => refresh({ silent: true }));
 // Uygulama arka plandan öne gelince (telefonu açıp uygulamaya dönünce) bekleyen kayıt yeniden sorulur
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { otomatikSoruldu = false; setTimeout(kayitSor, 1500); }

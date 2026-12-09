@@ -1132,3 +1132,11 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .yil-sec .cam-sec { width: auto; height: auto; min-height: 0; padding: 4px 26px 4px 10px; border: 0; border-radius: 999px;
   background-color: color-mix(in srgb, var(--text) 7%, transparent); box-shadow: 0 0 0 .5px color-mix(in srgb, var(--text) 14%, transparent);
   font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background-position: calc(100% - 13px) 50%, calc(100% - 9px) 50%; }
+
+/* Araç şimdi: tahmin aralığı (son okumadan beri bilinmeyen km) */
+.sm-pil u { position: absolute; top: -2px; bottom: -2px; border-radius: 6px; background: color-mix(in srgb, var(--sc) 22%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--sc) 55%, transparent); z-index: 0; }
+.sm-pil i { z-index: 1; }
+.sm-bant { font-size: .42em; font-weight: 700; opacity: .6; margin-left: 4px; letter-spacing: 0; }
+.sm-uyari { display: flex; gap: 6px; align-items: flex-start; color: var(--mid); }
+.sm-uyari svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }

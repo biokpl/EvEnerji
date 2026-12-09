@@ -294,6 +294,9 @@ function aracSimdiCard(M) {
   if (!A) return '';
   const renk = A.soc < A.alt ? 'var(--bad)' : A.soc < 40 ? 'var(--mid)' : 'var(--good)';
   const tlGun = A.gunKwh * M.toggAyBirim(M.mi);
+  // ± aralık: son okumadan beri sürülen km bilinmiyor (hafta sonu, ek yollar); gün geçtikçe büyür
+  const genis = A.bant != null && A.bant >= 1.5;
+  const lo = genis ? Math.max(0, A.soc - A.bant) : null, hi = genis ? Math.min(100, A.soc + A.bant) : null;
   const yeter = A.altinda
     ? `<b>${A.isGunu} iş günü</b><span>${A.altinNot} %${A.alt}'nin altına iner</span>`
     : '<b>2 haftadan fazla</b><span>şarj gerekmiyor</span>';
@@ -301,13 +304,14 @@ function aracSimdiCard(M) {
   <div class="card karar simdi" style="--sc:${renk}">
     <div class="kr-head">
       <div><div class="kr-lbl">Araç şimdi · ${A.sarjda ? 'şarjda' : 'tahmini'}</div>
-        <div class="sm-buyuk"><b>≈ %${num(A.soc)}</b><span>≈ ${num(A.menzil)} km menzil</span></div></div>
+        <div class="sm-buyuk"><b>≈ %${num(A.soc)}${genis ? `<small class="sm-bant">±${num(A.bant)}</small>` : ''}</b><span>≈ ${num(A.menzil)} km menzil</span></div></div>
       <button class="kr-pill tk-duzen" id="ok-gir">${icon('edit')}Güncelle</button>
     </div>
-    <div class="sm-pil"><i style="width:${Math.max(2, Math.min(100, A.soc)).toFixed(1)}%"></i><b style="left:${A.alt}%" data-l="%${A.alt}"></b></div>
+    <div class="sm-pil">${genis ? `<u style="left:${lo.toFixed(1)}%;width:${(hi - lo).toFixed(1)}%"></u>` : ''}<i style="width:${Math.max(2, Math.min(100, A.soc)).toFixed(1)}%"></i><b style="left:${A.alt}%" data-l="%${A.alt}"></b></div>
     <p class="kr-not">${A.sarjda
       ? (A.cikis ? `Şarjda · ${A.cikis.not} ≈ %${num(A.cikis.soc)}${A.cikis.dolu ? ' (dolmuş olur)' : ''}` : 'Şarjda')
       : `${A.son?.okuma ? `Son okuma ${new Date(A.son.end * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} %${num(A.basSoc)}` : `Son şarj %${num(A.basSoc)}`} · o günden beri ≈ ${num(A.km)} km`}${A.odo ? ` · araç ≈ ${num(A.odo)} km` : ''} · bugün ${num(A.c, 1)} kWh/100 km</p>
+    ${genis && A.bant >= 8 ? `<p class="kr-not sm-uyari">${icon('alert')}<span>Son okumadan ${num(A.gecen, 0)} gün geçti; ne kadar yol yaptığını bilmiyorum (%${num(lo)}–${num(hi)} arası olabilir). <b>Güncelle</b> ile yüzdeyi girersen tahmin yeniden netleşir.</span></p>` : ''}
     <div class="kr-cam">
       <div class="sm-satir"><span class="kr-lbl">Yeter</span><div>${yeter}</div></div>
       ${A.yarin ? `<div class="kr-ayrac"></div>
@@ -693,25 +697,26 @@ function ogrenmeCard(M) {
   if (!O) return '';
   const T = O.bugunT;
   const hataRenk = (h) => (h == null ? 'var(--line)' : h <= O.esik ? 'var(--good)' : h <= 2 * O.esik ? 'var(--mid)' : 'var(--bad)');
-  const kutular = Array.from({ length: O.hedefN }, (_, i) => O.son[i] || null);   // soldan dolar; boşlar sıradaki şarjlar
-  const iyi = O.son.filter((x) => x.kmsiz <= O.esik).length;
+  // Kutular: km bilinirken tüketim tahmini (modelin asıl işi). Km'siz tahmin ayrı satırda: düzensiz yollar onu bozar
+  const kutular = Array.from({ length: O.hedefN }, (_, i) => O.sonKmli[i] || null);   // soldan dolar; boşlar sıradaki şarjlar
+  const iyi = O.isabet;
   const isitma = O.model && O.model.xMax - O.model.xMin >= 4 && O.model.b >= 0.05;
   const durumNot = O.oto
     ? (O.kontrol ? 'Bu şarjda kontrol için yüzde ve km sorulacak' : 'Yüzde ve km sorulmuyor · her 5. şarjda bir kontrol')
-    : O.pr.length ? `Son ${O.hedefN} şarjda km'siz tahmin ±${num(O.esik, 0)} puan içinde kalınca sormayı bırakır`
+    : O.pr.length ? `Km'yi bilince tüketimi ±${num(O.esik, 0)} puan içinde tutturuyor (yeşil). Km'yi bilmeden ise son ${O.hedefN} ölçümde ort. ±${num(O.maeKmsiz, 0)} puan: hafta sonu ve ek yollar öngörülemiyor, bu yüzden yüzde ve km sorulmaya devam eder`
       : 'İki şarj arası yüzde ve km girdikçe öğrenir';
   return `
   <div class="card karar ogren ${O.oto ? 'evde' : 'dc'}">
     <div class="kr-head">
       <div><div class="kr-lbl">Öğrenen tüketim</div>
         <div class="kr-title">${O.bugun != null ? `${num(O.bugun, 1)} <small>kWh/100 km</small>` : 'Veri bekleniyor'}</div></div>
-      <span class="kr-pill">${icon(O.oto ? 'check' : 'trend')}${O.oto ? 'Kendi hesaplıyor' : `Öğreniyor ${iyi}/${O.hedefN}`}</span>
+      <span class="kr-pill">${icon(O.oto ? 'check' : 'trend')}${O.oto ? 'Kendi hesaplıyor' : `Tutuyor ${iyi}/${O.hedefN}`}</span>
     </div>
     <p class="kr-sub">${T != null ? `Bugün İstanbul <b>${num(T, 0)} °C</b>` : 'Sıcaklık bekleniyor'}${M.activeSession?.menzil ? ` · menzil ≈ <b>${num(M.activeSession.menzil)} km</b>` : ''}</p>
     <div class="og-grafik" id="og-ch"></div>
     <div class="kr-cam">
-      <div class="kr-lbl">Tahmin sınaması · son ${O.hedefN} şarj</div>
-      <div class="og-kutu">${kutular.map((k) => `<div><i style="--c:${hataRenk(k?.kmsiz)}"${k ? '' : ' class="bos"'}></i><span>${k ? (k.kmsiz > 20 ? '>20' : `±${num(k.kmsiz, 1)}`) : '–'}</span></div>`).join('')}</div>
+      <div class="kr-lbl">Tahmin sınaması · son ${O.hedefN} ölçüm · yüzde puanı</div>
+      <div class="og-kutu">${kutular.map((k) => `<div><i style="--c:${hataRenk(k?.kmli)}"${k ? '' : ' class="bos"'}></i><span>${k ? (k.kmli > 20 ? '>20' : `±${num(k.kmli, 1)}`) : '–'}</span></div>`).join('')}</div>
       <p class="kr-not">${durumNot}</p>
       <div class="kr-ayrac"></div>
       <div class="og-uc">

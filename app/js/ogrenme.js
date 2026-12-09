@@ -115,7 +115,9 @@ export function yolListesi(t1, t2) {
     if (g === 0 || g === 6) continue;
     IS_SAATLERI.forEach((h, i) => {
       const t = new Date(d); t.setHours(h, 0, 0, 0);
-      const ts = t.getTime() / 1000;
+      let ts = t.getTime() / 1000;
+      // Sabah 08:00'ı biraz geçe şarjdan çıkıldıysa (ör. 08:11) iş yolu yine de yapılır: 10:00'a kadar çıkış sayılır
+      if (!i && ts <= t1 && t1 < ts + 2 * 3600) ts = t1 + 60;
       if (ts > t1 && ts < t2) out.push({ ts, gun: gunKey(ts), ad: i ? 'aksam' : 'sabah' });
     });
   }
@@ -186,8 +188,13 @@ export function ogren({ sessions, cap, eff, hedef, hava, yedek, simdi = Date.now
   const kmM = kmModeli(pr.filter((p) => simdi - p.t2 < 90 * 86400));
   const kmGun = kmM.haftaIci;
   const oto = son.length >= OTO_N && maeKmsiz <= OTO_HATA;
+  // Km bilinmeden yapılan tahminin gün başına ortalama km sapması (son 90 gün): 'Araç şimdi' aralığı bununla büyür
+  const s90 = sin.filter((x) => simdi - x.t < 90 * 86400);
+  const gunTop = s90.reduce((t, x) => t + (pr.find((p) => p.sid === x.sid)?.gun || 0), 0);
+  const kmHataGun = s90.length >= 3 && gunTop > 1 ? s90.reduce((t, x) => t + Math.abs(x.kmTah - x.km), 0) / gunTop : null;
+  const isabet = sin.slice(-OTO_N).filter((x) => x.kmli <= OTO_HATA).length;
   const bugun = model ? model.tahmin(bugunT) : null;
-  return { pr, model, sin, son, maeKmsiz, maeKmli, kmGun, kmM, oto, bugunT, bugun, hedefN: OTO_N, esik: OTO_HATA };
+  return { pr, model, sin, son, maeKmsiz, maeKmli, kmHataGun, isabet, sonKmli: sin.slice(-OTO_N), kmGun, kmM, oto, bugunT, bugun, hedefN: OTO_N, esik: OTO_HATA };
 }
 
 // Kendi hesaplama: girilmemiş başlangıç/bitiş yüzdesi ve km'yi önceki bilinen noktadan tahmin eder.
@@ -268,6 +275,9 @@ export function simdiDurum(sessions, O, { cap, eff, hedef, hava, yedek }, simdi 
   }
   if (!aktif) soc -= bekYuzde((simdi - son.end) / 86400);
   soc = Math.max(0, soc);
+  // Belirsizlik (± puan): son okumadan bu yana geçen gün × km tahmininin gün başı sapması; şarjdayken yok
+  const gecen = aktif ? 0 : Math.max(0, simdi - son.end) / 86400;
+  const bant = O.kmHataGun != null && !aktif ? Math.min(soc, (O.kmHataGun * gecen * c(sonT)) / cap) : null;
   // İleriye bakış (14 gün): ne zaman %alt altına iner, kaç iş günü yeter
   let f = cikis ? cikis.soc : soc, altinda = null, isGunu = 0, onceki = cikis ? cikis.ts : simdi;
   for (const o of olaylar(cikis ? cikis.ts - 1 : simdi, simdi + 14 * 86400)) {
@@ -291,7 +301,7 @@ export function simdiDurum(sessions, O, { cap, eff, hedef, hava, yedek }, simdi 
   const cSimdi = c(bh ? ((bh.sabah ?? bh.ort) + (bh.aksam ?? bh.ort)) / 2 : null);
   const odo0 = aktif ? aktif.odo : son.odo || son.odoTahmin;
   return {
-    soc, km, basSoc, son, sarjda: !!aktif, cikis, odo: odo0 ? Math.round(odo0 + km) : null,
+    soc, km, basSoc, son, sarjda: !!aktif, bant, gecen, cikis, odo: odo0 ? Math.round(odo0 + km) : null,
     menzil: ((soc / 100) * cap / cSimdi) * 100, c: cSimdi, altinda, altinNot, isGunu, alt, yarin,
     gunKm: kmM.haftaIci, gunKwh: ((kmM.haftaIci * cSimdi) / 100 + (O.model?.s || 0)) / eff, bekleme: O.model?.s ?? null,
   };

@@ -192,6 +192,7 @@ class Collector:
         self.meta = meta
         self.settings = self.fb.safe(self.fb.get, "settings") or self.settings
         self.winder = self.fb.safe(self.fb.get, "winder/state") or {}
+        self._yazilim_hatirlat()
         for did in [d for d in self.providers if d not in meta]:   # uygulamadan silinmiş
             self.providers.pop(did, None)
             self.meters.pop(did, None)
@@ -717,6 +718,20 @@ class Collector:
             return {"msg": "Kablo sarılı/hareket halinde; önce kabloyu aç."}
         prov.set_switch(action == "on")
         return {"ok": True, "msg": "Açıldı" if action == "on" else "Kapatıldı"}
+
+    def _yazilim_hatirlat(self):
+        """GEÇİCİ (2026-12-10): kablo kartı açılınca, sarım yardımcısı yazılımı (state'te "cat" yok) henüz
+        yüklenmemişse günde en çok bir kez hatırlat. Yeni yazılım yüklenince kendiliğinden susar."""
+        w = self.winder
+        if not w.get("online") or "cat" in w or time.time() - (w.get("ts") or 0) > 300:
+            return
+        f = HERE / "hatirlatma_kablo_yazilim.txt"
+        bugun = time.strftime("%Y-%m-%d")
+        if f.exists() and f.read_text().strip() == bugun:
+            return
+        f.write_text(bugun)
+        self.ntfy.send("Kablo kartı açıldı", "Sarım yardımcısı yazılımı henüz yüklenmedi: Claude'a \"kart açık, yazılımı yükle\" de.",
+                       tags="wrench", priority=4, open_tab="sarici", etiket="kablo-yazilim")
 
     # ------------------------------------------------------------ keşif
     def discover(self):

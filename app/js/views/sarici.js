@@ -126,7 +126,9 @@ const metre = (w) => Math.max(0, w?.mm || 0) / 1000;
 const inisM = (w) => (w?.inis || 0) / 1000;
 const doluluk = (w) => (w.bilinir && inisM(w) ? Math.min(100, (metre(w) / inisM(w)) * 100) : 0);
 // Bu imza değişmedikçe ekran yeniden çizilmez; yalnız metre/çubuk/zaman güncellenir
-const sig = (M) => { const w = M.winder; return JSON.stringify([isOnline(w), w?.state, w?.hata, w?.bilinir, w?.inis, w?.son, boyunda(w), zayif(w), M.evW > 50]); };
+const sig = (M) => { const w = M.winder; return JSON.stringify([isOnline(w), w?.state, w?.hata, w?.bilinir, w?.inis, w?.son, boyunda(w), zayif(w), M.evW > 50, catSig(w)]); };
+// 72 sarım yardımcısı: cat = [açık, elle tur (0 otomatik), tur, Y mm, orta µs, yön, 1. tur oda tarafı, parkta tur]
+const catSig = (w) => (Array.isArray(w?.cat) ? [w.cat[0], w.cat[1], w.cat[4], w.cat[5], w.cat[6], w.cat[7]] : null);
 // iniş boyuna varıldı mı (bir sensör adımı = 4,75 cm pay); wifi -82 dBm altı komutları geciktirir
 const boyunda = (w) => !!(w?.bilinir && w.inis && w.mm >= w.inis - 48);
 const zayif = (w) => (w?.rssi || 0) < -82;
@@ -204,7 +206,8 @@ export function renderSarici(el, M, app) {
         <button class="btn ghost" data-a="sarim_gevset:200" ${offMove ? 'disabled' : ''}>${icon('downArrow')}Sarımı 20 cm gevşet</button>
         <button class="btn ghost" data-a="sarim_sar:200" ${offMove ? 'disabled' : ''}>${icon('up')}Sarımı 20 cm sar</button>
       </div>
-    </div>` : ''}
+    </div>
+    ${Array.isArray(w.cat) ? catKart(w, moving) : ''}` : ''}
     <div class="card">
       <h2>Güvenlik kuralları</h2>
       <div class="alerts">
@@ -239,6 +242,33 @@ export function renderSarici(el, M, app) {
     if (!(m >= 0.5 && m <= 5.6)) { toast('İniş boyu 0,5–5,6 m arası olmalı'); return; }
     send(e.currentTarget, `inis:${m.toFixed(2)}`);
   });
+  el.querySelector('#kc-tur0-k')?.addEventListener('click', (e) => {
+    const n = parseFloat(String(el.querySelector('#kc-tur0').value).replace(',', '.'));
+    if (!(n >= 1 && n <= 16)) { toast('1–16 tur arası olmalı'); return; }
+    send(e.currentTarget, `catal_tur0:${n.toFixed(2)}`);
+  });
+}
+
+// 72 sarım yardımcısı (servolu çatal) ayarı
+function catKart(w, moving) {
+  const [acik, elle, , , orta, yon, oda, tur0] = w.cat;
+  const t = (k) => `<button class="btn ghost ${elle === k ? 'aktif' : ''}" data-a="catal_tur:${k}" ${moving ? 'disabled' : ''}>${k}. tur</button>`;
+  return `<div class="card"><h2>Sarım yardımcısı</h2>
+    <p class="hint">Servolu çatal kabloyu makarada sıradaki tura yönlendirir. Ayar: kolu 1–4. tura götür, çatal o yivin tam karşısında mı bak. Kaymışsa ortayı 10 µs adımlarla düzelt. Bitince "Otomatik"e bas.</p>
+    <div class="field"><label>Durum<small>${acik ? (elle ? `Kol elle ${elle}. turda` : 'Açık: kablo boyuna göre otomatik') : 'Kapalı: servo boşta'}</small></label>
+      <button class="btn sm ghost" data-a="catal:${acik ? 0 : 1}">${acik ? 'Kapat' : 'Aç'}</button></div>
+    <div class="btn-grid kc-adim">${t(1)}${t(2)}${t(3)}${t(4)}</div>
+    <div class="btn-grid kc-adim" style="margin-top:6px"><button class="btn ghost ${acik && !elle ? 'aktif' : ''}" data-a="catal_tur:0">Otomatik</button></div>
+    <div class="field" style="margin-top:6px"><label>Kol ortası<small>${orta} µs</small></label>
+      <span style="display:flex;gap:8px"><button class="btn sm ghost" data-a="catal_orta:${orta - 10}">−10</button><button class="btn sm ghost" data-a="catal_orta:${orta + 10}">+10</button></span></div>
+    <div class="field"><label>Servo yönü<small>1. tur düğmesi kolu yanlış kenara götürüyorsa çevir (${yon > 0 ? 'düz' : 'ters'})</small></label>
+      <button class="btn sm ghost" data-a="catal_yon">Çevir</button></div>
+    <div class="field"><label>İlk tur kenarı<small>Kablo makaraya ${oda ? 'oda' : 'pencere/köşe'} tarafındaki yivden başlıyor</small></label>
+      <button class="btn sm ghost" data-a="catal_bas">Değiştir</button></div>
+    <div class="field"><label>Parkta sarılı tur<small>Soket parktayken makarada kaç tur var (şimdi ${num(Number(tur0), 2)})</small></label>
+      <span style="display:flex;gap:8px;align-items:center"><input class="input num" id="kc-tur0" inputmode="decimal" placeholder="${num(Number(tur0), 2)}" aria-label="Parkta sarılı tur">
+      <button class="btn sm ghost" id="kc-tur0-k">Kaydet</button></span></div>
+  </div>`;
 }
 
 // Canlı veri: durum aynıysa yalnız metre, çubuk ve "kaç sn önce" güncellenir

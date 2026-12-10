@@ -481,6 +481,7 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .btn svg { width: 18px; height: 18px; }
 .btn.primary { background: linear-gradient(135deg, var(--accent2), var(--accent)); color: #fff; box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 35%, transparent); }
 .btn.ghost { background: var(--card-hi); border: 1px solid var(--line); }
+.btn.ghost.aktif { border-color: var(--accent); color: var(--accent); }
 .btn.danger { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
 .btn.sm { padding: 9px 12px; font-size: 13px; border-radius: 12px; width: auto; }
 .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

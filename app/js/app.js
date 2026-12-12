@@ -37,6 +37,7 @@ let keySaved = false;
   }
 }
 // Eski bildirimler #togg/bitis/<oturum> biçiminde olabilir: yalnız sekme adı alınır
+const { evTema } = window;                                         // js/tema.js (index.html'de önden yüklenir)
 const hashOku = () => location.hash.slice(1).split('/')[0];
 let current = (hashOku() in VIEWS) ? hashOku() : 'pano';
 // Pencere kapanınca: açıkken gelip ertelenen yenilemeyi yap (veri aynıysa refresh kendisi atlar)
@@ -50,15 +51,11 @@ export const app = {
   store,
   go(tab) { location.hash = tab; },
   refresh,
-  setTheme(t) {
-    try { localStorage.setItem('evEnerji.theme', t); } catch {}
-    applyTheme(); refresh();
-  },
+  setTheme(m) { evTema.modSec(m); applyTheme(); refresh(); },      // Ayarlar: auto | light | dark
 };
 
 function applyTheme() {
-  let t = 'dark';
-  try { t = localStorage.getItem('evEnerji.theme') || 'dark'; } catch {}
+  const t = evTema.simdi();
   document.documentElement.dataset.theme = t;
   document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#eeeef2' : '#08080b';
   document.getElementById('themeBtn').innerHTML = icon(t === 'light' ? 'moon' : 'sun');
@@ -168,8 +165,17 @@ window.addEventListener('hashchange', () => {
   if (t in VIEWS && t !== current) { current = t; refresh({ keepScroll: false }); window.scrollTo(0, 0); }
 });
 document.getElementById('themeBtn').addEventListener('click', () => {
-  app.setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+  evTema.degistir(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+  applyTheme(); refresh();
 });
+// Gün doğumu/batımında tema kendiliğinden döner; pencere açıkken ya da yazı yazılırken bekler
+function temaKontrol() {
+  if (document.hidden || busy() || evTema.simdi() === document.documentElement.dataset.theme) return;
+  applyTheme(); refresh({ silent: true, force: true });
+}
+setInterval(temaKontrol, 30 * 1000);
+document.addEventListener('visibilitychange', temaKontrol);
+window.addEventListener('sheet-kapandi', temaKontrol);
 
 // Veritabanı kilitli ve oturum yok (ya da yetkisiz hesap): Google ile giriş ekranı
 function renderGiris() {

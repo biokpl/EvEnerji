@@ -117,6 +117,7 @@ const soruldIsaretle = (k) => {
 export function hizliKayitGerek(M) {
   // Uygulama açılınca kendiliğinden sorulacak bir şey var mı? → [tür, oturum kimliği] ya da null
   // Kendi hesaplama modunda sormaz; yalnız her 5. şarjda kontrol için sorar
+  if (M.aracTaze) return null;                                     // yüzde ve km araçtan geliyor
   if (M.ogrenme?.oto && !M.ogrenme.kontrol) return null;
   const now = Date.now() / 1000;
   const a = M.activeSession;
@@ -294,6 +295,9 @@ function aracSimdiCard(M) {
   if (!A) return '';
   const renk = A.soc < A.alt ? 'var(--bad)' : A.soc < 40 ? 'var(--mid)' : 'var(--good)';
   const tlGun = A.gunKwh * M.toggAyBirim(M.mi);
+  const G = A.gercek;                                              // Trumore'dan gelen gerçek veri
+  const gZaman = G ? new Date(G.zaman * 1000) : null;
+  const gBugun = gZaman?.toDateString() === new Date().toDateString();
   // ± aralık: son okumadan beri sürülen km bilinmiyor (hafta sonu, ek yollar); gün geçtikçe büyür
   const genis = A.bant != null && A.bant >= 1.5;
   const lo = genis ? Math.max(0, A.soc - A.bant) : null, hi = genis ? Math.min(100, A.soc + A.bant) : null;
@@ -303,14 +307,15 @@ function aracSimdiCard(M) {
   return `
   <div class="card karar simdi" style="--sc:${renk}">
     <div class="kr-head">
-      <div><div class="kr-lbl">Araç şimdi · ${A.sarjda ? 'şarjda' : 'tahmini'}</div>
-        <div class="sm-buyuk"><b>≈ %${num(A.soc)}${genis ? `<small class="sm-bant">±${num(A.bant)}</small>` : ''}</b><span>≈ ${num(A.menzil)} km menzil</span></div></div>
+      <div><div class="kr-lbl">Araç şimdi · ${A.sarjda ? 'şarjda' : G ? 'araçtan' : 'tahmini'}</div>
+        <div class="sm-buyuk"><b>${G && !A.sarjda ? '' : '≈ '}%${num(A.soc)}${genis ? `<small class="sm-bant">±${num(A.bant)}</small>` : ''}</b><span>≈ ${num(A.menzil)} km menzil</span></div></div>
       <button class="kr-pill tk-duzen" id="ok-gir">${icon('edit')}Güncelle</button>
     </div>
     <div class="sm-pil">${genis ? `<u style="left:${lo.toFixed(1)}%;width:${(hi - lo).toFixed(1)}%"></u>` : ''}<i style="width:${Math.max(2, Math.min(100, A.soc)).toFixed(1)}%"></i><b style="left:${A.alt}%" data-l="%${A.alt}"></b></div>
     <p class="kr-not">${A.sarjda
       ? (A.cikis ? `Şarjda · ${A.cikis.not} ≈ %${num(A.cikis.soc)}${A.cikis.dolu ? ' (dolmuş olur)' : ''}` : 'Şarjda')
-      : `${A.son?.okuma ? `Son okuma ${new Date(A.son.end * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} %${num(A.basSoc)}` : `Son şarj %${num(A.basSoc)}`} · o günden beri ≈ ${num(A.km)} km`}${A.odo ? ` · araç ≈ ${num(A.odo)} km` : ''} · bugün ${num(A.c, 1)} kWh/100 km</p>
+      : G ? `Aracın son verisi ${gBugun ? '' : `${gZaman.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} `}${hm(G.zaman)}`
+      : `${A.son?.okuma ? `Son okuma ${new Date(A.son.end * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} %${num(A.basSoc)}` : `Son şarj %${num(A.basSoc)}`} · o günden beri ≈ ${num(A.km)} km`}${A.odo ? ` · araç ${G ? '' : '≈ '}${num(A.odo)} km` : ''}${G?.dis != null ? ` · dışarı ${num(G.dis, 0)}°` : ''} · bugün ${num(A.c, 1)} kWh/100 km</p>
     ${genis && A.bant >= 8 ? `<p class="kr-not sm-uyari">${icon('alert')}<span>Son okumadan ${num(A.gecen, 0)} gün geçti; ne kadar yol yaptığını bilmiyorum (%${num(lo)}–${num(hi)} arası olabilir). <b>Güncelle</b> ile yüzdeyi girersen tahmin yeniden netleşir.</span></p>` : ''}
     <div class="kr-cam">
       <div class="sm-satir"><span class="kr-lbl">Yeter</span><div>${yeter}</div></div>
@@ -701,7 +706,8 @@ function ogrenmeCard(M) {
   const kutular = Array.from({ length: O.hedefN }, (_, i) => O.sonKmli[i] || null);   // soldan dolar; boşlar sıradaki şarjlar
   const iyi = O.isabet;
   const isitma = O.model && O.model.xMax - O.model.xMin >= 4 && O.model.b >= 0.05;
-  const durumNot = O.oto
+  const durumNot = M.aracTaze ? 'Yüzde ve km artık araçtan alınıyor, sorulmuyor. Kutular tüketim tahmininin gerçeğe ne kadar yakın olduğunu gösterir'
+    : O.oto
     ? (O.kontrol ? 'Bu şarjda kontrol için yüzde ve km sorulacak' : 'Yüzde ve km sorulmuyor · her 5. şarjda bir kontrol')
     : O.pr.length ? `Km'yi bilince tüketimi ±${num(O.esik, 0)} puan içinde tutturuyor (yeşil). Km'yi bilmeden ise son ${O.hedefN} ölçümde ort. ±${num(O.maeKmsiz, 0)} puan: hafta sonu ve ek yollar öngörülemiyor, bu yüzden yüzde ve km sorulmaya devam eder`
       : 'İki şarj arası yüzde ve km girdikçe öğrenir';

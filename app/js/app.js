@@ -182,7 +182,7 @@ function sarjDususu() {
   if (oncekiSarj && !M.evKopuk && M.evW < 50) {
     const p = oncekiSarj;
     oncekiSarj = null;
-    const otomatik = M.ogrenme?.oto && !M.ogrenme.kontrol;
+    const otomatik = M.aracTaze || (M.ogrenme?.oto && !M.ogrenme.kontrol);
     if (p.w > 1000 && !p.dolu && !otomatik && !sheetOpen() && store.mode === 'live') openHizliKayit(M, app, 'bitis', p.id);
   }
 }

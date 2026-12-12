@@ -41,6 +41,7 @@ from pathlib import Path
 
 import requests
 
+from arac import AracTakip
 from fb import FB
 from meter import JOB_END_S, JOB_RUN_W, DeviceMeter, JobTracker, SessionTracker, day_key, dolu_mu, merge_months, next_wait
 from notify import Notifier
@@ -154,6 +155,9 @@ class Collector:
         self.live: dict[str, Reading] = {}
         self.live_ts: dict[str, float] = {}
         self.used_nonces: dict[str, float] = {}
+        # ayrı bağlantı: kendi iş parçacığında çalışır
+        self.arac = AracTakip(FB(self.cfg["firebase_url"], self.cfg.get("base_path", ""), self.cfg.get("firebase_secret", "")),
+                              self.ntfy)
         self.t_flush = self.t_meta = self.t_cmd = self.t_disc = 0.0
         self.running = True
 
@@ -328,6 +332,7 @@ class Collector:
                     self.fb.safe(self.fb.patch, f"sessions/{did}/{sess['id']}",
                                  {"id": sess["id"], "start": sess["start"], "kwh": round(sess["kwh"], 3),
                                   "peak_w": sess["peak_w"], "active": True, "end": None, "full": None})
+                    self.arac.devam(sess["id"], self.fb)
                 elif ev == "iptal":
                     log.info("Çok kısa şarj sayılmadı (%.3f kWh): %s", sess["kwh"], sess["id"])
                     self.fb.safe(self.fb.put, f"sessions/{did}/{sess['id']}", None)
@@ -346,20 +351,24 @@ class Collector:
             self.fb.safe(self.fb.patch, "live", live_out)
 
     def sor_mu(self) -> bool:
-        """Uygulama 'kendi hesaplıyor' moduna geçtiyse (settings/ogrenme) yüzde/km istenmez; her 5. şarjda istenir."""
+        """Uygulama 'kendi hesaplıyor' moduna geçtiyse (settings/ogrenme) yüzde/km istenmez; her 5. şarjda istenir.
+        Araç verisi Trumore'dan alınabiliyorsa hiç sorulmaz."""
+        if self.arac.taze():
+            return False
         o = self.fb.safe(self.fb.get, "settings/ogrenme") or {}
         return o.get("mod") != "oto" or bool(o.get("sor"))
 
     def on_session_start(self, did, m, s):
         log.info("Şarj başladı: %s", s["id"])
         self.fb.safe(self.fb.put, f"sessions/{did}/{s['id']}", s)
+        self.arac.uyandir()
         saat = f"Saat {datetime.fromtimestamp(s['start']):%H:%M}."
         if self.sor_mu():
             self.ntfy.send(f"{m.get('name', 'Araç')} şarjı başladı", f"{saat} Dokun: başlangıç yüzdesi ve km'yi gir.",
                            tags="electric_plug", priority=4, open_tab=f"togg/basla/{s['id']}", buton="Yüzde ve km gir",
                            etiket=f"togg-{s['id']}")
         else:
-            self.ntfy.send(f"{m.get('name', 'Araç')} şarjı başladı", f"{saat} Yüzde ve km otomatik hesaplanıyor.",
+            self.ntfy.send(f"{m.get('name', 'Araç')} şarjı başladı", f"{saat} Yüzde ve km otomatik kaydediliyor.",
                            tags="electric_plug", priority=3, open_tab="togg", etiket=f"togg-{s['id']}")
 
     def on_session_end(self, did, m, s):
@@ -379,6 +388,7 @@ class Collector:
             s["full"] = yuzde.get("bitis") is None and dolu_mu(yuzde.get("basla"), s["kwh"], car)
         log.info("Şarj bitti: %s %.2f kWh%s", s["id"], s["kwh"], " (doldu)" if s["full"] else "")
         self.fb.safe(self.fb.patch, f"sessions/{did}/{s['id']}", s)   # patch: kullanıcının girdiği km/not silinmesin
+        self.arac.uyandir()
         h, mi = divmod(int(dur), 60)
         msg = f"{fmt_kwh(s['kwh'])} · {fmt_tl(s['tl'])} · {h} sa {mi} dk"
         if self.winder.get("online") and self.winder.get("state") == "acik":
@@ -764,6 +774,7 @@ class Collector:
         except Exception as e:
             log.warning("Ev ağı kapısı açılamadı: %s", e)
         threading.Thread(target=self.komut_dinle, daemon=True).start()
+        threading.Thread(target=self.arac.dongu, daemon=True, name="arac").start()
         while self.running:
             t0 = time.time()
             if t0 - self.t_meta >= 60:

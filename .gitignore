@@ -10,3 +10,6 @@ __pycache__/
 *.pyc
 pc/bambu_ac.json
 pc/bambu_ac.log
+collector/trumore_token.json*
+# Togg bulutuna giriş modülü: yalnız bu bilgisayarda ve Pi'de durur (depo herkese açık)
+collector/trumore.py

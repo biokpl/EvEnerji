@@ -1075,8 +1075,8 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 @media (max-width: 385px) { .sh-hizli { gap: 6px; } .sh-hizli > * { font-size: 11.5px; gap: 5px; padding: 0 4px; } .sh-hizli svg { width: 14px; height: 14px; } }
 .sh-hizli > :active { transform: scale(.97); }
 
-/* Seçili bölüm: gece mavisi (kullanıcı seçti; kırmızı düğmeyle karışmasın) */
-:root { --sec: #6f9bff; } :root[data-theme="light"] { --sec: #2f5fd0; }
+/* Seçili bölüm: soluk kırmızı zemin + alt çizgi (kullanıcı seçti) */
+:root { --sec: var(--accent); }
 .sh-bolum { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px; margin-bottom: 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
 .sh-bolum::before { content: ''; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 12px; background: color-mix(in srgb, var(--sec) 24%, var(--card-hi));
   box-shadow: inset 0 -2px 0 var(--sec); transform: translateX(calc(var(--n) * 100%)); transition: transform .28s cubic-bezier(.2, .8, .2, 1); }

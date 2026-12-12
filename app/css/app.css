@@ -1172,12 +1172,12 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .kpi { border-radius: var(--radius); background: var(--card); }
 
 /* Pano sahnesi */
-.ps { position: relative; margin: -60px -16px 0; overflow: hidden; background: #08080b; color: #fff; isolation: isolate; animation: none !important; }
+.ps { position: relative; margin: -62px -16px 0; overflow: hidden; background: #08080b; color: #fff; isolation: isolate; animation: none !important; }
 #banner:not(:empty) + main .ps { margin-top: 0; }
 .ps > img { display: block; width: 100%; height: auto; }
 .ps > .ps-kablo { position: absolute; } .ps:not(.sarj) .ps-kablo { display: none; }
 .ps::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: linear-gradient(180deg, rgba(8, 8, 11, .5), transparent 11%), radial-gradient(ellipse 36% 5% at 52% 94.5%, rgba(8, 8, 11, .55), transparent), linear-gradient(0deg, #0a0a0c, transparent 4%); }
+  background: linear-gradient(180deg, rgba(8, 8, 11, .5), transparent 11%), radial-gradient(ellipse 36% 5% at 52% 92%, rgba(8, 8, 11, .55), transparent), linear-gradient(0deg, var(--bg), color-mix(in srgb, var(--bg) 55%, transparent) 2%, transparent 5%); }
 .ps svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; }
 .ps .hat { fill: none; stroke-width: 3; stroke-linecap: round; }
 .ps .hat.ev { stroke: rgba(255, 214, 160, .42); }
@@ -1197,7 +1197,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .ps-et span { font-size: 11.5px; font-weight: 600; color: rgba(255, 255, 255, .75); white-space: nowrap; }
 .ps-et b { font-size: 17px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
 .ps-et em { font-style: normal; font-size: 12px; font-weight: 600; color: rgba(255, 255, 255, .78); white-space: nowrap; }
-.ps-et.togg { left: 19%; right: 15%; bottom: 10px; display: flex; align-items: baseline; justify-content: center; gap: 8px; min-height: 32px; cursor: pointer; }
+.ps-et.togg { left: 19%; right: 15%; bottom: 22px; display: flex; align-items: baseline; justify-content: center; gap: 8px; min-height: 32px; cursor: pointer; }
 .ps-et.togg b { font-size: 20px; } .ps-et.togg :is(span, em) { font-size: 13px; }
 .ps.sarj .ps-et.togg b, .ps.sarj .ps-et.togg em { color: #7ff3f6; }
 
@@ -1346,6 +1346,6 @@ details[open] > summary > svg:last-child { transform: rotate(180deg); }
 .kc-btn { border-radius: 16px; font-weight: 700; } .kc-btn.topla { background: var(--accent); } .kc-btn.topla:not(:disabled) { box-shadow: none; }
 .kc-btn.indir { background: var(--card-hi); border-color: var(--line); }
 .tk-ikon { filter: saturate(.72); }
-:root[data-theme="light"] .ps::after { background: linear-gradient(180deg, rgba(16, 14, 13, .66), rgba(16, 14, 13, .4) 9%, transparent 18%), radial-gradient(ellipse 36% 24% at 48% 21%, rgba(22, 18, 16, .72), rgba(22, 18, 16, .5) 52%, transparent), linear-gradient(0deg, rgba(16, 14, 13, .62), transparent 15%); }
+:root[data-theme="light"] .ps::after { background: linear-gradient(180deg, rgba(16, 14, 13, .66), rgba(16, 14, 13, .4) 9%, transparent 18%), radial-gradient(ellipse 36% 24% at 48% 21%, rgba(22, 18, 16, .72), rgba(22, 18, 16, .5) 52%, transparent), linear-gradient(0deg, var(--bg), color-mix(in srgb, var(--bg) 55%, transparent) 2%, transparent 5%), radial-gradient(ellipse 46% 6.5% at 52% 92%, rgba(16, 14, 13, .62), transparent); }
 
 :root[data-theme="light"] .ps :is(.ps-ad, .ps-alt, .ps-kw small), :root[data-theme="light"] .ps-et :is(span, em) { color: #fff; }

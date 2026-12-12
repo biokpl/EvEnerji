@@ -50,6 +50,14 @@ def temizle(o: dict) -> dict | None:
     return {k: o.get(k) for k in ("soc", "odo", "kwh", "menzil", "dis", "ic", "lastik", "aku", "ort", "yol", "surum")} | {"zaman": z}
 
 
+def lastik_sec(yeni, eski) -> list | None:
+    """Araç uykuda lastik basıncı göndermez: son geçerli ölçüm korunur."""
+    for L in (yeni, eski):
+        if isinstance(L, list) and len(L) == 4 and all(isinstance(x, (int, float)) and x > 5 for x in L):
+            return L
+    return None
+
+
 def oturum_doldur(s: dict, v: dict, o: dict, car: dict, now: float) -> tuple[dict, dict, bool]:
     """(soc yaması, oturum yaması, bekliyor mu) döndürür. s: şarj oturumu, v: settings/soc kaydı, o: araç okuması."""
     soc_y, otu_y = {}, {}
@@ -213,6 +221,7 @@ class AracTakip:
 
     def isle(self, o: dict, now: float) -> int:
         eski = self.fb.get("arac") or {}
+        o["lastik"] = lastik_sec(o.get("lastik"), eski.get("lastik"))
         car = self.fb.get("settings/car") or {}
         bekliyor = False
         sarj_var = False

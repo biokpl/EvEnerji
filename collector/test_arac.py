@@ -1,5 +1,5 @@
 """Çalıştır: python test_arac.py (ya da pytest)"""
-from arac import dis_kayit, oturum_doldur, surus_noktasi, temizle, yolculuk
+from arac import dis_kayit, lastik_sec, oturum_doldur, surus_noktasi, temizle, yolculuk
 
 CAR = {"battery_kwh": 89.6, "efficiency": 0.87, "hedef_yuzde": 100}
 
@@ -104,6 +104,12 @@ def test_bozuk_veri_elenir():
     assert temizle({"zaman": "2026-12-12T08:48:02.347+00:00", "soc": 0, "odo": 5}) is None
     assert temizle({"zaman": None, "soc": 50, "odo": 5}) is None
     assert temizle({"zaman": "2026-12-12T08:48:02.347+00:00", "soc": 100, "odo": 4589.2})["zaman"] == 1797065282
+
+
+def test_uykuda_lastik_son_gecerli_kalir():
+    assert lastik_sec(None, [37, 38, 37, 38]) == [37, 38, 37, 38]
+    assert lastik_sec([-0.1] * 4, [-0.1] * 4) is None
+    assert lastik_sec([36, 36, 36, 36], [37, 38, 37, 38])[0] == 36
 
 
 if __name__ == "__main__":

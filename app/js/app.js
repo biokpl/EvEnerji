@@ -60,7 +60,7 @@ function applyTheme() {
   let t = 'dark';
   try { t = localStorage.getItem('evEnerji.theme') || 'dark'; } catch {}
   document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#eef2f8' : '#060b14';
+  document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#eeeef2' : '#08080b';
   document.getElementById('themeBtn').innerHTML = icon(t === 'light' ? 'moon' : 'sun');
 }
 

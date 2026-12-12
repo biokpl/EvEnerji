@@ -47,7 +47,7 @@ const kutup = (a, rr) => [CX + rr * Math.cos((a * Math.PI) / 180), CY + rr * Mat
 function reel() {
   return `
   <svg class="kc-svg" viewBox="0 4 300 290" aria-hidden="true" style="--cable:#7cc8f5;--cable-hi:#d5eefc">
-    <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent2)"/><stop offset="1" stop-color="var(--accent)"/></linearGradient>
+    <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent-d)"/><stop offset="1" stop-color="var(--accent)"/></linearGradient>
       <radialGradient id="kc-isik"><stop offset="0" stop-color="var(--accent)" stop-opacity=".28"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></radialGradient></defs>
     <circle class="kc-hale" cx="${CX}" cy="${CY}" r="112" fill="url(#kc-isik)"/>
     <circle cx="${CX}" cy="${CY}" r="92" fill="var(--card-hi)" stroke="var(--line)" stroke-width="2"/>

@@ -63,7 +63,7 @@ export function renderEv(el, M, app) {
     <div class="card">
       <h2>Yıllık limit yolu</h2>
       <p class="hint">Kümülatif tüketim, yıl sonu tahmini ve ${num(M.t.limit_kwh)} kWh limiti.</p>
-      <div class="legend"><span><i style="background:var(--accent)"></i>Gerçekleşen</span><span><i style="background:var(--faint)"></i>Tahmin</span><span><i style="background:var(--bad);height:2px"></i>Limit</span></div>
+      <div class="legend"><span><i style="background:var(--ev)"></i>Gerçekleşen</span><span><i style="background:var(--faint)"></i>Tahmin</span><span><i style="background:var(--bad);height:2px"></i>Limit</span></div>
       <div class="chart short" id="cc"></div>
       <details class="tbl"><summary>Aylık tablo (₺)</summary>
         <table class="table"><thead><tr><th>Ay</th><th>kWh</th><th>Togg</th><th>₺</th></tr></thead><tbody>
@@ -112,8 +112,8 @@ export function renderEv(el, M, app) {
     xAxis: { type: 'category', data: AY_K, boundaryGap: false, ...ax },
     yAxis: { type: 'value', ...ax, axisLine: { show: false }, max: (v) => Math.ceil(Math.max(v.max, M.t.limit_kwh) * 1.08 / 500) * 500, splitNumber: 4 },
     series: [
-      { name: 'Gerçekleşen', type: 'line', data: cum, symbol: 'circle', symbolSize: 8, lineStyle: { width: 2, color: c.accent }, itemStyle: { color: c.accent, borderColor: c.card, borderWidth: 2 },
-        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: c.accent + '55' }, { offset: 1, color: c.accent + '00' }]) },
+      { name: 'Gerçekleşen', type: 'line', data: cum, symbol: 'circle', symbolSize: 8, lineStyle: { width: 2, color: c.ev }, itemStyle: { color: c.ev, borderColor: c.card, borderWidth: 2 },
+        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: c.ev + '55' }, { offset: 1, color: c.ev + '00' }]) },
         markLine: { symbol: 'none', silent: true, lineStyle: { color: c.bad, width: 1.5, type: 'solid' }, label: { formatter: `Limit ${num(M.t.limit_kwh)}`, color: c.bad, fontWeight: 700, fontSize: 11, position: 'insideStartTop' }, data: [{ yAxis: M.t.limit_kwh }] } },
       { name: 'Tahmin', type: 'line', data: pcum, symbol: 'none', lineStyle: { width: 2, type: 'dashed', color: c.faint } },
     ],

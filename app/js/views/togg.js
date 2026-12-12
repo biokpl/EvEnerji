@@ -1,11 +1,14 @@
 // Togg ekranı: yıl özeti, verimlilik, aylık şarj, oturum listesi
-import { axisStyle, colors, mount } from '../charts.js';
+import { axisStyle, colors, disposeAll, mount } from '../charts.js';
 import { build } from '../model.js';
 import { AYLAR, AY_K, GUN_K, closeSheet, dur, esc, hm, icon, kwh, num, openSheet, pct, tl, toast, watt } from '../ui.js';
 import { chargeCard } from './pano.js';
 import { BAKIM_AY, BAKIM_KM, takvim, tkIkon } from '../takvim.js';
 import { HIZLAR, IL, TATIL, YEDEK, planla, yerKoord, yolHavasi, yolMesafesi } from '../yolculuk.js';
 
+import { aracDurum, bolumler, hizli, sahne, sahneGuncelle } from './sahne.js';
+
+let bolum = 'arac';                // Togg sekmesinin açık bölümü
 let showAll = false;
 let yilSec = null;                 // Togg yıl özeti: seçilen yıl (null = içinde bulunulan yıl)
 let yilOnbellek = null;            // geçmiş yıl modeli: aynı veri ve yıl için yeniden hesaplanmaz
@@ -224,28 +227,6 @@ function ucCard(M) {
 
 // Şarj kararı: gelecek yıl Togg evde mi (limit aşılır), DC'de mi (limit içinde kalınır)? Değerler canlı veriden.
 // Araç şimdi: son şarjdan bu yana iş yolları düşülerek tahmini pil, menzil ve ileriye bakış (şarj sürmüyorken)
-// Araçtan gelen durum: sıcaklıklar, 12 V akü, lastikler (bir lastik diğerlerinin ortancasından %8+ düşükse uyarı)
-function aracDurum(G) {
-  const L = Array.isArray(G.lastik) && G.lastik.length === 4 ? G.lastik : null;
-  const orta = L ? [...L].sort((a, b) => a - b).slice(1, 3).reduce((a, b) => a + b, 0) / 2 : 0;
-  const dusuk = L ? L.map((x) => x < orta * 0.92) : [];
-  const ad = ['ön sol', 'ön sağ', 'arka sol', 'arka sağ'];
-  const satir = (ic, ad, deger, kotu = false) => `<div class="ad-satir">${icon(ic)}<span>${ad}</span><b${kotu ? ' class="dusuk"' : ''}>${deger}</b></div>`;
-  const psi = (i) => `<b class="p${i}${dusuk[i] ? ' dusuk' : ''}">${num(L[i], 0)}</b>`;
-  return `
-    <div class="kr-cam ad-kart${L ? '' : ' tek'}">
-      <div class="ad-liste">
-        ${satir('sun', 'Dışarı', G.dis != null ? `${num(G.dis, 0)}°` : '–')}
-        ${satir('thermo', 'Kabin', G.ic != null ? `${num(G.ic, 0)}°` : '–')}
-        ${satir('battery', '12 V akü', G.aku != null ? `%${num(G.aku)}` : '–', G.aku != null && G.aku < 60)}
-      </div>
-      ${L ? `<div class="ad-lastik" role="img" aria-label="Lastik basıncı: ${ad.map((a, i) => `${a} ${num(L[i], 0)}`).join(', ')} psi">
-        <svg viewBox="0 0 40 76" aria-hidden="true"><rect class="t" x="1" y="13" width="5" height="14" rx="2"/><rect class="t" x="34" y="13" width="5" height="14" rx="2"/><rect class="t" x="1" y="50" width="5" height="14" rx="2"/><rect class="t" x="34" y="50" width="5" height="14" rx="2"/><rect class="g" x="6" y="2" width="28" height="72" rx="10"/><path class="c" d="M10 25c6-3.5 14-3.5 20 0l-2.5 8h-15zM12.5 56h15l2 7c-6 2.5-13 2.5-19 0z"/></svg>
-        ${[0, 1, 2, 3].map(psi).join('')}<small>Lastik · psi</small></div>` : ''}
-      ${dusuk.includes(true) ? `<p class="kr-not ad-uyari">${ad.filter((_, i) => dusuk[i]).join(', ')} lastik diğerlerinden düşük, kontrol et</p>` : ''}
-    </div>`;
-}
-
 // Yolculuklar: aracın kendi yol bilgisayarından; bedel bu ayki ev şarjı birim maliyetiyle (şarj kaybı dahil)
 let yolHepsi = false;
 function yollarCard(M) {
@@ -282,50 +263,23 @@ function aracSimdiCard(M) {
   if (!A) return '';
   const renk = A.soc < A.alt ? 'var(--bad)' : A.soc < 40 ? 'var(--mid)' : 'var(--good)';
   const tlGun = A.gunKwh * M.toggAyBirim(M.mi);
-  const G = A.gercek;                                              // Trumore'dan gelen gerçek veri
-  const gZaman = G ? new Date(G.zaman * 1000) : null;
-  const online = G && Date.now() / 1000 - G.zaman < 20 * 60;          // araç az önce veri gönderdi: uyanık
-  const gBugun = gZaman?.toDateString() === new Date().toDateString();
-  const yeter = A.altinda
-    ? `<b>${A.isGunu} iş günü</b><span>${A.altinNot} %${A.alt}'nin altına iner</span>`
-    : '<b>2 haftadan fazla</b><span>şarj gerekmiyor</span>';
+  const not = A.sarjda
+    ? (A.cikis ? `${A.cikis.not} ≈ %${num(A.cikis.soc)}${A.cikis.dolu ? ' (dolmuş olur)' : ''}` : '')
+    : A.gercek ? '' : `${A.son?.okuma ? `Son okuma ${new Date(A.son.end * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} %${num(A.basSoc)}` : `Son şarj %${num(A.basSoc)}`} · o günden beri ≈ ${num(A.km)} km`;
   return `
   <div class="card karar simdi" style="--sc:${renk}">
-    <div class="kr-head">
-      <div><div class="kr-lbl">${A.sarjda ? 'Araç şarjda' : !G ? 'Araç şu an · tahmini' : online ? 'Araç online' : 'Araç şu an'}</div>
-        <div class="sm-buyuk"><b>${G && !A.sarjda ? '' : '≈ '}%${num(A.soc)}</b><span>≈ ${num(A.menzil)} km menzil</span></div></div>
-      <span class="kr-pill">${G ? `${icon('clock')}${gBugun ? '' : `${gZaman.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} `}${hm(G.zaman)}` : `${icon('alert')}Araç verisi yok`}</span>
-    </div>
-    <div class="sm-pil"><i style="width:${Math.max(2, Math.min(100, A.soc)).toFixed(1)}%"></i><b style="width:${A.alt}%"></b></div>
-    <p class="kr-not">${A.sarjda
-      ? (A.cikis ? `Şarjda · ${A.cikis.not} ≈ %${num(A.cikis.soc)}${A.cikis.dolu ? ' (dolmuş olur)' : ''}` : 'Şarjda')
-      : G ? `${G.menzil ? `Profil - ${num(G.menzil)} km` : 'Profil - –'}`
-      : `${A.son?.okuma ? `Son okuma ${new Date(A.son.end * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} %${num(A.basSoc)}` : `Son şarj %${num(A.basSoc)}`} · o günden beri ≈ ${num(A.km)} km`}${A.odo ? ` · ${G ? 'Toplam' : 'Toplam ≈'} ${num(A.odo)} km` : ''}</p>
+    <div class="kr-lbl">Bu şarjla</div>
+    <div class="kr-title">${A.altinda ? `${A.isGunu} iş günü yeter` : '2 haftadan fazla yeter'}</div>
+    <p class="kr-not">${A.altinda ? `${A.altinNot} %${A.alt}'nin altına iner` : 'Şarj gerekmiyor'}${not ? ` · ${not}` : ''}</p>
     <div class="kr-cam">
-      <div class="sm-satir"><span class="kr-lbl">Yeter</span><div>${yeter}</div></div>
-      ${A.yarin ? `<div class="kr-ayrac"></div>
-      <div class="sm-satir"><span class="kr-lbl">Yarın</span><div><b>${num(A.yarin.c, 1)} kWh/100 km</b><span>08:00 ${num(A.yarin.sabah, 0)}° · 17:00 ${num(A.yarin.aksam, 0)}°</span></div></div>` : ''}
-      <div class="kr-ayrac"></div>
+      ${A.yarin ? `<div class="sm-satir"><span class="kr-lbl">Yarın</span><div><b>${num(A.yarin.c, 1)} kWh/100 km</b><span>08:00 ${num(A.yarin.sabah, 0)}° · 17:00 ${num(A.yarin.aksam, 0)}°</span></div></div>
+      <div class="kr-ayrac"></div>` : ''}
       <div class="og-uc">
         <div><b>≈ ${num(A.gunKm)}</b><span>km/iş günü</span></div>
         <div><b>≈ ${num(tlGun)} ₺</b><span>iş günü maliyeti</span></div>
         <div><b>${A.ayKm != null ? `≈ ${num(A.ayKm)}` : '–'}</b><span>km bu ay</span></div>
       </div>
     </div>
-    ${G ? aracDurum(G) : ''}
-  </div>`;
-}
-
-// Yolculuk planlayıcı kartı (kısa) + hesaplama penceresi
-function yolculukCard() {
-  return `
-  <div class="card karar yolk dc">
-    <div class="kr-head">
-      <div><div class="kr-lbl">Yolculuk planla</div>
-        <div class="kr-title">Uzun yola mı çıkıyorsun?</div></div>
-      <button class="kr-pill tk-duzen" id="yol-ac">${icon('trend')}Planla</button>
-    </div>
-    <p class="kr-not">Varış yerinin hava tahmini ve senin tüketiminle: kaç yüzdeye şarj etmeli, yolda DC gerekir mi, masraf ne tutar.</p>
   </div>`;
 }
 
@@ -812,7 +766,16 @@ export function renderTogg(el, M, app) {
   const list = showAll ? tum : tum.slice(0, 8);
   const topKwh = yearSess.reduce((t, x) => t + (Number(x.kwh) || 0), 0) + dcKwh;
   const topTl = yearSess.reduce((t, x) => t + (M.sarjTl(x) || 0), 0) + dcTl;
-  el.innerHTML = `
+  const G = M.aracSimdi?.gercek;
+  const BOLUM_HTML = {
+    arac: () => `
+    ${aracSimdiCard(M)}
+    ${G ? aracDurum(G) : ''}
+    ${takvimCard(M)}`,
+    yol: () => `
+    ${yollarCard(M)}
+    ${ogrenmeCard(M)}`,
+    sarj: () => `
     <div class="card hero">
       <div class="row-between" style="position:relative;z-index:1">
         <div>${yilList.length > 1
@@ -821,7 +784,6 @@ export function renderTogg(el, M, app) {
           <div style="font-size:34px;font-weight:800;letter-spacing:-.03em" class="num">${num(topYilKwh)} <small class="muted" style="font-size:15px">kWh</small></div>
           <div class="muted" style="font-weight:700">${tl(topYilTl, 0)}${topN ? ` · ${topN} şarj<br>ort. ${kwh(avg, 1)}` : ''}</div>
           ${dcYil.length ? `<div class="yil-ayrim"><span><i style="background:var(--ev)"></i>Ev ${n} · ${num(Y.evYtd)} kWh · ${tl(Y.evTl, 0)}</span><span><i style="background:var(--mid)"></i>DC ${dcYil.length} · ${num(dcKwh)} kWh · ${tl(dcTl, 0)}</span></div>` : ''}</div>
-        <div class="car-wrap"><img class="car-img" src="img/t10x.webp" alt="Togg T10X" width="160" height="83"></div>
       </div>
       <div class="share-bar" style="position:relative;z-index:1" aria-label="Togg payı ${pct(Y.evShare * 100)}">
         <i style="width:${Y.evShare * 100}%;background:var(--ev)"></i><i style="flex:1;background:var(--home)"></i></div>
@@ -832,22 +794,23 @@ export function renderTogg(el, M, app) {
         ${gecmis ? `<div><b>${num(Y.evYtd)}</b><span>Ev Şarjı kWh</span><small class="tri-not">${yilSec} Toplamı</small></div>` : `<div><b>≈ ${num(M.evProj)}</b><span>Yıl Sonu kWh</span><small class="tri-not">Beklenen Toplam</small></div>`}
       </div>
     </div>
-    ${aracSimdiCard(M)}
-    <div data-slot="charge">${chargeCard(M)}</div>
-    ${yollarCard(M)}
-    ${kararCard(M)}
-    ${ogrenmeCard(M)}
-    ${karneCard(M)}
-    ${yolculukCard()}
-    ${takvimCard(M)}
     <div class="card">
+      <div class="card-head"><h2>Şarj oturumları</h2><span class="muted ses-top">${tum.length} kayıt${tum.length ? ` · <b>${num(topKwh, topKwh < 100 ? 1 : 0)} kWh</b> · <b>${tl(topTl)}</b>` : ''}</span></div>
+      ${(M.dcEksik || []).slice(0, 3).map((d) => `<button class="dc-eksik" data-dc="${d.ts}">${icon('bolt')}<span>${new Date(d.ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} dışarıda mı şarj ettin?${d.bas != null ? ` · %${num(d.bas)} → %${num(d.soc)}` : ''}</span><b>Yanıtla</b></button>`).join('')}
+      ${tum.length ? `<div class="sess">${list.map((x) => x.h()).join('')}</div>` : '<div class="empty">Henüz oturum yok. Şarj başlayınca otomatik görünür.</div>'}
+      ${tum.length > 8 ? `<button class="btn ghost" id="more" style="margin-top:10px">${showAll ? 'Daha az göster' : 'Tümünü göster'}</button>` : ''}
+      <button class="btn ghost" id="dc-ekle" style="margin-top:10px">${icon('plus')}Dışarıda şarj ekle</button>
+    </div>    <div class="card">
       <div class="card-head"><h2>Aylık şarj</h2><span class="muted" style="font-size:12px;font-weight:700">kWh</span></div>
       <div class="chart short" id="cm"></div>
       <details class="tbl"><summary>Tablo olarak göster</summary>
         <table class="table"><thead><tr><th>Ay</th><th>kWh</th><th>₺</th></tr></thead><tbody>
         ${M.evMonths.map((k, i) => (i <= M.mi ? `<tr class="${M.durum.aylikSktt[i] ? 'sktt' : ''}"><td>${AYLAR[i]}</td><td>${num(k, 1)}</td><td>${num(M.evTlByMonth[i])}</td></tr>` : '')).join('')}
         </tbody></table></details>
-    </div>
+    </div>`,
+    maliyet: () => `
+    ${kararCard(M)}
+    ${karneCard(M)}
     <div class="card">
       <h2>Tarife karşılaştırması</h2>
       <p class="hint">Bu yılki Togg şarjının maliyeti, limit aşılıp son kaynak fiyatına geçilseydi:</p>
@@ -858,49 +821,71 @@ export function renderTogg(el, M, app) {
       </div>
       <p class="chart-note">İstasyonla kıyas: aynı ${num(M.evYtd)} kWh halka açık istasyonda ${num(M.car.public_tl, 2)} ₺/kWh'den ≈ <b>${num(M.evYtd * M.car.public_tl)} ₺</b> ederdi (fiyat Ayarlar'da).</p>
     </div>
-    ${ucCard(M)}
-    <div class="card">
-      <div class="card-head"><h2>Şarj oturumları</h2><span class="muted ses-top">${tum.length} kayıt${tum.length ? ` · <b>${num(topKwh, topKwh < 100 ? 1 : 0)} kWh</b> · <b>${tl(topTl)}</b>` : ''}</span></div>
-      ${(M.dcEksik || []).slice(0, 3).map((d) => `<button class="dc-eksik" data-dc="${d.ts}">${icon('bolt')}<span>${new Date(d.ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} dışarıda mı şarj ettin?${d.bas != null ? ` · %${num(d.bas)} → %${num(d.soc)}` : ''}</span><b>Yanıtla</b></button>`).join('')}
-      ${tum.length ? `<div class="sess">${list.map((x) => x.h()).join('')}</div>` : '<div class="empty">Henüz oturum yok. Şarj başlayınca otomatik görünür.</div>'}
-      ${tum.length > 8 ? `<button class="btn ghost" id="more" style="margin-top:10px">${showAll ? 'Daha az göster' : 'Tümünü göster'}</button>` : ''}
-      <button class="btn ghost" id="dc-ekle" style="margin-top:10px">${icon('plus')}Dışarıda şarj ekle</button>
-    </div>`;
-
-  el.querySelectorAll('.sess-item').forEach((b) => b.addEventListener('click', () => {
-    const s = M.sessions.find((x) => x.sid === b.dataset.sid && x.dev === b.dataset.dev);
-    if (s) openSession(M, s, app);
-  }));
-  el.querySelectorAll('.sess-item.dis').forEach((b) => b.addEventListener('click', () => {
-    const d = (M.disSarj || []).find((x) => x.id === b.dataset.dis);
-    if (d) openDis(M, d, app);
-  }));
-  el.querySelector('#yil-sec')?.addEventListener('change', (e) => { yilSec = Number(e.target.value); showAll = false; app.refresh(); });
-  el.querySelector('#more')?.addEventListener('click', () => { showAll = !showAll; app.refresh(); });
-  el.querySelector('#tk-duzen')?.addEventListener('click', () => openTakvim(M, app));
-  el.querySelector('#dc-ekle')?.addEventListener('click', () => openDcEkle(M, app));
-  el.querySelectorAll('.dc-eksik').forEach((b) => b.addEventListener('click', () => openDcEkle(M, app, M.dcEksik.find((d) => String(d.ts) === b.dataset.dc))));
-  el.querySelector('#yl-more')?.addEventListener('click', () => { yolHepsi = !yolHepsi; app.refresh(); });
-  takvimEtkilesim(el, M, app);
-  el.querySelector('#yol-ac')?.addEventListener('click', () => openYolculuk(M));
-  el.querySelector('#kn-hedef')?.addEventListener('click', () => openKumbara(M, app));
-
-  const c = colors();
-  const ax = axisStyle(c);
-  const cats = AY_K.slice(0, M.mi + 1);
-  ogrenmeGrafik(el, M);
-  mount(el.querySelector('#cm'), {
-    grid: { left: 38, right: 6, top: 14, bottom: 24 },
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: c.hi } },
-      formatter: (p) => `<b>${AYLAR[p[0].dataIndex]}</b><br>${num(p[0].value, 1)} kWh · ${tl(M.evTlByMonth[p[0].dataIndex], 0)}${M.durum.aylikSktt[p[0].dataIndex] ? '<br><span style="color:' + c.bad + '">Son kaynak fiyatı</span>' : ''}` },
-    xAxis: { type: 'category', data: cats, ...ax },
-    yAxis: { type: 'value', ...ax, axisLine: { show: false }, splitNumber: 4 },
-    series: [{ type: 'bar', data: M.evMonths.slice(0, M.mi + 1).map((v) => +v.toFixed(1)), barMaxWidth: 24,
-      itemStyle: { color: c.ev, borderRadius: [4, 4, 0, 0] }, emphasis: { itemStyle: { color: c.accent2 } } }],
+    ${ucCard(M)}`,
+  };
+  el.classList.add('togg-v');
+  el.innerHTML = `
+    ${sahne(M)}
+    ${hizli(M)}
+    <div data-slot="charge">${chargeCard(M)}</div>
+    <div data-sekme></div>
+    <div class="view" data-govde></div>`;
+  const govde = el.querySelector('[data-govde]'), sekme = el.querySelector('[data-sekme]');
+  el.querySelector('[data-hizli="yol"]').addEventListener('click', () => openYolculuk(M));
+  el.querySelector('[data-hizli="priz"]').addEventListener('click', () => app.go('cihazlar'));
+  sekme.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-bolum]');
+    if (!b || b.dataset.bolum === bolum) return;
+    bolum = b.dataset.bolum;
+    disposeAll(); ciz();
   });
+
+  // Yalnız açık bölümü çizer; sahne yerinde kalır
+  function ciz() {
+    const eski = sekme.querySelector('.sh-bolum');
+    if (!eski) sekme.innerHTML = bolumler(bolum, { sarj: !!M.dcEksik?.length });
+    else {
+      eski.style.setProperty('--n', [...eski.children].findIndex((x) => x.dataset.bolum === bolum));
+      [...eski.children].forEach((x) => x.setAttribute('aria-selected', x.dataset.bolum === bolum));
+    }
+    govde.innerHTML = BOLUM_HTML[bolum]();
+
+    govde.querySelectorAll('.sess-item').forEach((b) => b.addEventListener('click', () => {
+      const s = M.sessions.find((x) => x.sid === b.dataset.sid && x.dev === b.dataset.dev);
+      if (s) openSession(M, s, app);
+    }));
+    govde.querySelectorAll('.sess-item.dis').forEach((b) => b.addEventListener('click', () => {
+      const d = (M.disSarj || []).find((x) => x.id === b.dataset.dis);
+      if (d) openDis(M, d, app);
+    }));
+    govde.querySelector('#yil-sec')?.addEventListener('change', (e) => { yilSec = Number(e.target.value); showAll = false; app.refresh(); });
+    govde.querySelector('#more')?.addEventListener('click', () => { showAll = !showAll; app.refresh(); });
+    govde.querySelector('#tk-duzen')?.addEventListener('click', () => openTakvim(M, app));
+    govde.querySelector('#dc-ekle')?.addEventListener('click', () => openDcEkle(M, app));
+    govde.querySelectorAll('.dc-eksik').forEach((b) => b.addEventListener('click', () => openDcEkle(M, app, M.dcEksik.find((d) => String(d.ts) === b.dataset.dc))));
+    govde.querySelector('#yl-more')?.addEventListener('click', () => { yolHepsi = !yolHepsi; app.refresh(); });
+    takvimEtkilesim(govde, M, app);
+    govde.querySelector('#kn-hedef')?.addEventListener('click', () => openKumbara(M, app));
+
+    const c = colors();
+    const ax = axisStyle(c);
+    const cats = AY_K.slice(0, M.mi + 1);
+    ogrenmeGrafik(govde, M);
+    mount(govde.querySelector('#cm'), {
+      grid: { left: 38, right: 6, top: 14, bottom: 24 },
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: c.hi } },
+        formatter: (p) => `<b>${AYLAR[p[0].dataIndex]}</b><br>${num(p[0].value, 1)} kWh · ${tl(M.evTlByMonth[p[0].dataIndex], 0)}${M.durum.aylikSktt[p[0].dataIndex] ? '<br><span style="color:' + c.bad + '">Son kaynak fiyatı</span>' : ''}` },
+      xAxis: { type: 'category', data: cats, ...ax },
+      yAxis: { type: 'value', ...ax, axisLine: { show: false }, splitNumber: 4 },
+      series: [{ type: 'bar', data: M.evMonths.slice(0, M.mi + 1).map((v) => +v.toFixed(1)), barMaxWidth: 24,
+        itemStyle: { color: c.ev, borderRadius: [4, 4, 0, 0] }, emphasis: { itemStyle: { color: c.accent2 } } }],
+    });
+  }
+  ciz();
 }
 
 export function updateTogg(el, M) {
   const slot = el.querySelector('[data-slot="charge"]');
   if (slot) slot.innerHTML = chargeCard(M);
+  sahneGuncelle(el, M);
 }

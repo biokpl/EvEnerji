@@ -1202,7 +1202,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .ps.sarj .ps-et.togg b, .ps.sarj .ps-et.togg em { color: #7ff3f6; }
 
 /* Üç rakam şeridi (Pano, Ev) */
-.oz { display: grid; grid-template-columns: 1fr 1.05fr 1.12fr; margin: 2px 0 18px; }
+.oz { display: grid; grid-template-columns: 1fr 1.05fr 1.12fr; margin: 10px 0 16px; }
 .oz button, .oz > div { display: grid; gap: 2px; text-align: left; background: none; border: 0; border-left: 1px solid var(--line); padding: 2px 8px 2px 13px; cursor: pointer; min-width: 0; }
 .oz > :first-child { border-left: 0; padding-left: 2px; }
 .oz span { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
@@ -1210,7 +1210,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .oz b i { font-style: normal; } .oz b small { font-size: 12px; font-weight: 600; letter-spacing: 0; margin-left: 3px; color: var(--muted); }
 .oz em { font-style: normal; font-size: 11.5px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 @media (max-width: 375px) { .oz b { font-size: 20px; } .oz em { font-size: 11px; } .oz button, .oz > div { padding-left: 10px; padding-right: 4px; } }
-:root[data-theme="light"] .oz { margin-top: 14px; }
+
 
 /* Durum etiketi: nokta + yazı */
 .dr { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--c); --c: var(--good); }
@@ -1307,8 +1307,10 @@ details[open] > summary > svg:last-child { transform: rotate(180deg); }
 .nav { max-width: 560px; }
 .seg button { font-weight: 600; } .seg button.on { box-shadow: none; }
 :root[data-theme="light"] .seg button.on { box-shadow: 0 1px 2px rgba(20, 22, 30, .14); }
-/* Açık temada sahne üst şeridin altına girmez, yuvarlak köşeli bir resim olarak durur */
-:root[data-theme="light"] .ps { margin: 6px 0 0; border-radius: var(--radius); }
+/* Açık temada da sahne koyu temayla aynı ölçüde, üst şeridin altında boydan boya durur; en üstteyken başlık resmin üstünde beyaz */
+:root[data-theme="light"]:not(.kaydi):has(#banner:empty + main .ps) .topbar :is(h1, .sub) { color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, .55); }
+:root.kaydi:has(main .ps) .topbar::before { background: linear-gradient(color-mix(in srgb, var(--bg) 92%, transparent), color-mix(in srgb, var(--bg) 76%, transparent)); }
+:root[data-theme="light"]:not(.kaydi):has(#banner:empty + main .ps) .topbar .icon-btn { background: rgba(16, 14, 13, .42); color: #fff; }
 
 /* Listeler ve kutular düzleşir */
 .sess { gap: 0; }
@@ -1344,6 +1346,6 @@ details[open] > summary > svg:last-child { transform: rotate(180deg); }
 .kc-btn { border-radius: 16px; font-weight: 700; } .kc-btn.topla { background: var(--accent); } .kc-btn.topla:not(:disabled) { box-shadow: none; }
 .kc-btn.indir { background: var(--card-hi); border-color: var(--line); }
 .tk-ikon { filter: saturate(.72); }
-:root[data-theme="light"] .ps::after { background: radial-gradient(ellipse 36% 24% at 48% 21%, rgba(22, 18, 16, .72), rgba(22, 18, 16, .5) 52%, transparent), linear-gradient(0deg, rgba(16, 14, 13, .62), transparent 15%); }
+:root[data-theme="light"] .ps::after { background: linear-gradient(180deg, rgba(16, 14, 13, .66), rgba(16, 14, 13, .4) 9%, transparent 18%), radial-gradient(ellipse 36% 24% at 48% 21%, rgba(22, 18, 16, .72), rgba(22, 18, 16, .5) 52%, transparent), linear-gradient(0deg, rgba(16, 14, 13, .62), transparent 15%); }
 
 :root[data-theme="light"] .ps :is(.ps-ad, .ps-alt, .ps-kw small), :root[data-theme="light"] .ps-et :is(span, em) { color: #fff; }

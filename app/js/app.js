@@ -5,7 +5,7 @@ import { closeSheet, hydrateIcons, icon, sheetOpen, toast } from './ui.js';
 import { renderPano, updatePano } from './views/pano.js';
 import { takvim, takvimTahmin } from './takvim.js';
 import { bildirimTazele } from './push.js';
-import { hizliKayitGerek, openHizliKayit, openSocSheet, renderTogg, updateTogg } from './views/togg.js';
+import { openSocSheet, renderTogg, updateTogg } from './views/togg.js';
 import { renderEv, updateEv } from './views/ev.js';
 import { renderCihazlar, updateCihazlar } from './views/cihazlar.js';
 import { renderSarici, updateSarici } from './views/sarici.js';
@@ -36,35 +36,11 @@ let keySaved = false;
     history.replaceState(null, '', location.pathname + '#cihazlar');
   }
 }
-// Bildirim bağlantısı: #togg/bitis/<oturum> ya da #togg/basla/<oturum> → Togg sekmesi + kısa kayıt penceresi
-let bekleyenKayit = null;
-function hashOku() {
-  const [tab, tur, sid] = location.hash.slice(1).split('/');
-  if (tur && sid && (tur === 'bitis' || tur === 'basla')) {
-    bekleyenKayit = { tur, sid: decodeURIComponent(sid) };
-    history.replaceState(null, '', `#${tab}`);
-  }
-  return tab;
-}
-let current = (hashOku() in VIEWS) ? location.hash.slice(1) : 'pano';
-let otomatikSoruldu = false;
+// Eski bildirimler #togg/bitis/<oturum> biçiminde olabilir: yalnız sekme adı alınır
+const hashOku = () => location.hash.slice(1).split('/')[0];
+let current = (hashOku() in VIEWS) ? hashOku() : 'pano';
 // Pencere kapanınca: açıkken gelip ertelenen yenilemeyi yap (veri aynıysa refresh kendisi atlar)
 window.addEventListener('sheet-kapandi', () => refresh({ silent: true }));
-// Uygulama arka plandan öne gelince (telefonu açıp uygulamaya dönünce) bekleyen kayıt yeniden sorulur
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) { otomatikSoruldu = false; setTimeout(kayitSor, 1500); }
-});
-function kayitSor() {
-  if (!M || store.mode !== 'live' || store.guncelleniyor || sheetOpen()) return;
-  if (bekleyenKayit) {
-    if (openHizliKayit(M, app, bekleyenKayit.tur, bekleyenKayit.sid)) bekleyenKayit = null;
-    return;
-  }
-  if (otomatikSoruldu) return;
-  otomatikSoruldu = true;
-  const g = hizliKayitGerek(M);
-  if (g) openHizliKayit(M, app, g[0], g[1]);
-}
 let M = null;
 let lastLiveRender = 0;
 
@@ -146,8 +122,6 @@ function refresh({ keepScroll = true, silent = false, force = false } = {}) {
   setQuiet(silent);
   try { v.render(wrap, M, app); } finally { setQuiet(false); }
   if (keepScroll) window.scrollTo(0, y);
-  setTimeout(kayitSor, 400);
-  ogrenmeYaz();
   takvimYaz();
   if (!bildirimTazelendi && store.mode === 'live') { bildirimTazelendi = true; bildirimTazele(store); }
 }
@@ -160,38 +134,10 @@ function takvimYaz() {
   if (t.bakim && t.bakim !== M.S.car?.takvim_tahmin?.bakim) store.patch('settings/car/takvim_tahmin', t).catch(() => {});
 }
 
-// Öğrenme durumunu Pi'ye bildir (değişince): kendi hesaplama modunda Pi bildirimde yüzde/km istemez
-function ogrenmeYaz() {
-  if (!M || store.mode !== 'live') return;
-  const O = M.ogrenme, eski = M.S.ogrenme || {};
-  const yeni = { mod: O.oto ? 'oto' : 'ogren', sor: !O.oto || !!O.kontrol };
-  if (eski.mod === yeni.mod && eski.sor === yeni.sor) return;
-  store.patch('settings/ogrenme', { ...yeni, hata: O.maeKmsiz == null ? null : Math.round(O.maeKmsiz * 10) / 10,
-    guncel: new Date().toISOString().slice(0, 16) }).catch(() => {});
-}
-
-// Uygulama açıkken kablo çekilirse (güç birden düşer) Pi'yi beklemeden bitiş penceresi açılır
-let oncekiSarj = null;
-function sarjDususu() {
-  const a = M.activeSession;
-  if (a && M.evW > 50 && !a.kopuk) { 
-    // dolu: hesaplanan yüzde hedefe 8 puandan yakın (Pi'deki dolu_mu ile aynı) → bitiş yüzdesi sorulmaz
-    oncekiSarj = { id: a.id, w: M.evW, dolu: a.socNow != null && a.socNow >= (Number(M.car.hedef_yuzde) || 100) - 8 };
-    return;
-  }
-  if (oncekiSarj && !M.evKopuk && M.evW < 50) {
-    const p = oncekiSarj;
-    oncekiSarj = null;
-    const otomatik = M.aracTaze || (M.ogrenme?.oto && !M.ogrenme.kontrol);
-    if (p.w > 1000 && !p.dolu && !otomatik && !sheetOpen() && store.mode === 'live') openHizliKayit(M, app, 'bitis', p.id);
-  }
-}
-
 function onLive() {
   if (!store.raw) return;
   M = build(store.raw);
   header();
-  sarjDususu();
   const v = VIEWS[current];
   const wrap = viewEl.querySelector('.view');
   if (!wrap) return;
@@ -250,7 +196,7 @@ let pending = false;
 store.subscribe((kind) => {
   if (kind === 'giris') return renderGiris();
   if (kind === 'live') return onLive();
-  if (kind === 'reload') { if (M) header(); refresh({ silent: true }); setTimeout(kayitSor, 400); return; }
+  if (kind === 'reload') { if (M) header(); refresh({ silent: true }); return; }
   if (pending) return;
   pending = true;
   requestAnimationFrame(() => { pending = false; refresh(); });

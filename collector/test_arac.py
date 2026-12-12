@@ -1,5 +1,5 @@
 """Çalıştır: python test_arac.py (ya da pytest)"""
-from arac import oturum_doldur, surus_noktasi, temizle
+from arac import dis_kayit, oturum_doldur, surus_noktasi, temizle, yolculuk
 
 CAR = {"battery_kwh": 89.6, "efficiency": 0.87, "hedef_yuzde": 100}
 
@@ -42,28 +42,62 @@ def test_bitis_yola_cikildiysa_geri_alinir():
     assert "bitis" not in soc                       # çok yol yapılmış: uydurma
 
 
+def _yuru(okumalar, ev=()):
+    d, yaz, biten = {}, [], []
+    for i, o in enumerate(okumalar):
+        y, d, b = surus_noktasi(d, o, i in ev)
+        yaz += y
+        biten += [b] if b else []
+    return yaz, biten, d
+
+
 def test_surus_noktalari():
-    ilk = surus_noktasi({}, _o(1, 100, 1000), False)
-    assert ilk[0] == []
-    d = ilk[1]
-    yaz, d = surus_noktasi(d, _o(2, 98, 1008), False)
-    assert yaz == []
-    yaz, d = surus_noktasi(d, _o(3, 95, 1020), False)
-    assert len(yaz) == 1 and yaz[0]["odo"] == 1020
-    yaz, d = surus_noktasi(d, _o(4, 93, 1028), False)
-    yaz, d = surus_noktasi(d, _o(5, 110 - 50, 1028), True)      # evde şarj: nokta yazılmaz
-    assert yaz == [] and d["kayit"]["odo"] == 1028
+    yaz, biten, d = _yuru([_o(1, 100, 1000), _o(2, 98, 1008), _o(3, 95, 1020), _o(4, 93, 1028), _o(5, 99, 1028)], ev={4})
+    assert [y["odo"] for y in yaz] == [1020] and not biten      # evde şarj dışarıda sayılmaz
+    assert d["kayit"]["odo"] == 1028
 
 
-def test_disarida_sarj_dc_isaretlenir():
-    _, d = surus_noktasi({}, _o(1, 50, 1000), False)
-    _, d = surus_noktasi(d, _o(2, 48, 1008), False)
-    yaz, d = surus_noktasi(d, _o(3, 60, 1008), False)
-    assert yaz == [_o(2, 48, 1008)] and d["dc"]
-    yaz, d = surus_noktasi(d, _o(4, 80, 1008), False)
-    assert yaz == []
-    yaz, d = surus_noktasi(d, _o(5, 80, 1010), False)
-    assert yaz[0]["dc"] and yaz[0]["soc"] == 80 and not d["dc"]
+def test_disarida_hizli_sarj_kaydedilir():
+    # 48'den 80'e, 10 dk arayla; son yavaşlama da sayılır, sonra yola çıkılır
+    yaz, biten, d = _yuru([_o(0, 50, 1000), _o(600, 48, 1008), _o(1200, 62, 1008), _o(1800, 79, 1008), _o(2400, 80, 1008),
+                           _o(3000, 79, 1012)])
+    b, = biten
+    assert (b["soc_a"], b["soc_b"], b["odo"], b["emin"]) == (48, 80, 1008, True) and b["kw"] > 60
+    assert abs(b["kwh"] - 32 * .867 / .93) < .2
+    assert yaz[0]["odo"] == 1008 and yaz[1]["dc"] and not yaz[1]["sor"] and not d["dc"]
+    k = dis_kayit(b, {"public_tl": 12.5}, {})
+    assert k["birim"] == 12.5 and k["ts"] == 1200000 and k["oto"]
+    assert dis_kayit(b, {}, {"3000000": {"kwh": 30}}) is None   # kullanıcı zaten girmiş
+
+
+def test_disarida_sarj_seyrek_veri():
+    # istasyona 20 km kala ve şarjdan 10 km sonra veri geldi: aradaki yol geri eklenir
+    _, (b,), _ = _yuru([_o(0, 30, 1000), _o(3600, 80, 1030), _o(4200, 78, 1038)])
+    assert abs(b["kwh"] - (50 * .867 + 30 * .21) / .93) < .2 and b["emin"]
+
+
+def test_disarida_sarj_sonra_evde_fise_takildi():
+    _, (b,), d = _yuru([_o(0, 40, 1000), _o(600, 60, 1000), _o(4000, 70, 1000)], ev={2})
+    assert b["soc_b"] == 60 and not d["dc"]
+
+
+def test_yokus_asagi_ve_yavas_sarj():
+    _, biten, _ = _yuru([_o(0, 50, 1000), _o(600, 53, 1012), _o(1200, 50, 1024)])
+    assert biten == []
+    yaz, (b,), _ = _yuru([_o(0, 50, 1000), _o(36000, 85, 1000), _o(37000, 83, 1008)])   # ≈3 kW: priz okunamamış olabilir
+    assert not b["emin"] and dis_kayit(b, {}, {}) is None and yaz[-1]["sor"]
+
+
+def test_yolculuk_surerken_ayni_kayit_buyur():
+    y = lambda z, odo, km: {**_o(z, 80, odo), "yol": {"km": km, "dk": 10, "tuk": 20, "hiz": 30}}
+    a = yolculuk(None, y(100, 1005.0, 5.0))
+    assert a["id"] == "100" and a["bas"] == 1000
+    b = yolculuk(a, y(700, 1015.02, 15.0))
+    assert b["id"] == "100" and b["km"] == 15.0
+    assert yolculuk(b, y(1300, 1015.02, 15.0)) is None          # park halinde: değişiklik yok
+    c = yolculuk(b, y(9000, 1018.0, 3.0))
+    assert c["id"] == "9000" and c["km"] == 3.0
+    assert yolculuk(c, y(9600, 1018.2, 0.2)) is None            # çok kısa
 
 
 def test_bozuk_veri_elenir():

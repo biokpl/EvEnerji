@@ -3,7 +3,9 @@
   arac                = son okuma {soc, odo, kwh, menzil, dis, ic, zaman, okundu, ok, hata, kayit, dc}
   settings/soc/{sid}  = şarjın başlangıç/bitiş yüzdesi (kullanıcının girdiğine dokunulmaz; oto_a/oto_b: Pi yazdı)
   sessions/.../odo    = şarj başındaki km (boşsa)
-  settings/okuma/{ms} = sürüş noktaları (tüketimi öğrenmek için); dc: arada dışarıda şarj var
+  settings/okuma/{ms} = sürüş noktaları (tüketimi öğrenmek için); dc: arada dışarıda şarj var (sor: emin olunamadı)
+  settings/dis_sarj/{ms} = dışarıda şarj; kWh araçtan, fiyat settings/car/public_tl'den (Trugo, her gün güncellenir)
+  arac_yol/{id}       = yolculuklar {km, dk, tuk, hiz, zaman}
 Konum hiçbir yere yazılmaz.
 """
 from __future__ import annotations
@@ -24,6 +26,10 @@ BEKLE_S = 40 * 60       # bu süre içinde taze veri gelmezse eldeki son veriyle
 TAZE_S = 3600           # Pi bu süre içinde okuyabildiyse veri güncel sayılır
 ESKI_S = 48 * 3600      # araç bundan uzun süredir veri göndermiyorsa güvenilmez
 KAYIT_KM = 15           # bu kadar yolda bir sürüş noktası yazılır
+YOL_SAKLA = 300          # en çok bu kadar yolculuk saklanır
+DC_VERIM = 0.93         # istasyon sayacından bataryaya giren pay (istasyon fişte biraz fazla yazar)
+DC_EN_AZ = 5            # yüzde puanı; bundan küçük artış yokuş aşağı geri kazanım olabilir
+DC_EN_AZ_KW = 5         # ev prizi ≈ 3 kW: bundan yavaşsa dışarıda şarj olduğundan emin olunamaz
 YUZDE_KM = 0.25         # km başına ≈ yüzde (fiş çekilip yola çıkıldıktan sonra gelen veriyi geri almak için)
 
 
@@ -41,7 +47,7 @@ def temizle(o: dict) -> dict | None:
         return None
     if not 0 < soc <= 100 or odo <= 0:
         return None
-    return {k: o.get(k) for k in ("soc", "odo", "kwh", "menzil", "dis", "ic")} | {"zaman": z}
+    return {k: o.get(k) for k in ("soc", "odo", "kwh", "menzil", "dis", "ic", "lastik", "aku", "ort", "yol", "surum")} | {"zaman": z}
 
 
 def oturum_doldur(s: dict, v: dict, o: dict, car: dict, now: float) -> tuple[dict, dict, bool]:
@@ -79,24 +85,74 @@ def oturum_doldur(s: dict, v: dict, o: dict, car: dict, now: float) -> tuple[dic
     return soc_y, otu_y, bekliyor
 
 
-def surus_noktasi(onceki: dict, o: dict, sarj_var: bool) -> tuple[list[dict], dict]:
-    """(yazılacak okumalar, yeni durum). onceki: {kayit, son, dc}. sarj_var: son okumadan beri evde şarj var mı."""
-    nokta = {"odo": o["odo"], "soc": o["soc"], "zaman": o["zaman"]}
-    kayit, son, dc = onceki.get("kayit"), onceki.get("son"), bool(onceki.get("dc"))
+def _eklenen(a: dict, b: dict, tuk: float) -> float:
+    """a ile b okuması arasında bataryaya giren kWh (aradaki yolun harcadığı geri eklenir)."""
+    if a.get("kwh") and b.get("kwh"):
+        fark = b["kwh"] - a["kwh"]
+    else:
+        fark = (b["soc"] - a["soc"]) / 100 * 86.7
+    return fark + max(0.0, b["odo"] - a["odo"]) * tuk / 100
+
+
+def surus_noktasi(onceki: dict, o: dict, sarj_var: bool) -> tuple[list[dict], dict, dict | None]:
+    """(yazılacak okumalar, yeni durum, biten dışarıda şarj). onceki: {kayit, son, dc}.
+    sarj_var: son okumadan beri evde şarj var mı. Şarj, araç yola çıkınca (ya da evde fişe takılınca) kapanır."""
+    nokta = {k: o.get(k) for k in ("odo", "soc", "kwh", "zaman")}
+    kayit, son, dc = onceki.get("kayit"), onceki.get("son"), onceki.get("dc") or None
+    tuk = o.get("ort") or 21
+
+    def bitir(b: dict) -> dict | None:
+        kwh = _eklenen(dc["bas"], b, tuk)
+        if dc["soc"] - dc["bas"]["soc"] < DC_EN_AZ:
+            return None
+        return {"zaman": dc["zaman"], "kwh": round(kwh / DC_VERIM, 1), "kw": round(dc["kw"], 1), "odo": round(dc["odo"]),
+                "soc_a": dc["bas"]["soc"], "soc_b": dc["soc"], "emin": dc["kw"] >= DC_EN_AZ_KW}
+
     if not kayit or not son or sarj_var:
-        return [], {"kayit": nokta, "son": nokta, "dc": False}
+        return [], {"kayit": nokta, "son": nokta, "dc": None}, bitir(son) if dc and son else None
     if o["zaman"] <= son["zaman"]:
-        return [], {"kayit": kayit, "son": son, "dc": dc}
+        return [], {"kayit": kayit, "son": son, "dc": dc}, None
+    yol, artis = o["odo"] - son["odo"], o["soc"] - son["soc"]
+    kw = _eklenen(son, o, tuk) / max(1 / 60, (o["zaman"] - son["zaman"]) / 3600)
     yaz = []
-    if o["soc"] > son["soc"] + 2:                                  # evde değil ve yüzde arttı: dışarıda şarj
-        if not dc and son["odo"] - kayit["odo"] >= 5:
-            yaz.append(dict(son))                                  # şarja kadarki sürüş kapansın
-        return yaz, {"kayit": kayit, "son": nokta, "dc": True}
-    if dc:
-        return [{**nokta, "dc": True}], {"kayit": nokta, "son": nokta, "dc": False}
+    if not dc:
+        if artis >= (1 if yol < 0.5 else 3):                       # evde değil ve yüzde arttı: dışarıda şarj
+            if son["odo"] - kayit["odo"] >= 5:
+                yaz.append(dict(son))                              # şarja kadarki sürüş kapansın
+            return yaz, {"kayit": kayit, "son": nokta,
+                         "dc": {"bas": son, "zaman": o["zaman"], "odo": o["odo"], "soc": o["soc"], "kw": kw}}, None
+    elif yol < 1 and artis >= 0:                                   # hâlâ şarjda ya da park halinde
+        return [], {"kayit": kayit, "son": nokta, "dc": {**dc, "soc": o["soc"], "kw": max(dc["kw"], kw)}}, None
+    else:
+        dc = {**dc, "soc": max(dc["soc"], o["soc"]), "kw": max(dc["kw"], kw if artis > 0 else 0)}
+        biten = bitir(o if artis > 0 else son)
+        if biten:
+            return [{**nokta, "dc": True, "sor": not biten["emin"]}], {"kayit": nokta, "son": nokta, "dc": None}, biten
     if o["odo"] - kayit["odo"] >= KAYIT_KM:
-        return [nokta], {"kayit": nokta, "son": nokta, "dc": False}
-    return [], {"kayit": kayit, "son": nokta, "dc": False}
+        return [nokta], {"kayit": nokta, "son": nokta, "dc": None}, None
+    return [], {"kayit": kayit, "son": nokta, "dc": None}, None
+
+
+def dis_kayit(b: dict, car: dict, var: dict) -> dict | None:
+    """Biten dışarıda şarj → settings/dis_sarj kaydı. Emin değilse ya da kullanıcı zaten girdiyse None."""
+    if not b["emin"] or any(abs(int(k) / 1000 - b["zaman"]) < 6 * 3600 and not (v or {}).get("oto") for k, v in var.items()):
+        return None
+    return {"ts": b["zaman"] * 1000, "kwh": b["kwh"], "birim": float(car.get("public_tl") or 12), "odo": b["odo"],
+            "yer": "Dışarıda", "soc_a": b["soc_a"], "soc_b": b["soc_b"], "oto": True}
+
+
+def yolculuk(son_yol: dict | None, o: dict) -> dict | None:
+    """Son yolculuğun kaydı {id, bas (başlangıç km'si), km, ...}. Yolculuk sürerken mesafe büyür ama başlangıç
+    km'si aynı kalır; bu yüzden aynı kayıt güncellenir. Değişiklik yoksa None."""
+    y = o.get("yol")
+    if not y or y["km"] < 0.5:
+        return None
+    bas = round(o["odo"] - y["km"], 2)
+    if son_yol and abs(bas - son_yol["bas"]) < 0.5:
+        if y["km"] <= son_yol["km"]:
+            return None
+        return {**y, "bas": son_yol["bas"], "id": son_yol["id"], "zaman": o["zaman"]}
+    return {**y, "bas": bas, "id": str(o["zaman"]), "zaman": o["zaman"]}
 
 
 class AracTakip:
@@ -142,7 +198,7 @@ class AracTakip:
             log.warning("Togg oturumu düştü: %s", e)
             self.giris_bekle = self._dosya_zamani()
             self.fb.safe(self.fb.patch, "arac", {"ok": False, "hata": "giris"})
-            self.ntfy.send("Togg girişi yenilenmeli", "Araç verisi alınamıyor; yüzde ve km yeniden elle sorulacak.",
+            self.ntfy.send("Togg girişi yenilenmeli", "Araç verisi alınamıyor; yenilenene kadar yüzde tahmin edilecek.",
                            tags="warning", priority=3, open_tab="togg")
             return ARALIK_S
         except Gecici as e:
@@ -180,12 +236,27 @@ class AracTakip:
                     self.fb.patch(f"sessions/{did}/{sid}", otu_y)
                 if soc_y or otu_y:
                     log.info("Şarj kaydı araçtan dolduruldu: %s %s %s", sid, soc_y, otu_y)
-        yaz, durum = surus_noktasi(eski, o, sarj_var)
+        yaz, durum, dis = surus_noktasi(eski, o, sarj_var)
+        if dis:
+            kayit = dis_kayit(dis, car, self.fb.get("settings/dis_sarj") or {})
+            if kayit:
+                self.fb.put(f"settings/dis_sarj/{kayit['ts']}", kayit)
+            log.info("Dışarıda şarj: %s", dis)
         for n in yaz:
             ms = n["zaman"] * 1000
             self.fb.put(f"settings/okuma/{ms}", {"odo": round(n["odo"]), "soc": n["soc"], "ts": ms, "oto": True,
-                                                 **({"dc": True} if n.get("dc") else {})})
-        self.fb.put("arac", {**o, "okundu": int(now), "ok": True, **durum})
+                                                 **({"dc": True} if n.get("dc") else {}),
+                                                 **({"sor": True, "dc_bas": dis["soc_a"], "dc_kwh": dis["kwh"]} if n.get("sor") else {})})
+        son_yol = eski.get("son_yol")
+        yeni = yolculuk(son_yol, o)
+        if yeni:
+            self.fb.put(f"arac_yol/{yeni['id']}", {k: yeni[k] for k in ("km", "dk", "tuk", "hiz", "zaman")})
+            if not son_yol or yeni["id"] != son_yol["id"]:
+                hepsi = sorted(self.fb.get("arac_yol", shallow="true") or {})
+                if len(hepsi) > YOL_SAKLA:
+                    self.fb.patch("arac_yol", {k: None for k in hepsi[:-YOL_SAKLA]})
+            son_yol = yeni
+        self.fb.put("arac", {**o, "okundu": int(now), "ok": True, **durum, "son_yol": son_yol})
         return SIK_S if bekliyor else ARALIK_S
 
     def dongu(self) -> None:

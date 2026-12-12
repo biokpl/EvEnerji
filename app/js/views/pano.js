@@ -187,7 +187,7 @@ function kpis(M) {
     <div class="kpi ${charging ? 'charging' : ''}" data-go="togg" data-live-cls="evKpi" style="--id:-${(Date.now() % 3000) / 1000}s">
       <div class="k-label">${charging ? '<span class="pulse"></span>' : icon('car')}Togg</div>
       <div class="k-val" data-live="evW">${evDurum(M)}</div>
-      <div class="k-sub">Bugün <span data-live="todayEv">${kwh(M.todayEv)}</span></div>
+      <div class="k-sub">${M.aracSimdi?.gercek && !charging ? `<b class="k-soc">%${num(M.aracSimdi.soc)}</b> · ` : ''}Bugün <span data-live="todayEv">${kwh(M.todayEv)}</span></div>
     </div>
     <div class="kpi" data-go="ev">
       <div class="k-label">${icon('coin')}${AYLAR[M.mi]} (tahmini)</div>

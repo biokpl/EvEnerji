@@ -49,9 +49,9 @@ function disItem(d) {
     <div class="sess-date"><b>${t.getDate()}</b><span>${AY_K[t.getMonth()]}</span></div>
     <div class="sess-main">
       <div class="t">${esc(d.yer)} DC · ${GUN_K[t.getDay()]} ${hm(d.start)}</div>
-      <div class="s">${d.iadeBirim ? `${num(d.birim, 2)} → ${num(d.iadeBirim, 2)} ₺ (iade)` : `${num(d.birim, 2)} ₺/kWh${d.odo ? ` · ${num(d.odo)} km` : ''}`}</div>
+      <div class="s">${d.iadeBirim ? `${num(d.birim, 2)} → ${num(d.iadeBirim, 2)} ₺ (iade)` : `${d.socA != null ? `%${num(d.socA)}→%${num(d.socB)} · ` : ''}${num(d.birim, 2)} ₺/kWh${d.odo ? ` · ${num(d.odo)} km` : ''}`}</div>
     </div>
-    <div class="sess-amt"><b>${num(d.kwh, 1)} kWh</b>${tl(d.tl)}</div>
+    <div class="sess-amt"><b>${d.oto ? '≈ ' : ''}${num(d.kwh, 1)} kWh</b>${tl(d.tl)}</div>
   </button>`;
 }
 
@@ -67,8 +67,8 @@ function openDis(M, d, app) {
       <div><b>${num(d.odenen)}</b><span>ödenen ₺</span></div>
       <div><b>${num(d.tl)}</b><span>${d.iadeBirim ? 'iade sonrası ₺' : 'net ₺'}</span></div>
     </div>
-    ${alan('dz-kwh', 'Şarj edilen kWh', d.kwh)}
-    ${alan('dz-bf', '₺/kWh', d.birim)}
+    ${alan('dz-kwh', 'Şarj edilen kWh', d.kwh, d.oto ? 'Araç verisinden hesaplandı' : '')}
+    ${alan('dz-bf', '₺/kWh', d.birim, d.oto ? 'Trugo indirimli fiyatı' : '')}
     ${alan('dz-iade', 'İade sonrası ₺/kWh', d.iadeBirim, 'İndirim sonradan iade edilecekse; yoksa boş')}
     ${alan('dz-km', 'Kilometre', d.odo)}
     <div class="field"><div><label for="dz-yer">Yer</label></div><input class="input" id="dz-yer" value="${esc(d.yer)}" style="width:130px;text-align:right"></div>
@@ -85,7 +85,7 @@ function openDis(M, d, app) {
       if (!(birim > 0 && birim < 50)) return toast('₺/kWh gir');
       if (iade != null && !(iade > 0 && iade < 50)) return toast('İade fiyatı geçersiz');
       try {
-        await app.store.patch(`settings/dis_sarj/${d.id}`, { kwh, birim, iade_birim: iade, odo: Number.isFinite(km) && km > 0 ? km : null, yer: $('#dz-yer').value.trim().slice(0, 30) || 'DC' });
+        await app.store.patch(`settings/dis_sarj/${d.id}`, { kwh, birim, iade_birim: iade, oto: null, odo: Number.isFinite(km) && km > 0 ? km : null, yer: $('#dz-yer').value.trim().slice(0, 30) || 'DC' });
         closeSheet(); toast('Kaydedildi');
       } catch { toast('Kaydedilemedi'); }
     };
@@ -100,73 +100,7 @@ const ondalikSayi = (v) => { const t = String(v ?? '').trim().replace(/\s/g, '')
 
 const socVal = (v) => { const x = parseFloat(String(v).replace(',', '.')); return Number.isFinite(x) && x >= 0 && x <= 100 ? Math.round(x) : null; };
 
-// Şarj sürerken: aracın şu anki yüzdesini sor, bu şarjda eklenen kadarını düşüp başlangıç olarak kaydet
-// Şarj başlayınca / bitince açılan kısa kayıt penceresi (bildirimden ya da uygulama açılınca bir kez).
-// Araç %100 dolduysa bitişte pencere hiç açılmaz; dolmadıysa yüzde, girilmemişse km de sorulur.
-const SORULDU = 'evEnerji.soruldu';
-const soruldu = (k) => { try { return (JSON.parse(localStorage.getItem(SORULDU) || '{}'))[k]; } catch { return false; } };
-const soruldIsaretle = (k) => {
-  try {
-    const o = JSON.parse(localStorage.getItem(SORULDU) || '{}');
-    o[k] = Date.now();
-    for (const [x, t] of Object.entries(o)) if (Date.now() - t > 30 * 864e5) delete o[x];   // eskileri temizle
-    localStorage.setItem(SORULDU, JSON.stringify(o));
-  } catch { /* yoksay */ }
-};
-
-export function hizliKayitGerek(M) {
-  // Uygulama açılınca kendiliğinden sorulacak bir şey var mı? → [tür, oturum kimliği] ya da null
-  // Kendi hesaplama modunda sormaz; yalnız her 5. şarjda kontrol için sorar
-  if (M.aracTaze) return null;                                     // yüzde ve km araçtan geliyor
-  if (M.ogrenme?.oto && !M.ogrenme.kontrol) return null;
-  const now = Date.now() / 1000;
-  const a = M.activeSession;
-  if (a && now - a.start < 3600 && (a.socStart == null || a.socAuto) && !soruldu(`basla/${a.id}`)) return ['basla', a.id];
-  const son = M.sessions.find((x) => x.end);
-  if (son && now - son.end < 3 * 3600 && !soruldu(`bitis/${son.sid}`)
-      && !son.full && (son.socEnd == null || son.socEndAuto || !son.odo)) return ['bitis', son.sid];
-  return null;
-}
-
-export function openHizliKayit(M, app, tur, sid) {
-  const s = M.sessions.find((x) => x.sid === sid || x.id === sid) || (M.activeSession?.id === sid ? M.activeSession : null);
-  if (!s) return false;
-  soruldIsaretle(`${tur}/${sid}`);
-  const bitis = tur === 'bitis';
-  const yuzdeSor = bitis ? !s.full && s.socEnd == null : true;
-  const kmSor = bitis ? !s.odo : true;
-  if (!yuzdeSor && !kmSor) { toast(s.full ? 'Araç doldu · kayıt tamam' : 'Kayıt tamam'); return true; }
-  const dev = s.dev || s.dev?.id;
-  const ozet = bitis
-    ? `${num(s.kwh, 1)} kWh · ${tl(M.sarjTl(s))} · ${dur(s.minutes ?? (((s.end || Date.now() / 1000) - s.start) / 60))}${s.full ? ' · Araç Doldu' : ''}`
-    : `Saat ${hm(s.start)} · araçtaki değerleri gir`;
-  openSheet(`
-    <h3>${bitis ? 'Şarj bitti' : 'Şarj başladı'}</h3>
-    <div class="sh-sub">${ozet}</div>
-    ${yuzdeSor ? `<div class="field"><div><label for="hk-y">${bitis ? 'Bitiş yüzdesi' : 'Başlangıç yüzdesi'}</label><small>Trumore ya da araç ekranındaki pil yüzdesi.</small></div>
-      <input class="input num" id="hk-y" inputmode="numeric" placeholder="${(bitis ? s.socEndAuto && s.socEnd : s.socAuto && s.socStart) ? `≈ %${bitis ? s.socEnd : s.socStart}` : '%'}" value="${bitis ? (s.socEndAuto ? '' : s.socEnd ?? '') : (s.socAuto ? '' : s.socStart ?? '')}"></div>` : ''}
-    ${kmSor ? `<div class="field"><div><label for="hk-km">Kilometre</label><small>Aracın toplam km'si (tüketimi öğrenmek için).</small></div>
-      <input class="input num" id="hk-km" inputmode="numeric" placeholder="km" value="${s.odo ?? ''}"></div>` : ''}
-    <div class="btn-row" style="margin-top:14px">
-      <button class="btn ghost" id="cancel">Sonra</button>
-      <button class="btn primary" id="save">${icon('check')}Kaydet</button>
-    </div>`, (sh) => {
-    sh.querySelector('#cancel').onclick = () => closeSheet();
-    sh.querySelector('#save').onclick = async () => {
-      const y = sh.querySelector('#hk-y') ? socVal(sh.querySelector('#hk-y').value) : null;
-      const km = sh.querySelector('#hk-km') ? parseInt(String(sh.querySelector('#hk-km').value).replace(/\D/g, ''), 10) : NaN;
-      if (yuzdeSor && sh.querySelector('#hk-y').value && y == null) return toast('0–100 arası bir yüzde gir');
-      if (bitis && y != null && s.socStart != null && y <= s.socStart) return toast('Bitiş yüzdesi başlangıçtan büyük olmalı');
-      try {
-        if (y != null) await app.store.patch(`settings/soc/${s.sid || s.id}`, bitis ? { bitis: y } : { basla: y });
-        if (Number.isFinite(km) && km > 0) await app.store.put(`sessions/${s.dev?.id || s.dev}/${s.sid || s.id}/odo`, km);
-        closeSheet(); toast('Kaydedildi');
-      } catch { toast('Kaydedilemedi'); }
-    };
-  });
-  return true;
-}
-
+// Araç verisi yokken (yedek): aracın şu anki yüzdesini sor, bu şarjda eklenen kadarını düşüp başlangıç olarak kaydet
 export function openSocSheet(M, app) {
   const s = M.activeSession;
   if (!s) return;
@@ -290,6 +224,57 @@ function ucCard(M) {
 
 // Şarj kararı: gelecek yıl Togg evde mi (limit aşılır), DC'de mi (limit içinde kalınır)? Değerler canlı veriden.
 // Araç şimdi: son şarjdan bu yana iş yolları düşülerek tahmini pil, menzil ve ileriye bakış (şarj sürmüyorken)
+// Araçtan gelen durum: sıcaklıklar, 12 V akü, lastikler (bir lastik diğerlerinin ortancasından %8+ düşükse uyarı)
+function aracDurum(G) {
+  const L = Array.isArray(G.lastik) && G.lastik.length === 4 ? G.lastik : null;
+  const orta = L ? [...L].sort((a, b) => a - b).slice(1, 3).reduce((a, b) => a + b, 0) / 2 : 0;
+  const dusuk = L ? L.map((x) => x < orta * 0.92) : [];
+  const ad = ['ön sol', 'ön sağ', 'arka sol', 'arka sağ'];
+  const ls = (i) => `<b${dusuk[i] ? ' class="dusuk"' : ''}>${num(L[i], 0)}</b>`;
+  return `
+    <div class="kr-cam ad-kart">
+      <div class="og-uc">
+        <div><b>${G.dis != null ? `${num(G.dis, 0)}°` : '–'}</b><span>dışarı</span></div>
+        <div><b>${G.ic != null ? `${num(G.ic, 0)}°` : '–'}</b><span>araç içi</span></div>
+        <div><b${G.aku != null && G.aku < 60 ? ' class="dusuk"' : ''}>${G.aku != null ? `%${num(G.aku)}` : '–'}</b><span>12 V akü</span></div>
+      </div>
+      ${L ? `<div class="kr-ayrac"></div>
+      <div class="sm-satir"><span class="kr-lbl">Lastik psi</span><div class="ad-lastik"><span>Ön ${ls(0)} · ${ls(1)}</span><span>Arka ${ls(2)} · ${ls(3)}</span></div></div>
+      ${dusuk.includes(true) ? `<p class="kr-not" style="color:var(--bad)">${ad.filter((_, i) => dusuk[i]).join(', ')} lastik diğerlerinden düşük, kontrol et</p>` : ''}` : ''}
+    </div>`;
+}
+
+// Yolculuklar: aracın kendi yol bilgisayarından; bedel bu ayki ev şarjı birim maliyetiyle (şarj kaybı dahil)
+let yolHepsi = false;
+function yollarCard(M) {
+  const Y = M.yollar || [];
+  if (!Y.length) return '';
+  const birim = M.toggAyBirim(M.mi);
+  const bedel = (y) => (y.tuk ? ((y.km * y.tuk) / 100 / M.carEff) * birim : null);
+  const gun = (t) => { const d = new Date(t * 1000), b = new Date(); return d.toDateString() === b.toDateString() ? 'Bugün' : d.toDateString() === new Date(b - 864e5).toDateString() ? 'Dün' : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', weekday: 'short' }); };
+  const s = Y[0], hafta = Y.filter((y) => Date.now() / 1000 - y.zaman < 7 * 86400);
+  const hKm = hafta.reduce((t, y) => t + y.km, 0), hTl = hafta.reduce((t, y) => t + (bedel(y) || 0), 0);
+  const liste = Y.slice(1, yolHepsi ? 40 : 5);
+  return `
+  <div class="card karar yollar">
+    <div class="kr-head">
+      <div><div class="kr-lbl">Son yolculuk · ${gun(s.zaman)} ${hm(s.zaman)}</div>
+        <div class="kr-title">${num(s.km, 1)} <small>km</small></div></div>
+      ${s.tuk ? `<span class="kr-pill">${icon('bolt')}${num(s.tuk, 0)} kWh/100 km</span>` : ''}
+    </div>
+    <div class="kr-cam">
+      <div class="og-uc">
+        <div><b>${dur(s.dk)}</b><span>süre</span></div>
+        <div><b>${s.hiz ? num(s.hiz) : '–'}</b><span>km/sa ort.</span></div>
+        <div><b>${bedel(s) != null ? `≈ ${num(bedel(s))} ₺` : '–'}</b><span>masraf</span></div>
+      </div>
+      ${liste.length ? `<div class="kr-ayrac"></div><div class="yl-liste">${liste.map((y) => `<div><span>${gun(y.zaman)} ${hm(y.zaman)}</span><b>${num(y.km, 1)} km</b><span>${dur(y.dk)}</span><span>${y.tuk ? `${num(y.tuk)} kWh` : '–'}</span><b>${bedel(y) != null ? `${num(bedel(y))} ₺` : '–'}</b></div>`).join('')}</div>` : ''}
+      <p class="kr-not">${hafta.length > 1 ? `Son 7 gün ${num(hKm)} km · ≈ ${num(hTl)} ₺` : 'Yolculuklar bundan sonra burada birikir'}</p>
+    </div>
+    ${Y.length > 5 ? `<button class="btn ghost" id="yl-more" style="margin-top:10px">${yolHepsi ? 'Daha az göster' : 'Tümünü göster'}</button>` : ''}
+  </div>`;
+}
+
 function aracSimdiCard(M) {
   const A = M.aracSimdi;
   if (!A) return '';
@@ -298,9 +283,6 @@ function aracSimdiCard(M) {
   const G = A.gercek;                                              // Trumore'dan gelen gerçek veri
   const gZaman = G ? new Date(G.zaman * 1000) : null;
   const gBugun = gZaman?.toDateString() === new Date().toDateString();
-  // ± aralık: son okumadan beri sürülen km bilinmiyor (hafta sonu, ek yollar); gün geçtikçe büyür
-  const genis = A.bant != null && A.bant >= 1.5;
-  const lo = genis ? Math.max(0, A.soc - A.bant) : null, hi = genis ? Math.min(100, A.soc + A.bant) : null;
   const yeter = A.altinda
     ? `<b>${A.isGunu} iş günü</b><span>${A.altinNot} %${A.alt}'nin altına iner</span>`
     : '<b>2 haftadan fazla</b><span>şarj gerekmiyor</span>';
@@ -308,15 +290,14 @@ function aracSimdiCard(M) {
   <div class="card karar simdi" style="--sc:${renk}">
     <div class="kr-head">
       <div><div class="kr-lbl">Araç şimdi · ${A.sarjda ? 'şarjda' : G ? 'araçtan' : 'tahmini'}</div>
-        <div class="sm-buyuk"><b>${G && !A.sarjda ? '' : '≈ '}%${num(A.soc)}${genis ? `<small class="sm-bant">±${num(A.bant)}</small>` : ''}</b><span>≈ ${num(A.menzil)} km menzil</span></div></div>
-      <button class="kr-pill tk-duzen" id="ok-gir">${icon('edit')}Güncelle</button>
+        <div class="sm-buyuk"><b>${G && !A.sarjda ? '' : '≈ '}%${num(A.soc)}</b><span>≈ ${num(A.menzil)} km menzil</span></div></div>
+      <span class="kr-pill">${G ? `${icon('clock')}${gBugun ? '' : `${gZaman.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} `}${hm(G.zaman)}` : `${icon('alert')}Araç verisi yok`}</span>
     </div>
-    <div class="sm-pil">${genis ? `<u style="left:${lo.toFixed(1)}%;width:${(hi - lo).toFixed(1)}%"></u>` : ''}<i style="width:${Math.max(2, Math.min(100, A.soc)).toFixed(1)}%"></i><b style="left:${A.alt}%" data-l="%${A.alt}"></b></div>
+    <div class="sm-pil"><i style="width:${Math.max(2, Math.min(100, A.soc)).toFixed(1)}%"></i><b style="left:${A.alt}%" data-l="%${A.alt}"></b></div>
     <p class="kr-not">${A.sarjda
       ? (A.cikis ? `Şarjda · ${A.cikis.not} ≈ %${num(A.cikis.soc)}${A.cikis.dolu ? ' (dolmuş olur)' : ''}` : 'Şarjda')
-      : G ? `Aracın son verisi ${gBugun ? '' : `${gZaman.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} `}${hm(G.zaman)}`
-      : `${A.son?.okuma ? `Son okuma ${new Date(A.son.end * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} %${num(A.basSoc)}` : `Son şarj %${num(A.basSoc)}`} · o günden beri ≈ ${num(A.km)} km`}${A.odo ? ` · araç ${G ? '' : '≈ '}${num(A.odo)} km` : ''}${G?.dis != null ? ` · dışarı ${num(G.dis, 0)}°` : ''} · bugün ${num(A.c, 1)} kWh/100 km</p>
-    ${genis && A.bant >= 8 ? `<p class="kr-not sm-uyari">${icon('alert')}<span>Son okumadan ${num(A.gecen, 0)} gün geçti; ne kadar yol yaptığını bilmiyorum (%${num(lo)}–${num(hi)} arası olabilir). <b>Güncelle</b> ile yüzdeyi girersen tahmin yeniden netleşir.</span></p>` : ''}
+      : G ? `Senin tüketiminle${G.menzil ? ` · araç ekranı ${num(G.menzil)} km diyor` : ''}`
+      : `${A.son?.okuma ? `Son okuma ${new Date(A.son.end * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} %${num(A.basSoc)}` : `Son şarj %${num(A.basSoc)}`} · o günden beri ≈ ${num(A.km)} km`}${A.odo ? ` · ${G ? 'sayaç' : 'araç ≈'} ${num(A.odo)} km` : ''}</p>
     <div class="kr-cam">
       <div class="sm-satir"><span class="kr-lbl">Yeter</span><div>${yeter}</div></div>
       ${A.yarin ? `<div class="kr-ayrac"></div>
@@ -328,6 +309,7 @@ function aracSimdiCard(M) {
         <div><b>${A.ayKm != null ? `≈ ${num(A.ayKm)}` : '–'}</b><span>km bu ay</span></div>
       </div>
     </div>
+    ${G ? aracDurum(G) : ''}
   </div>`;
 }
 
@@ -455,7 +437,9 @@ function openYolculuk(M) {
           <div class="yp-ikili"><b>${num(P.evTl)} ₺ / ${num(P.dcTl)} ₺</b><span>Ev / DC fiyatı</span></div>
           <div class="lpg"><b>${num(P.lpgTl)} ₺</b><span>LPG'li araçla</span></div>
         </div>
-        <p class="kr-not yp-not" data-son>Tüketimin ${num(P.temel, 1)} → ${hiz[0]} km/sa'te ${num(P.c, 1)} · durağa %${YEDEK} ile (${num(P.yedekKm)} km yedek) · DC ${num(dc, 2)} ₺, 150 kW · ortalama hız ≈ ${num(ortHiz)} km/sa</p>`;
+        <p class="kr-not yp-not" data-son>Tüketimin ${num(P.temel, 1)} → ${hiz[0]} km/sa'te ${num(P.c, 1)} · durağa %${YEDEK} ile (${num(P.yedekKm)} km yedek) · DC ${num(dc, 2)} ₺, 150 kW · ortalama hız ≈ ${num(ortHiz)} km/sa</p>
+        ${elle ? '' : `<a class="btn primary yp-harita" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${nereye}, Türkiye`)}">${icon('car')}Haritada aç, araca gönder</a>
+        <p class="kr-not">Google Haritalar'da yeri seç → <b>Paylaş</b> → <b>Trumore</b></p>`}`;
     };
     sh.querySelectorAll('#yp-dc button').forEach((b) => b.addEventListener('click', () => {
       dcTur = b.dataset.dc;
@@ -652,81 +636,50 @@ function openTakvim(M, app) {
   });
 }
 
-// Ara okuma: araçtaki (Trumore) yüzde ve km'yi şarj beklemeden gir; tahmin ve öğrenme bundan düzelir
-function openOkuma(M, app) {
-  const A = M.aracSimdi;
+// Dışarıda (DC) şarj ekle: yüzde ve km araçtan gelir, yalnız kWh ve fiyat girilir. eksik: Pi'nin fark ettiği şarj
+function openDcEkle(M, app, eksik = null) {
   openSheet(`
-    <h3>Araçtaki değerler</h3>
-    <div class="sh-sub">Trumore ya da araç ekranından · tahmin ve öğrenme bu değerle düzelir</div>
-    <div class="field"><div><label for="ok-y">Pil yüzdesi</label>${A ? `<small>Uygulamanın tahmini ≈ %${num(A.soc)}</small>` : ''}</div>
-      <input class="input num" id="ok-y" inputmode="numeric" placeholder="%"></div>
-    <div class="field"><div><label for="ok-km">Toplam km</label>${A?.odo ? `<small>Tahmin ≈ ${num(A.odo)} km</small>` : ''}</div>
-      <input class="input num" id="ok-km" inputmode="numeric" placeholder="km"></div>
-    <label class="ok-dis"><input type="checkbox" id="ok-kamp"><span>Araçta bekleme / kamp vardı<small>Bu aralık tüketim öğrenmesine katılmaz</small></span></label>
-    <label class="ok-dis"><input type="checkbox" id="ok-dc"><span>Dışarıda (DC) şarj ettim</span></label>
-    <div class="ok-dis-alan" id="ok-dc-alan" hidden>
-      <div class="field"><div><label for="ok-kwh">Şarj edilen kWh</label><small>Birden çok şarj varsa toplamı</small></div>
-        <input class="input num" id="ok-kwh" inputmode="decimal" placeholder="kWh"></div>
-      <div class="field"><div><label for="ok-bf">₺/kWh</label></div>
-        <input class="input num" id="ok-bf" inputmode="decimal" value="${num(Number(M.car.public_tl) || 12, 2)}"></div>
-    </div>
+    <h3>Dışarıda şarj</h3>
+    <div class="sh-sub">${eksik ? `${new Date(eksik.ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}${eksik.bas != null ? ` · %${num(eksik.bas)} → %${num(eksik.soc)}` : ''}` : 'İstasyon fişindeki ya da uygulamasındaki değerler'}</div>
+    <div class="field"><div><label for="de-kwh">Şarj edilen kWh</label>${eksik?.kwh ? `<small>Araç verisine göre ≈ ${num(eksik.kwh, 1)} kWh</small>` : ''}</div>
+      <input class="input num" id="de-kwh" inputmode="decimal" placeholder="kWh"></div>
+    <div class="field"><div><label for="de-bf">₺/kWh</label></div>
+      <input class="input num" id="de-bf" inputmode="decimal" value="${num(Number(M.car.public_tl) || 12, 2)}"></div>
     <div class="btn-row" style="margin-top:14px">
-      <button class="btn ghost" id="cancel">Vazgeç</button>
+      <button class="btn ghost" id="cancel">${eksik ? 'Şarj değildi' : 'Vazgeç'}</button>
       <button class="btn primary" id="save">${icon('check')}Kaydet</button>
     </div>`, (sh) => {
-    sh.querySelector('#cancel').onclick = () => closeSheet();
-    sh.querySelector('#ok-dc').onchange = (e) => { sh.querySelector('#ok-dc-alan').hidden = !e.target.checked; };
+    sh.querySelector('#cancel').onclick = async () => {
+      if (eksik) { try { await app.store.patch('settings/dis_yok', { [eksik.ts]: true }); } catch { return toast('Kaydedilemedi'); } }
+      closeSheet();
+    };
     sh.querySelector('#save').onclick = async () => {
-      const y = socVal(sh.querySelector('#ok-y').value);
-      const km = parseInt(String(sh.querySelector('#ok-km').value).replace(/\D/g, ''), 10);
-      if (y == null) return toast('0–100 arası bir yüzde gir');
-      if (!(km > 0)) return toast('Toplam km gir');
-      const ts = Date.now();
-      const dc = sh.querySelector('#ok-dc').checked, kamp = sh.querySelector('#ok-kamp').checked;
-      const ondalik = (id) => ondalikSayi(sh.querySelector(id).value);
-      const dkwh = dc ? ondalik('#ok-kwh') : 0, dbf = dc ? ondalik('#ok-bf') : 0;
-      if (dc && !(dkwh > 0)) return toast('Şarj edilen kWh gir');
-      if (dc && !(dbf > 0)) return toast('₺/kWh gir');
-      try {
-        if (dc) await app.store.patch('settings/dis_sarj', { [ts - 1]: { ts: ts - 1, kwh: dkwh, birim: dbf, odo: km, yer: 'DC' } });
-        await app.store.patch('settings/okuma', { [ts]: { soc: y, odo: km, ts, ...(dc ? { dc: true } : {}), ...(kamp ? { kamp: true } : {}) } }); closeSheet(); toast('Kaydedildi');
-      }
-      catch { toast('Kaydedilemedi'); }
+      const kwh = ondalikSayi(sh.querySelector('#de-kwh').value), birim = ondalikSayi(sh.querySelector('#de-bf').value);
+      if (!(kwh > 0 && kwh < 200)) return toast('Şarj edilen kWh gir');
+      if (!(birim > 0 && birim < 50)) return toast('₺/kWh gir');
+      const ts = eksik ? eksik.ts : Date.now(), odo = eksik?.odo ?? M.aracSimdi?.odo ?? null;
+      try { await app.store.patch('settings/dis_sarj', { [ts]: { ts, kwh, birim, odo, yer: 'Dışarıda' } }); closeSheet(); toast('Kaydedildi'); } catch { toast('Kaydedilemedi'); }
     };
   });
 }
 
-// Öğrenen tüketim kartı: sıcaklığa göre tüketim, kendini sınama (son 5 şarj), kendi hesaplama durumu
+// Tüketim kartı: gerçek sürüşlerden sıcaklığa göre tüketim eğrisi
 function ogrenmeCard(M) {
   const O = M.ogrenme;
   if (!O) return '';
-  const T = O.bugunT;
-  const hataRenk = (h) => (h == null ? 'var(--line)' : h <= O.esik ? 'var(--good)' : h <= 2 * O.esik ? 'var(--mid)' : 'var(--bad)');
-  // Kutular: km bilinirken tüketim tahmini (modelin asıl işi). Km'siz tahmin ayrı satırda: düzensiz yollar onu bozar
-  const kutular = Array.from({ length: O.hedefN }, (_, i) => O.sonKmli[i] || null);   // soldan dolar; boşlar sıradaki şarjlar
-  const iyi = O.isabet;
+  const T = O.bugunT, ort = M.aracSimdi?.gercek?.ort;
   const isitma = O.model && O.model.xMax - O.model.xMin >= 4 && O.model.b >= 0.05;
-  const durumNot = M.aracTaze ? 'Yüzde ve km artık araçtan alınıyor, sorulmuyor. Kutular tüketim tahmininin gerçeğe ne kadar yakın olduğunu gösterir'
-    : O.oto
-    ? (O.kontrol ? 'Bu şarjda kontrol için yüzde ve km sorulacak' : 'Yüzde ve km sorulmuyor · her 5. şarjda bir kontrol')
-    : O.pr.length ? `Km'yi bilince tüketimi ±${num(O.esik, 0)} puan içinde tutturuyor (yeşil). Km'yi bilmeden ise son ${O.hedefN} ölçümde ort. ±${num(O.maeKmsiz, 0)} puan: hafta sonu ve ek yollar öngörülemiyor, bu yüzden yüzde ve km sorulmaya devam eder`
-      : 'İki şarj arası yüzde ve km girdikçe öğrenir';
   return `
-  <div class="card karar ogren ${O.oto ? 'evde' : 'dc'}">
+  <div class="card karar ogren evde">
     <div class="kr-head">
-      <div><div class="kr-lbl">Öğrenen tüketim</div>
+      <div><div class="kr-lbl">Bugün beklenen tüketim</div>
         <div class="kr-title">${O.bugun != null ? `${num(O.bugun, 1)} <small>kWh/100 km</small>` : 'Veri bekleniyor'}</div></div>
-      <span class="kr-pill">${icon(O.oto ? 'check' : 'trend')}${O.oto ? 'Kendi hesaplıyor' : `Tutuyor ${iyi}/${O.hedefN}`}</span>
+      ${T != null ? `<span class="kr-pill">${icon('thermo')}${num(T, 0)} °C</span>` : ''}
     </div>
-    <p class="kr-sub">${T != null ? `Bugün İstanbul <b>${num(T, 0)} °C</b>` : 'Sıcaklık bekleniyor'}${M.activeSession?.menzil ? ` · menzil ≈ <b>${num(M.activeSession.menzil)} km</b>` : ''}</p>
     <div class="og-grafik" id="og-ch"></div>
     <div class="kr-cam">
-      <div class="kr-lbl">Tahmin sınaması · son ${O.hedefN} ölçüm · yüzde puanı</div>
-      <div class="og-kutu">${kutular.map((k) => `<div><i style="--c:${hataRenk(k?.kmli)}"${k ? '' : ' class="bos"'}></i><span>${k ? (k.kmli > 20 ? '>20' : `±${num(k.kmli, 1)}`) : '–'}</span></div>`).join('')}</div>
-      <p class="kr-not">${durumNot}</p>
-      <div class="kr-ayrac"></div>
       <div class="og-uc">
-        <div><b>${num(O.kmM.yol)}</b><span>km · iş yolu</span></div>
+        <div><b>${ort ? num(ort, 0) : '–'}</b><span>araç ort. kWh</span></div>
         <div><b>%${num(M.carEff * 100)}</b><span>şarj verimi</span></div>
         <div><b>${O.model ? `${num(O.model.s, 1)} kWh` : '–'}</b><span>bekleme/gün</span></div>
       </div>
@@ -878,6 +831,7 @@ export function renderTogg(el, M, app) {
     </div>
     ${aracSimdiCard(M)}
     <div data-slot="charge">${chargeCard(M)}</div>
+    ${yollarCard(M)}
     ${kararCard(M)}
     ${ogrenmeCard(M)}
     ${karneCard(M)}
@@ -904,8 +858,10 @@ export function renderTogg(el, M, app) {
     ${ucCard(M)}
     <div class="card">
       <div class="card-head"><h2>Şarj oturumları</h2><span class="muted ses-top">${tum.length} kayıt${tum.length ? ` · <b>${num(topKwh, topKwh < 100 ? 1 : 0)} kWh</b> · <b>${tl(topTl)}</b>` : ''}</span></div>
+      ${(M.dcEksik || []).slice(0, 3).map((d) => `<button class="dc-eksik" data-dc="${d.ts}">${icon('bolt')}<span>${new Date(d.ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} dışarıda mı şarj ettin?${d.bas != null ? ` · %${num(d.bas)} → %${num(d.soc)}` : ''}</span><b>Yanıtla</b></button>`).join('')}
       ${tum.length ? `<div class="sess">${list.map((x) => x.h()).join('')}</div>` : '<div class="empty">Henüz oturum yok. Şarj başlayınca otomatik görünür.</div>'}
       ${tum.length > 8 ? `<button class="btn ghost" id="more" style="margin-top:10px">${showAll ? 'Daha az göster' : 'Tümünü göster'}</button>` : ''}
+      <button class="btn ghost" id="dc-ekle" style="margin-top:10px">${icon('plus')}Dışarıda şarj ekle</button>
     </div>`;
 
   el.querySelectorAll('.sess-item').forEach((b) => b.addEventListener('click', () => {
@@ -919,7 +875,9 @@ export function renderTogg(el, M, app) {
   el.querySelector('#yil-sec')?.addEventListener('change', (e) => { yilSec = Number(e.target.value); showAll = false; app.refresh(); });
   el.querySelector('#more')?.addEventListener('click', () => { showAll = !showAll; app.refresh(); });
   el.querySelector('#tk-duzen')?.addEventListener('click', () => openTakvim(M, app));
-  el.querySelector('#ok-gir')?.addEventListener('click', () => openOkuma(M, app));
+  el.querySelector('#dc-ekle')?.addEventListener('click', () => openDcEkle(M, app));
+  el.querySelectorAll('.dc-eksik').forEach((b) => b.addEventListener('click', () => openDcEkle(M, app, M.dcEksik.find((d) => String(d.ts) === b.dataset.dc))));
+  el.querySelector('#yl-more')?.addEventListener('click', () => { yolHepsi = !yolHepsi; app.refresh(); });
   takvimEtkilesim(el, M, app);
   el.querySelector('#yol-ac')?.addEventListener('click', () => openYolculuk(M));
   el.querySelector('#kn-hedef')?.addEventListener('click', () => openKumbara(M, app));

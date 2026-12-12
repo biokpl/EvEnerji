@@ -1,7 +1,7 @@
 // Ham veriden ekranların kullandığı özetleri çıkarır.
 import { UC_ZAMAN, ayMaliyeti, birimFiyat, kademeSiniri, dilim, gunlukButce, kalanGun, tarife, ucZamanKiyas, yilDurumu } from './tariff.js';
 import { iso } from './ui.js';
-import { ayKm, kontrolSirasi, ogren, otoDoldur, simdiDurum } from './ogrenme.js';
+import { ayKm, ogren, simdiDurum } from './ogrenme.js';
 
 const z12 = () => Array(12).fill(0);
 const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -241,7 +241,8 @@ export function build(raw, opts = {}) {
   const disSarj = Object.entries(S.dis_sarj || {}).map(([k, o]) => {
     const kwh = Number(o.kwh) || 0, birim = Number(o.birim) || 0, iade = Number(o.iade_birim) || null;
     return { id: k, start: (o.ts || Number(k)) / 1000, kwh, birim, iadeBirim: iade, odenen: kwh * birim, tl: kwh * (iade || birim),
-      odo: Number(o.odo) || null, yer: o.yer || 'DC' };
+      odo: Number(o.odo) || null, yer: o.yer || 'DC',
+      oto: !!o.oto, socA: o.soc_a ?? null, socB: o.soc_b ?? null };
   }).filter((d) => d.kwh > 0).sort((a, b) => b.start - a.start);
   const surusler = [];
   for (let i = 1; i < sirali.length; i++) {
@@ -278,11 +279,6 @@ export function build(raw, opts = {}) {
   const maliyetTuk = ogrenme.model && t30 != null ? ogrenme.model.tahmin(t30) : aracTuketim;
   const per100Duvar = maliyetTuk / car.eff;
   const per100Tahmini = !per100Bat && !ogrenme.model;
-  // Kendi hesaplama modu: girilmemiş yüzde/km öğrenilen modelle doldurulur (öğrenmeye katılmaz)
-  if (ogrenme.oto) {
-    otoDoldur(ogrSira, ogrenme, { ...ogrOpt, yedek: aracTuketim });
-    ogrenme.kontrol = kontrolSirasi(sirali);       // bu şarjda yine de sor (her 5. şarj sapma kontrolü)
-  }
   const kmOf = (duvarKwh) => ((duvarKwh * car.eff) / aracTuketim) * 100;          // bataryaya giren enerjiyle menzil
   const menzilOf = (soc) => ((soc / 100) * cap / aracTuketim) * 100;
 
@@ -371,10 +367,6 @@ export function build(raw, opts = {}) {
     const a = activeSession, v = socIn[a.id] || {};
     const w = a.dev.live?.w || 0;
     a.socStart = Number.isFinite(v.basla) ? v.basla : null;
-    if (a.socStart == null && ogrenme.oto) {
-      const k = sessions.find((x) => x.sid === a.id && x.socAuto);
-      if (k) { a.socStart = k.socStart; a.socAuto = true; }
-    }
     a.added = socAdd(a.kwh || 0);
     a.km = kmOf(a.kwh || 0);
     a.kmTahmini = !per100;
@@ -402,6 +394,13 @@ export function build(raw, opts = {}) {
           odo: sirali.find((x) => x.sid === activeSession.id)?.odo || null }
       : null);
   if (aracSimdi) aracSimdi.ayKm = ayKm(ogrSira, aracSimdi.odo, ogrenme.kmM);
+  // Yolculuklar (Pi, araçtan): yeniden eskiye; tl: o yolun evde şarjla bedeli uygulamada hesaplanır
+  const yollar = Object.values(raw.arac_yol || {}).filter((v) => v?.km > 0).sort((a, b) => b.zaman - a.zaman);
+  // Dışarıda şarjı Pi kendisi kaydeder (arac.py). Yalnız ev prizi kadar yavaşsa emin olamaz (sor) ve burada sorulur
+  const dcEksik = Object.values(S.okuma || {}).filter((o) => o.sor && !S.dis_yok?.[o.ts]
+    && !disSarj.some((d) => Math.abs(d.start - o.ts / 1000) < 12 * 3600))
+    .map((o) => ({ ts: o.ts, odo: o.odo, soc: o.soc, bas: o.dc_bas, kwh: o.dc_kwh ?? null }))
+    .sort((a, b) => b.ts - a.ts);
   if (aracSimdi && aracTaze && (aracKullan || aracSimdi.sarjda)) {
     aracSimdi.gercek = arac;
     if (!aracSimdi.sarjda) aracSimdi.soc = arac.soc;
@@ -411,7 +410,7 @@ export function build(raw, opts = {}) {
   return {
     raw, now, y, mi, today, S, t, tNext, durum, projDurum, devices, enabled, home, evs, plugs, winderDev,
     homeMonths, projMonths, evMonths, evTlByMonth, ytd, ytdEst, rate, son30, proj, butce, evYtd, evShare, evProj, evTl, evAvgTl, noEvProj,
-    exceedDate, level, levelText, scenarios, nextYear, kademeAylari, sessions, per100, per100Km, per100Bat, aracTuketim, maliyetTuk, t30, aracTaze, disSarj, ogrenme, aracSimdi, hava, carEff: car.eff, per100Duvar, per100Tahmini, menzilOf, histSarj: histSarjlar(y, cap / car.eff), karar, activeSession, covEnd, start, holeStart, holeEnd, estTotal, estMonths, nowDurum,
+    exceedDate, level, levelText, scenarios, nextYear, kademeAylari, sessions, per100, per100Km, per100Bat, aracTuketim, maliyetTuk, t30, aracTaze, yollar, dcEksik, disSarj, ogrenme, aracSimdi, hava, carEff: car.eff, per100Duvar, per100Tahmini, menzilOf, histSarj: histSarjlar(y, cap / car.eff), karar, activeSession, covEnd, start, holeStart, holeEnd, estTotal, estMonths, nowDurum,
     priceNow: birimFiyat(t, projDurum, mi + 1), toggAyBirim,
     sarjTl: (sx) => (sx.kwh || 0) * toggAyBirim(new Date(sx.start * 1000).getMonth()),
     monthTl: projDurum.aylikTl[mi], monthKwh: projMonths[mi],

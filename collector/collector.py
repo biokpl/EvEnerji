@@ -350,26 +350,14 @@ class Collector:
         if live_out:
             self.fb.safe(self.fb.patch, "live", live_out)
 
-    def sor_mu(self) -> bool:
-        """Uygulama 'kendi hesaplıyor' moduna geçtiyse (settings/ogrenme) yüzde/km istenmez; her 5. şarjda istenir.
-        Araç verisi Trumore'dan alınabiliyorsa hiç sorulmaz."""
-        if self.arac.taze():
-            return False
-        o = self.fb.safe(self.fb.get, "settings/ogrenme") or {}
-        return o.get("mod") != "oto" or bool(o.get("sor"))
-
     def on_session_start(self, did, m, s):
         log.info("Şarj başladı: %s", s["id"])
         self.fb.safe(self.fb.put, f"sessions/{did}/{s['id']}", s)
         self.arac.uyandir()
         saat = f"Saat {datetime.fromtimestamp(s['start']):%H:%M}."
-        if self.sor_mu():
-            self.ntfy.send(f"{m.get('name', 'Araç')} şarjı başladı", f"{saat} Dokun: başlangıç yüzdesi ve km'yi gir.",
-                           tags="electric_plug", priority=4, open_tab=f"togg/basla/{s['id']}", buton="Yüzde ve km gir",
-                           etiket=f"togg-{s['id']}")
-        else:
-            self.ntfy.send(f"{m.get('name', 'Araç')} şarjı başladı", f"{saat} Yüzde ve km otomatik kaydediliyor.",
-                           tags="electric_plug", priority=3, open_tab="togg", etiket=f"togg-{s['id']}")
+        # yüzde ve km araçtan gelir (arac.py); veri yoksa uygulama tahmin eder — kullanıcıya sorulmaz
+        self.ntfy.send(f"{m.get('name', 'Araç')} şarjı başladı", saat, tags="electric_plug", priority=3,
+                       open_tab="togg", etiket=f"togg-{s['id']}")
 
     def on_session_end(self, did, m, s):
         price, sktt = self.price_now()
@@ -394,18 +382,9 @@ class Collector:
         if self.winder.get("online") and self.winder.get("state") == "acik":
             msg += "\nKablo açıkta: uygulamadan sarabilirsin."
         if m.get("bitti_bildirim", True):
-            # Araç hedefine ulaştıysa yalnız bilgi verilir; yüzde istenmez, pencere açılmaz
             title = f"{m.get('name', 'Araç')}: Araç Doldu" if s.get("full") else f"{m.get('name', 'Araç')} şarjı bitti"
-            sor = self.sor_mu()
-            if s.get("full") or not sor:
-                self.ntfy.send(title, msg, tags="white_check_mark", priority=4, etiket=f"togg-{s['id']}",
-                               open_tab="togg",
-                               buton="Tamam" if s.get("full") else "Uygulamayı aç")
-            else:
-                msg += "\nDokun: bitiş yüzdesini gir."
-                self.ntfy.send(title, msg, tags="white_check_mark", priority=4, open_tab=f"togg/bitis/{s['id']}",
-                               etiket=f"togg-{s['id']}",
-                               buton="Yüzdeyi gir")
+            self.ntfy.send(title, msg, tags="white_check_mark", priority=4, etiket=f"togg-{s['id']}",
+                           open_tab="togg", buton="Tamam" if s.get("full") else "Uygulamayı aç")
 
     def on_job_resume(self, did, m, gap, end_s):
         """Bildirilen iş sürdü: bekleme kısa kalmış. Duraklamayı kapsayan kademeye çıkar ve kaydet."""

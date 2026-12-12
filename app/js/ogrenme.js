@@ -1,6 +1,4 @@
-// Öğrenen tüketim: girilen şarj yüzdeleri + km + günlük İstanbul sıcaklığından aracın tüketimini öğrenir,
-// kendini sınar (her yeni şarjda "bu kez %X ile gelmeliydi" tahmini, gerçek girişle kıyas) ve tahminleri
-// yeterince tutunca yüzde/km sormayı bırakıp kendisi hesaplar.
+// Öğrenen tüketim: araçtan gelen yüzde + km ve günlük İstanbul sıcaklığından aracın tüketimini öğrenir.
 //
 // Model: iki şarj arası pilden giden enerji = yol tüketimi × km + bekleme kaybı × gün
 //   yol tüketimi (kWh/100 km) = a + b · max(0, KONFOR − sıcaklık)   (Trumore'daki gibi saf sürüş)
@@ -16,9 +14,6 @@ const LAMBDA = 300;                // önselin ağırlığı (≈300 km'lik 1 °
 const YARI_OMUR_GUN = 120;
 const S_ONSEL = 0.5;               // kWh/gün bekleme kaybı önseli
 const LAMBDA_S = 300;
-const OTO_HATA = 3;                // son 5 sınamanın km'siz ort. hatası bunun altındaysa (puan) kendi hesaplar
-const OTO_N = 5;
-const KONTROL_ARALIGI = 5;         // kendi hesaplarken her 5. şarjda bir yine sorar (sapma kontrolü)
 
 const gunKey = (ts) => { const d = new Date(ts * 1000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -156,81 +151,13 @@ export function kmModeli(pr) {
     tahmin: (t1, t2) => y * yolSayisi(t1, t2) + e * Math.max(0, t2 - t1) / 86400 };
 }
 
-// İleri yürüyen sınama: her parça için yalnız ÖNCEKİ parçalarla öğrenip tahmin et (gerçek hayattaki gibi)
-export function sinama(pr, yedek) {
-  const sonuc = [];
-  for (let j = 0; j < pr.length; j++) {
-    const once = pr.slice(0, j), p = pr[j];
-    const m = uydur(once, p.t2);
-    const c = m ? m.tahmin(p.T) : yedek;
-    const kmM = kmModeli(once.filter((o) => p.t2 - o.t2 < 90 * 86400));
-    const bek = m ? m.s : 0;
-    const tahDus = (km) => (km * c + 100 * bek * p.gun) / p.cap;      // yol + bekleme → batarya yüzdesi
-    const kmli = Math.abs(tahDus(p.km) - p.dus);
-    const kmTah = kmM.tahmin(p.t1, p.t2);
-    const kmsiz = Math.abs(tahDus(kmTah) - p.dus);
-    sonuc.push({ sid: p.sid, t: p.t2, kmli, kmsiz, km: p.km, kmTah, gercek: p.dus, tahmin: tahDus(p.km), ogrenildi: !!m });
-  }
-  return sonuc;
-}
-
-export function ogren({ sessions, cap, eff, hedef, hava, yedek, simdi = Date.now() / 1000, bugunT }) {
+export function ogren({ sessions, cap, eff, hedef, hava, simdi = Date.now() / 1000, bugunT }) {
   const pr = parcalar(sessions, { cap, eff, hedef, hava });
-  const kmM0 = kmModeli(pr.filter((p) => simdi - p.t2 < 90 * 86400));
-  for (const p of pr) p.T = yolSicakligi(hava, p.t1, p.t2, kmM0) ?? p.T;   // iş yolu saatlerinin sıcaklığı
-  const model = uydur(pr, simdi);
-  const sin = sinama(pr, yedek);
-  const son = sin.filter((s) => s.kmsiz != null).slice(-OTO_N);
-  const ort = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
-  const maeKmsiz = ort(son.map((s) => s.kmsiz));
-  const maeKmli = ort(sin.slice(-OTO_N).map((s) => s.kmli));
-  // Km düzeni: son 90 günün parçalarından (iş yolu başı km + ek km/gün)
+  // Km düzeni: son 90 günün parçalarından (iş yolu başı km + ek km/gün); ileriye bakış ve bakım tahmini için
   const kmM = kmModeli(pr.filter((p) => simdi - p.t2 < 90 * 86400));
-  const kmGun = kmM.haftaIci;
-  const oto = son.length >= OTO_N && maeKmsiz <= OTO_HATA;
-  // Km bilinmeden yapılan tahminin gün başına ortalama km sapması (son 90 gün): 'Araç şimdi' aralığı bununla büyür
-  const s90 = sin.filter((x) => simdi - x.t < 90 * 86400);
-  const gunTop = s90.reduce((t, x) => t + (pr.find((p) => p.sid === x.sid)?.gun || 0), 0);
-  const kmHataGun = s90.length >= 3 && gunTop > 1 ? s90.reduce((t, x) => t + Math.abs(x.kmTah - x.km), 0) / gunTop : null;
-  const isabet = sin.slice(-OTO_N).filter((x) => x.kmli <= OTO_HATA).length;
-  const bugun = model ? model.tahmin(bugunT) : null;
-  return { pr, model, sin, son, maeKmsiz, maeKmli, kmHataGun, isabet, sonKmli: sin.slice(-OTO_N), kmGun, kmM, oto, bugunT, bugun, hedefN: OTO_N, esik: OTO_HATA };
-}
-
-// Kendi hesaplama: girilmemiş başlangıç/bitiş yüzdesi ve km'yi önceki bilinen noktadan tahmin eder.
-// Öğrenmeye KATILMAZ (yalnız gösterim için); gerçek girişler hep önceliklidir.
-export function otoDoldur(sessions, O, { cap, eff, hedef, hava, yedek }) {
-  const ekle = (s) => ((s.kwh || 0) * eff / cap) * 100;
-  const tuk = (t1, t2) => { const T = yolSicakligi(hava, t1, t2, O.kmM); return O.model ? O.model.tahmin(T) : yedek; };
-  let A = null;                                                     // {soc, odo, t, oto}
-  for (const s of sessions) {
-    if (A && s.socStart == null) {
-      const km = s.odo && A.odo ? s.odo - A.odo : O.kmM.tahmin(A.t, s.start);
-      const bek = (O.model?.s || 0) * Math.max(0, s.start - A.t) / 86400;              // kWh
-      s.socStart = Math.max(0, Math.round(A.soc - ((km * tuk(A.t, s.start) / 100) + bek) / cap * 100));
-      s.socAuto = true;
-      if (!s.odo && A.odo) { s.odoTahmin = Math.round(A.odo + km); }
-    }
-    if (!s.end) break;
-    if (s.socEnd == null && s.socStart != null) {
-      s.socEnd = s.full ? hedef : Math.min(100, Math.round(s.socStart + ekle(s)));
-      s.socEndAuto = true;
-    }
-    const soc = s.socEnd ?? (s.full ? hedef : null);
-    A = soc != null ? { soc, odo: s.odo || s.odoTahmin || null, t: s.end } : null;
-  }
-  return A;                                                         // son bilinen/tahmin edilen nokta (süren şarj için)
-}
-
-// Kendi hesaplama modunda bu şarj için yine de sorulmalı mı? (her 5. şarj kontrol)
-export function kontrolSirasi(sessions) {
-  let n = 0;
-  for (let i = sessions.length - 1; i >= 0; i--) {
-    const s = sessions[i];
-    if (s.socStart != null && !s.socAuto) break;
-    n++;
-  }
-  return n >= KONTROL_ARALIGI;
+  for (const p of pr) p.T = yolSicakligi(hava, p.t1, p.t2, kmM) ?? p.T;   // iş yolu saatlerinin sıcaklığı
+  const model = uydur(pr, simdi);
+  return { pr, model, kmGun: kmM.haftaIci, kmM, bugunT, bugun: model ? model.tahmin(bugunT) : null };
 }
 
 // ---- Araç şimdi: son şarjdan bu yana iş yolları düşülerek tahmini pil yüzdesi, menzil ve ileriye bakış
@@ -275,9 +202,6 @@ export function simdiDurum(sessions, O, { cap, eff, hedef, hava, yedek }, simdi 
   }
   if (!aktif) soc -= bekYuzde((simdi - son.end) / 86400);
   soc = Math.max(0, soc);
-  // Belirsizlik (± puan): son okumadan bu yana geçen gün × km tahmininin gün başı sapması; şarjdayken yok
-  const gecen = aktif ? 0 : Math.max(0, simdi - son.end) / 86400;
-  const bant = O.kmHataGun != null && !aktif ? Math.min(soc, (O.kmHataGun * gecen * c(sonT)) / cap) : null;
   // İleriye bakış (14 gün): ne zaman %alt altına iner, kaç iş günü yeter
   let f = cikis ? cikis.soc : soc, altinda = null, isGunu = 0, onceki = cikis ? cikis.ts : simdi;
   for (const o of olaylar(cikis ? cikis.ts - 1 : simdi, simdi + 14 * 86400)) {
@@ -301,7 +225,7 @@ export function simdiDurum(sessions, O, { cap, eff, hedef, hava, yedek }, simdi 
   const cSimdi = c(bh ? ((bh.sabah ?? bh.ort) + (bh.aksam ?? bh.ort)) / 2 : null);
   const odo0 = aktif ? aktif.odo : son.odo || son.odoTahmin;
   return {
-    soc, km, basSoc, son, sarjda: !!aktif, bant, gecen, cikis, odo: odo0 ? Math.round(odo0 + km) : null,
+    soc, km, basSoc, son, sarjda: !!aktif, cikis, odo: odo0 ? Math.round(odo0 + km) : null,
     menzil: ((soc / 100) * cap / cSimdi) * 100, c: cSimdi, altinda, altinNot, isGunu, alt, yarin,
     gunKm: kmM.haftaIci, gunKwh: ((kmM.haftaIci * cSimdi) / 100 + (O.model?.s || 0)) / eff, bekleme: O.model?.s ?? null,
   };

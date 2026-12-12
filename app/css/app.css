@@ -804,18 +804,9 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 /* Togg > Öğrenen tüketim kartı (şarj kararı kartının cam stili) */
 .ogren .kr-title small { font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: 0; }
 .og-grafik { height: 170px; margin: 8px -4px 0; }
-.og-kutu { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 9px; }
-.og-kutu div { text-align: center; }
-.og-kutu i { position: relative; display: block; height: 22px; border-radius: 8px;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 58%, transparent), color-mix(in srgb, var(--c) 24%, transparent));
-  box-shadow: 0 0 0 .5px color-mix(in srgb, var(--c) 90%, white), 0 9px 12px -4px color-mix(in srgb, var(--c) 95%, transparent),
-    inset 0 0 10px color-mix(in srgb, var(--c) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, .45); }
-.og-kutu i.bos { background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 .6px rgba(255, 255, 255, .18); }
-.og-kutu span { display: block; margin-top: 7px; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--muted) 70%, var(--text)); }
 .og-uc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; text-align: center; margin-top: 4px; }
 .og-uc b { display: block; font-size: 17px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .og-uc span { font-size: 11px; font-weight: 700; color: var(--muted); }
-:root[data-theme="light"] .og-kutu i.bos { background: rgba(20, 35, 60, .05); box-shadow: inset 0 0 0 .6px rgba(20, 35, 60, .15); }
 
 /* Pano ana kartı: Togg'daki şarj kararı kartının ışıltılı cam stili.
    Arkada duruma göre renk ışımaları (güvende yeşil, sınıra yakın amber, risk kırmızı) + Togg turkuaz + ev mor;
@@ -935,7 +926,7 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
   box-shadow: 0 6px 16px -8px rgba(15, 30, 60, 0.16), inset 0 1px 0 #fff, inset 0 0 0 0.5px rgba(15, 30, 60, 0.06);
 }
 /* ay kutuları (limit yolu) ve sınama kutuları: beyazda pastel değil, canlı cam */
-:root[data-theme="light"] .kr-aylar i, :root[data-theme="light"] .og-kutu i:not(.bos) {
+:root[data-theme="light"] .kr-aylar i {
   background: linear-gradient(160deg, color-mix(in srgb, var(--c) 96%, white), color-mix(in srgb, var(--c) 72%, white));
   box-shadow: 0 0 0 .5px color-mix(in srgb, var(--c) 80%, black 10%), 0 8px 12px -5px color-mix(in srgb, var(--c) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, .7);
 }
@@ -1134,10 +1125,14 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
   background-color: color-mix(in srgb, var(--text) 7%, transparent); box-shadow: 0 0 0 .5px color-mix(in srgb, var(--text) 14%, transparent);
   font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background-position: calc(100% - 13px) 50%, calc(100% - 9px) 50%; }
 
-/* Araç şimdi: tahmin aralığı (son okumadan beri bilinmeyen km) */
-.sm-pil u { position: absolute; top: -2px; bottom: -2px; border-radius: 6px; background: color-mix(in srgb, var(--sc) 22%, transparent);
-  border: 1px dashed color-mix(in srgb, var(--sc) 55%, transparent); z-index: 0; }
-.sm-pil i { z-index: 1; }
-.sm-bant { font-size: .42em; font-weight: 700; opacity: .6; margin-left: 4px; letter-spacing: 0; }
-.sm-uyari { display: flex; gap: 6px; align-items: flex-start; color: var(--mid); }
-.sm-uyari svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+/* Araçtan gelen durum ve yolculuklar */
+.ad-kart .dusuk, .ad-lastik .dusuk { color: var(--bad); }
+.ad-lastik span { display: inline-block; margin-left: 12px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.ad-lastik b { display: inline !important; font-size: 14px; color: var(--text); }
+.yl-liste > div { display: grid; grid-template-columns: minmax(0, 1.7fr) 1.1fr 1.1fr .9fr .8fr; gap: 6px; padding: 6px 0; font-size: 12.5px; font-variant-numeric: tabular-nums; align-items: baseline; }
+.yl-liste span { color: var(--muted); font-weight: 600; }
+.yl-liste > div > :not(:first-child) { text-align: right; }
+.dc-eksik { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 8px; padding: 10px 12px; border: 0; border-radius: 12px; font: inherit; font-size: 13px; font-weight: 700; color: var(--text); background: color-mix(in srgb, var(--mid) 16%, transparent); text-align: left; }
+.dc-eksik span { flex: 1; } .dc-eksik b { color: var(--mid); } .dc-eksik svg { width: 16px; height: 16px; color: var(--mid); }
+.yp-harita { display: flex; margin-top: 12px; text-decoration: none; }
+.k-soc { color: var(--text); }

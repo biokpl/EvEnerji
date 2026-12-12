@@ -393,6 +393,7 @@ export function build(raw, opts = {}) {
       ? { soc: activeSession.socNow, w: activeSession.kopuk ? 0 : (activeSession.dev.live?.w || 0), hedef: Number(car.hedef_yuzde) || 100,
           odo: sirali.find((x) => x.sid === activeSession.id)?.odo || null }
       : null);
+  if (aracSimdi && activeSession?.socNow != null) activeSession.menzil = aracSimdi.menzil;   // tek menzil: her yerde aynı
   if (aracSimdi) aracSimdi.ayKm = ayKm(ogrSira, aracSimdi.odo, ogrenme.kmM);
   // Yolculuklar (Pi, araçtan): yeniden eskiye; tl: o yolun evde şarjla bedeli uygulamada hesaplanır
   const yollar = Object.values(raw.arac_yol || {}).filter((v) => v?.km > 0).sort((a, b) => b.zaman - a.zaman);

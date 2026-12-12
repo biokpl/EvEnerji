@@ -51,7 +51,7 @@ function disItem(d) {
   <button class="sess-item dis" data-dis="${esc(d.id)}">
     <div class="sess-date"><b>${t.getDate()}</b><span>${AY_K[t.getMonth()]}</span></div>
     <div class="sess-main">
-      <div class="t">${esc(d.yer)} DC · ${GUN_K[t.getDay()]} ${hm(d.start)}</div>
+      <div class="t">${d.yer === 'DC' ? 'Dışarıda' : esc(d.yer)} DC · ${GUN_K[t.getDay()]} ${hm(d.start)}</div>
       <div class="s">${d.iadeBirim ? `${num(d.birim, 2)} → ${num(d.iadeBirim, 2)} ₺ (iade)` : `${d.socA != null ? `%${num(d.socA)}→%${num(d.socB)} · ` : ''}${num(d.birim, 2)} ₺/kWh${d.odo ? ` · ${num(d.odo)} km` : ''}`}</div>
     </div>
     <div class="sess-amt"><b>${d.oto ? '≈ ' : ''}${num(d.kwh, 1)} kWh</b>${tl(d.tl)}</div>
@@ -150,7 +150,7 @@ function openSession(M, s, app) {
     <div class="mini-stats">
       <div><b>${watt(s.peak_w)}</b><span>tepe güç</span></div>
       <div><b>${s.avg_w ? watt(s.avg_w) : '–'}</b><span>ortalama</span></div>
-      <div><b>${num(sktt, 0)}</b><span>SKTT'de ₺</span></div>
+      <div><b>${num(sktt, 0)}</b><span>son kaynakta ₺</span></div>
     </div>
     ${s.socStart != null ? `<p class="chart-note" style="margin:4px 0 6px">${s.socAuto ? '≈ ' : ''}%${num(s.socStart)} → ${s.socAuto ? `<b>%${num(s.socEnd)}</b> (Araç Doldu · Başlangıç Hesaplandı)` : s.socEnd != null ? `<b>%${num(s.socEnd)}</b>` : (s.full ? `%${num(s.socEst)} (Araç Doldu)` : `≈ %${num(s.socEst)} (Tahmin)`)}${s.km >= 1 ? ` · ${s.kmTahmini ? '≈ ' : ''}+${num(s.km)} km Menzil` : ''}${sEff ? ` · Bu Şarjda Verim %${num(sEff * 100)}` : ''}</p>` : ''}
     <div class="field">
@@ -258,28 +258,23 @@ function yollarCard(M) {
   </div>`;
 }
 
+// Önümüzdeki günlerin sonunda beklenen pil yüzdesi (ogrenme.js simdiDurum.gunler): ince çubuklar
+function gunSerit(A) {
+  const g = A.gunler.slice(0, 7);
+  if (g.length < 2) return '';
+  return `<div class="gs" role="img" aria-label="Gün sonunda beklenen pil yüzdesi">${g.map((x) =>
+    `<div class="${x.soc < A.alt ? 'az' : ''}"><div class="s"><i style="height:${x.soc}%"></i></div><b>${x.soc < 1 ? '–' : num(x.soc)}</b><span>${GUN_K[new Date(x.ts * 1000).getDay()]}</span></div>`).join('')}</div>`;
+}
+
 function aracSimdiCard(M) {
   const A = M.aracSimdi;
   if (!A) return '';
-  const renk = A.soc < A.alt ? 'var(--bad)' : A.soc < 40 ? 'var(--mid)' : 'var(--good)';
-  const tlGun = A.gunKwh * M.toggAyBirim(M.mi);
-  const not = A.sarjda
-    ? (A.cikis ? `${A.cikis.not} ≈ %${num(A.cikis.soc)}${A.cikis.dolu ? ' (dolmuş olur)' : ''}` : '')
-    : A.gercek ? '' : `${A.son?.okuma ? `Son okuma ${new Date(A.son.end * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} %${num(A.basSoc)}` : `Son şarj %${num(A.basSoc)}`} · o günden beri ≈ ${num(A.km)} km`;
+  const alt = A.sarjda && A.cikis ? `${A.cikis.not} yaklaşık %${num(A.cikis.soc)}`
+    : A.altinda ? `${A.altinNot} %${A.alt} altı` : 'Şarj gerekmiyor';
   return `
-  <div class="card karar simdi" style="--sc:${renk}">
-    <div class="kr-lbl">Bu şarjla</div>
-    <div class="kr-title">${A.altinda ? `${A.isGunu} iş günü yeter` : '2 haftadan fazla yeter'}</div>
-    <p class="kr-not">${A.altinda ? `${A.altinNot} %${A.alt}'nin altına iner` : 'Şarj gerekmiyor'}${not ? ` · ${not}` : ''}</p>
-    <div class="kr-cam">
-      ${A.yarin ? `<div class="sm-satir"><span class="kr-lbl">Yarın</span><div><b>${num(A.yarin.c, 1)} kWh/100 km</b><span>08:00 ${num(A.yarin.sabah, 0)}° · 17:00 ${num(A.yarin.aksam, 0)}°</span></div></div>
-      <div class="kr-ayrac"></div>` : ''}
-      <div class="og-uc">
-        <div><b>≈ ${num(A.gunKm)}</b><span>km/iş günü</span></div>
-        <div><b>≈ ${num(tlGun)} ₺</b><span>iş günü maliyeti</span></div>
-        <div><b>${A.ayKm != null ? `≈ ${num(A.ayKm)}` : '–'}</b><span>km bu ay</span></div>
-      </div>
-    </div>
+  <div class="card simdi">
+    <div class="gs-b num"><b>${A.altinda ? A.isGunu : '10+'}</b><span>iş günü yeter</span><em>${alt}</em></div>
+    ${gunSerit(A)}
   </div>`;
 }
 
@@ -661,7 +656,7 @@ function ogrenmeGrafik(el, M) {
       : p.seriesIndex === 2 ? `<b>Bugün ${num(p.value[0], 0)} °C</b><br>beklenen ${num(p.value[1], 1)} kWh/100 km`
         : `${num(p.value[0], 1)} °C → ${num(p.value[1], 1)} kWh/100 km` },
     xAxis: { type: 'value', min: x0, max: x1, interval: 5, ...ax, splitLine: { show: false }, axisLabel: { ...ax.axisLabel, formatter: '{value}°' } },
-    yAxis: { type: 'value', scale: true, ...ax, axisLine: { show: false }, splitNumber: 3 },
+    yAxis: { type: 'value', min: 0, ...ax, axisLine: { show: false }, splitNumber: 3 },
     series: [
       { type: 'scatter', data: noktalar, symbolSize: (v, p) => Math.max(7, Math.min(22, Math.sqrt(p.data.km) * 1.4)),
         itemStyle: { color: c.ev, opacity: 0.75, borderColor: 'rgba(255,255,255,.6)', borderWidth: 0.6, shadowBlur: 10, shadowColor: c.ev } },
@@ -780,7 +775,7 @@ export function renderTogg(el, M, app) {
       <div class="row-between" style="position:relative;z-index:1">
         <div>${yilList.length > 1
           ? `<div class="yil-sec"><select id="yil-sec" aria-label="Yıl seç">${yilList.map((v) => `<option value="${v}"${v === yilSec ? ' selected' : ''}>${v} şarjı</option>`).join('')}</select></div>`
-          : `<div class="muted" style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase">${M.y} şarjı</div>`}
+          : `<div class="muted" style="font-size:13px;font-weight:600">${M.y} şarjı</div>`}
           <div style="font-size:34px;font-weight:800;letter-spacing:-.03em" class="num">${num(topYilKwh)} <small class="muted" style="font-size:15px">kWh</small></div>
           <div class="muted" style="font-weight:700">${tl(topYilTl, 0)}${topN ? ` · ${topN} şarj<br>ort. ${kwh(avg, 1)}` : ''}</div>
           ${dcYil.length ? `<div class="yil-ayrim"><span><i style="background:var(--ev)"></i>Ev ${n} · ${num(Y.evYtd)} kWh · ${tl(Y.evTl, 0)}</span><span><i style="background:var(--mid)"></i>DC ${dcYil.length} · ${num(dcKwh)} kWh · ${tl(dcTl, 0)}</span></div>` : ''}</div>
@@ -816,7 +811,7 @@ export function renderTogg(el, M, app) {
       <p class="hint">Bu yılki Togg şarjının maliyeti, limit aşılıp son kaynak fiyatına geçilseydi:</p>
       <div class="mini-stats" style="grid-template-columns:1fr 1fr 1fr">
         <div><b>${num(M.evTl)}</b><span>şu anki ₺</span></div>
-        <div><b style="color:var(--bad)">${num(skttCost)}</b><span>SKTT'de ₺</span></div>
+        <div><b style="color:var(--bad)">${num(skttCost)}</b><span>son kaynakta ₺</span></div>
         <div><b>${M.evTl ? '×' + num(skttCost / M.evTl, 1) : '–'}</b><span>kat</span></div>
       </div>
       <p class="chart-note">İstasyonla kıyas: aynı ${num(M.evYtd)} kWh halka açık istasyonda ${num(M.car.public_tl, 2)} ₺/kWh'den ≈ <b>${num(M.evYtd * M.car.public_tl)} ₺</b> ederdi (fiyat Ayarlar'da).</p>

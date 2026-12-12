@@ -46,7 +46,7 @@ const FISX = PX + PR;
 const kutup = (a, rr) => [CX + rr * Math.cos((a * Math.PI) / 180), CY + rr * Math.sin((a * Math.PI) / 180)];
 function reel() {
   return `
-  <svg class="kc-svg" viewBox="0 4 300 290" aria-hidden="true" style="--cable:#7cc8f5;--cable-hi:#d5eefc">
+  <svg class="kc-svg" viewBox="0 4 300 290" aria-hidden="true" style="--cable:#4d86b8;--cable-hi:#9cc4e4">
     <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent-d)"/><stop offset="1" stop-color="var(--accent)"/></linearGradient>
       <radialGradient id="kc-isik"><stop offset="0" stop-color="var(--accent)" stop-opacity=".28"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></radialGradient></defs>
     <circle class="kc-hale" cx="${CX}" cy="${CY}" r="112" fill="url(#kc-isik)"/>
@@ -172,16 +172,17 @@ export function renderSarici(el, M, app) {
   drawn = sig(M);
   el.innerHTML = `
     <div class="card hero">
-      <div class="reel-stage">${reel()}</div>
-      <div class="state-pill"><span class="badge ${online ? st.cls : 'mid'}">${icon(online ? st.ic : 'wifi')}${online ? st.t : 'Bağlı değil'}</span>
+      <div class="reel-stage${online ? '' : ' bagsiz'}">${reel()}</div>
+      <div class="state-pill">${online ? `<span class="badge ${st.cls}">${icon(st.ic)}${st.t}</span>` : `<b class="kc-kapali">Kablo çekici kapalı</b>
+        <p class="cumle" style="margin:4px auto 0;max-width:280px">Kart açılıp Wi-Fi'ye bağlanınca düğmeler burada belirir. ${w.ts > 1.7e9 ? `Son haber ${ago(w.ts)}.` : 'Henüz haber gelmedi.'}</p>`}
         ${online ? `<div class="kc-metre" id="kc-bilgi">${infoLine(w)}</div>
         <div class="progress" style="max-width:260px;margin:10px auto 0"><i id="kc-cubuk" style="width:${doluluk(w)}%"></i></div>` : ''}</div>
       ${online && w.hata ? `<div style="position:relative;z-index:1;margin-top:12px">${alertBox('warn', 'alert', 'Hata', esc(w.hata))}</div>` : ''}
-      <div class="kc-dugme">
+      ${online ? `<div class="kc-dugme">
         <button class="kc-btn indir" data-a="indir" ${offMove || !w.bilinir || boyunda(w) ? 'disabled' : ''}>${icon('downArrow')}<span>İndir</span></button>
         <button class="kc-btn topla" data-a="topla" ${offMove || !w.bilinir || (w.state === 'sarili' && w.mm <= 0) ? 'disabled' : ''}>${icon('up')}<span>Topla</span></button>
         <button class="kc-btn dur ${moving ? 'aktif' : ''}" data-a="dur" ${!online ? 'disabled' : ''}>${icon('stop')}<span>Dur</span></button>
-      </div>
+      </div>` : ''}
       ${neden ? `<div class="hint" style="position:relative;z-index:1;margin-top:8px;text-align:center">${neden}</div>` : ''}
       ${online && !w.bilinir ? `<div style="position:relative;z-index:1;margin-top:12px">${alertBox('warn', 'alert', 'Konum bilinmiyor', 'Adım adım yukarı al, soket yuvaya yanaşınca "Burası park"a bas.')}</div>` : ''}
       ${online && sonSatir(w) ? `<div class="muted" style="position:relative;z-index:1;font-size:12px;margin-top:10px;text-align:center">${sonSatir(w)}</div>` : ''}
@@ -215,9 +216,7 @@ export function renderSarici(el, M, app) {
         ${alertBox('info', 'lock', 'Parktayken şarj açılmaz', 'Kablo yukarıdayken, hareket halindeyken ya da hatada Togg prizi uzaktan açılamaz.')}
         ${alertBox('info', 'bell', 'Şarj bitince', 'Pi "şarj bitti" bildirimi gönderir; kablo aşağıdaysa buradan tek dokunuşla toplayabilirsin.')}
       </div>
-    </div>
-    ${online ? '' : `<div class="card"><h2>Bağlantı</h2><p class="hint">Kablo çekicinin ESP32 kartı Wi-Fi'ye bağlanınca durumunu buraya yazar.
-      ${w.ts > 1.7e9 ? `Son haber: ${ago(w.ts)}.` : 'Henüz haber gelmedi.'} Kart açık ve Wi-Fi'ye bağlıysa birkaç saniye içinde görünür.</p></div>`}`;
+    </div>`;
 
   sahneGuncelle(el, w, online);
 

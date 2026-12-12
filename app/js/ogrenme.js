@@ -97,10 +97,10 @@ export function parcalar(sessions, { cap, eff, hedef, hava }) {
 }
 
 // Km tahmini: kullanıcının düzeni — hafta içi 08:00 işe ~20 km, 17:00 dönüş ~20 km. İki şarj arasında kaç iş
-// yolu kaldığı sayılır; km = yol × (yol başı km) + gün × (ek km/gün: hafta sonu, ek gezmeler). İkisi de veriden
-// öğrenilir; az veride kullanıcının verdiği değerlere (20 km, ek ≈ 5 km/gün) çekilir.
+// yolu kaldığı sayılır; km = yol × (yol başı km) + hafta içi gün × ek + hafta sonu gün × gezme. Üçü de veriden
+// öğrenilir; az veride kullanıcının verdiği değerlere çekilir.
 export const IS_SAATLERI = [8, 17];
-const YOL_KM = 20, EK_KM = 5, L_YOL = 20, L_EK = 5;
+const YOL_KM = 20, EK_KM = 5;
 // t1..t2 arasındaki hafta içi iş yolları: [{ts, gun, ad: 'sabah'|'aksam'}]
 export function yolListesi(t1, t2) {
   const out = [];
@@ -123,7 +123,7 @@ export const yolSayisi = (t1, t2) => yolListesi(t1, t2).length;
 // Bir aralıkta aracın gördüğü sıcaklık: iş yolları kendi saatinin (08:00 / 17:00) sıcaklığıyla, ek yollar gün
 // ortalamasıyla; km payına göre ağırlıklı. Saatlik değer yoksa gün ortalaması.
 export function yolSicakligi(hava, t1, t2, kmM) {
-  const y = kmM?.yol ?? YOL_KM, e = kmM?.ek ?? EK_KM;
+  const y = kmM?.yol ?? YOL_KM;
   let top = 0, w = 0;
   for (const l of yolListesi(t1, t2)) {
     const h = hava[l.gun];
@@ -131,24 +131,39 @@ export function yolSicakligi(hava, t1, t2, kmM) {
     if (T != null) { top += y * T; w += y; }
   }
   const ort = sicaklik(hava, t1, t2);
-  const ek = e * Math.max(0, t2 - t1) / 86400;
+  const g = gunPayi(t1, t2), ek = (kmM?.ek ?? EK_KM) * g.ici + (kmM?.sonu ?? EK_KM) * g.sonu;
   if (ort != null && ek > 0) { top += ek * ort; w += ek; }
   return w > 0 ? top / w : ort;
 }
 
-export function kmModeli(pr) {
-  // Σ (km − y·L − e·D)² + L_YOL·(y − 20)² + L_EK·(e − 5)² en küçük (ridge, önsele doğru)
-  let LL = L_YOL, LD = 0, DD = L_EK, LK = L_YOL * YOL_KM, DK = L_EK * EK_KM;
-  for (const p of pr) {
-    const L = p.yol ?? yolSayisi(p.t1, p.t2), D = p.gun;
-    LL += L * L; LD += L * D; DD += D * D; LK += L * p.km; DK += D * p.km;
+// t1..t2 arasındaki hafta içi ve hafta sonu gün sayısı (kesirli). Gece sayılmaz: gün 08:00–22:00 arasıdır
+export function gunPayi(t1, t2) {
+  let ici = 0, sonu = 0;
+  const d = new Date(t1 * 1000); d.setHours(8, 0, 0, 0);
+  for (let i = 0; i < 400; i++, d.setDate(d.getDate() + 1)) {
+    const a = d.getTime() / 1000, b = a + 14 * 3600;
+    if (a >= t2) break;
+    const p = Math.max(0, Math.min(b, t2) - Math.max(a, t1)) / (14 * 3600);
+    if (d.getDay() % 6 === 0) sonu += p; else ici += p;
   }
-  const det = LL * DD - LD * LD;
-  let y = (LK * DD - LD * DK) / det, e = (LL * DK - LD * LK) / det;
-  if (e < 0) { e = 0; y = LK / LL; }
-  if (y < 0) { y = 0; e = DK / DD; }
-  return { yol: y, ek: e, n: pr.length, haftaIci: 2 * y + e,
-    tahmin: (t1, t2) => y * yolSayisi(t1, t2) + e * Math.max(0, t2 - t1) / 86400 };
+  return { ici, sonu };
+}
+
+// Üç alışkanlık ayrı öğrenilir: iş yolu (yol başına), hafta içi ek gezme ve hafta sonu (gün başına).
+// Tek seferlik uzun bir gezi günlük düzeni bozmasın diye sapan parçaların ağırlığı düşürülür (Huber).
+export function kmModeli(pr) {
+  const ONSEL = [YOL_KM, 3, 20], L = [20, 8, 2];
+  const veri = pr.map((p) => { const g = gunPayi(p.t1, p.t2); return { f: [p.yol ?? yolSayisi(p.t1, p.t2), g.ici, g.sonu], km: p.km, w: 1 }; });
+  let x = ONSEL;
+  for (let tur = 0; tur < 6; tur++) {
+    const S = [[L[0], 0, 0], [0, L[1], 0], [0, 0, L[2]]], v = L.map((l, i) => l * ONSEL[i]);
+    for (const o of veri) for (let i = 0; i < 3; i++) { v[i] += o.w * o.f[i] * o.km; for (let j = 0; j < 3; j++) S[i][j] += o.w * o.f[i] * o.f[j]; }
+    x = coz3(S, v).map((k) => Math.max(0, k));
+    for (const o of veri) { const h = Math.abs(o.km - o.f.reduce((t, k, i) => t + k * x[i], 0)); o.w = h > 15 ? 15 / h : 1; }
+  }
+  const [yol, ek, sonu] = x;
+  return { yol, ek, sonu, n: pr.length, haftaIci: 2 * yol + ek,
+    tahmin: (t1, t2) => { const g = gunPayi(t1, t2); return yol * yolSayisi(t1, t2) + ek * g.ici + sonu * g.sonu; } };
 }
 
 export function ogren({ sessions, cap, eff, hedef, hava, simdi = Date.now() / 1000, bugunT }) {
@@ -173,13 +188,14 @@ export function simdiDurum(sessions, O, { cap, eff, hedef, hava, yedek }, simdi 
   const kmM = O.kmM;
   const c = (T) => (O.model ? O.model.tahmin(T) : yedek);
   const sicak = (gun, ad) => { const h = hava[gun]; return h ? (h[ad] ?? h.ort) : null; };
-  // Olaylar: iş yolları (yol başı km, kendi saatinin sıcaklığı) + her gün 13:00'te ek yol (gün ortalaması)
+  // Olaylar: iş yolları (yol başı km, kendi saatinin sıcaklığı) + her gün 13:00'te ek yol (hafta içi / hafta sonu ayrı; gün ortalaması)
   const olaylar = (t1, t2) => {
     const ev = yolListesi(t1, t2).map((l) => ({ ts: l.ts, km: kmM.yol, T: sicak(l.gun, l.ad), ad: l.ad }));
     const d = new Date(t1 * 1000); d.setHours(13, 0, 0, 0);
     for (; d.getTime() / 1000 < t2; d.setDate(d.getDate() + 1)) {
       const ts = d.getTime() / 1000;
-      if (ts > t1 && kmM.ek > 0) ev.push({ ts, km: kmM.ek, T: hava[gunKey(ts)]?.ort ?? null, ad: 'ek' });
+      const ek = d.getDay() % 6 === 0 ? kmM.sonu : kmM.ek;
+      if (ts > t1 && ek > 0) ev.push({ ts, km: ek, T: hava[gunKey(ts)]?.ort ?? null, ad: 'ek' });
     }
     return ev.sort((x, y) => x.ts - y.ts);
   };
@@ -204,11 +220,16 @@ export function simdiDurum(sessions, O, { cap, eff, hedef, hava, yedek }, simdi 
   soc = Math.max(0, soc);
   // İleriye bakış (14 gün): ne zaman %alt altına iner, kaç iş günü yeter
   let f = cikis ? cikis.soc : soc, altinda = null, isGunu = 0, onceki = cikis ? cikis.ts : simdi;
+  const gunler = [];                                                 // gün sonu beklenen yüzde: [{ts, soc, km}]
   for (const o of olaylar(cikis ? cikis.ts - 1 : simdi, simdi + 14 * 86400)) {
     const T = o.T ?? sonT; sonT = T ?? sonT;
     f -= (o.km * c(T)) / cap + bekYuzde(Math.max(0, o.ts - onceki) / 86400); onceki = o.ts;
-    if (f < alt) { altinda = o; break; }
-    if (o.ad === 'aksam') isGunu++;
+    const g = gunKey(o.ts);
+    if (gunler.at(-1)?.gun !== g) gunler.push({ gun: g, ts: o.ts, soc: f, km: 0 });
+    gunler.at(-1).soc = Math.max(0, f); gunler.at(-1).km += o.km;
+    if (f < alt && !altinda) altinda = o;
+    if (o.ad === 'aksam' && !altinda) isGunu++;
+    if (altinda && gunler.length >= 8) break;
   }
   const altinNot = altinda ? (() => {
     const d = new Date(altinda.ts * 1000);
@@ -223,10 +244,13 @@ export function simdiDurum(sessions, O, { cap, eff, hedef, hava, yedek }, simdi 
   if (yarin) yarin.c = c((yarin.sabah + yarin.aksam) / 2);
   const bh = hava[gunKey(simdi)];
   const cSimdi = c(bh ? ((bh.sabah ?? bh.ort) + (bh.aksam ?? bh.ort)) / 2 : null);
+  // Gerçek menzil: önümüzdeki günlerin soğuğu ve park kaybı dahil 1 %'nin götürdüğü km (tahmin yoksa saf sürüş)
+  const ilk7 = gunler.filter((g) => g.soc > 0).slice(0, 7), basF = cikis ? cikis.soc : soc, dususF = basF - (ilk7.at(-1)?.soc ?? basF);
+  const kmYuzde = dususF > 5 ? ilk7.reduce((t, g) => t + g.km, 0) / dususF : cap / cSimdi;
   const odo0 = aktif ? aktif.odo : son.odo || son.odoTahmin;
   return {
     soc, km, basSoc, son, sarjda: !!aktif, cikis, odo: odo0 ? Math.round(odo0 + km) : null,
-    menzil: ((soc / 100) * cap / cSimdi) * 100, c: cSimdi, altinda, altinNot, isGunu, alt, yarin,
+    menzil: soc * kmYuzde, kmYuzde, c: cSimdi, altinda, altinNot, isGunu, gunler, alt, yarin,
     gunKm: kmM.haftaIci, gunKwh: ((kmM.haftaIci * cSimdi) / 100 + (O.model?.s || 0)) / eff, bekleme: O.model?.s ?? null,
   };
 }

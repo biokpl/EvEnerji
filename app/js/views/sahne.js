@@ -45,8 +45,8 @@ export function sahne(M) {
     </div>
     ${A ? `<div class="sh-cubuk" data-sh="led">${ledler(A.soc, alt)}</div>
     <div class="sh-alt">
-      <div><b><span data-sh="menzil">${num(A.menzil)}</span><small> km</small></b><span>senin tüketiminle</span></div>
-      <div><b>${G?.menzil && (!A.sarjda || aracOnline(G)) ? `${num(G.menzil)}<small> km</small>` : '–'}</b><span>profil</span></div>
+      <div><b><span data-sh="menzil">${num(A.menzil)}</span><small> km</small></b><span>gerçekçi menzil</span></div>
+      <div><b>${G?.menzil && (!A.sarjda || aracOnline(G)) ? `${num(G.menzil)}<small> km</small>` : '–'}</b><span>araç ekranı</span></div>
       <div><b>${A.odo ? `${num(A.odo)}<small> km</small>` : '–'}</b><span>toplam</span></div>
     </div>` : ''}
   </section>`;

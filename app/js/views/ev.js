@@ -1,6 +1,7 @@
 // Ev ekranı: dönem grafikleri, kümülatif limit, saat ısı haritası, cihaz kırılımı
 import { axisStyle, colors, mount, stackedBars } from '../charts.js';
-import { AYLAR, AY_K, GUN_K, esc, icon, iso, kwh, num, pct, tl, watt } from '../ui.js';
+import { AYLAR, AY_K, GUN_K, esc, icon, iso, kwh, num, pct, tl } from '../ui.js';
+import { scenarios } from './pano.js';
 
 let period = 'gun30';
 
@@ -44,15 +45,20 @@ function breakdown(M) {
     </tbody></table>`;
 }
 
+const gucHtml = (w) => (w == null ? '–' : w >= 1000 ? `${num(w / 1000, 2)}<small>kW</small>` : `${num(w)}<small>W</small>`);
+const bugunYaz = (M) => `şu an · bugün ${kwh(M.todayHome, 1)}, ${tl(M.todayHome * M.priceNow, 0)}`;
+
 export function renderEv(el, M, app) {
   if (!M.home) {
     el.innerHTML = `<div class="card"><div class="empty">${icon('home')}<br>Ana sayaç (ev şalteri) tanımlı değil.<br>Cihazlar sekmesinden şalterin türünü <b>Ana sayaç</b> yap.</div></div>`;
     return;
   }
   el.innerHTML = `
-    <div class="kpis">
-      <div class="kpi"><div class="k-label"><span class="pulse" style="display:inline-block;margin-right:6px"></span>Şu An</div><div class="k-val" data-ev="w">${watt(M.homeW)}</div><div class="k-sub" data-ev="bugun">Bugün ${kwh(M.todayHome, 1)} · ${tl(M.todayHome * M.priceNow)}</div></div>
-      <div class="kpi"><div class="k-label">${icon('calc')}Günlük hız</div><div class="k-val">${num(M.rate, 1)}<small>kWh</small></div><div class="k-sub">bütçe ${kwh(M.butce, 1)}/gün</div></div>
+    <div class="cz-bas"><div><b class="num" data-ev="w">${gucHtml(M.homeW)}</b><span data-ev="bugun">${bugunYaz(M)}</span></div></div>
+    <div class="oz">
+      <div><span>${AYLAR[M.mi]}</span><b class="num">${num(M.homeMonths[M.mi])}<small>kWh</small></b><em>şimdiye kadar</em></div>
+      <div><span>Fatura</span><b class="num">${num(M.monthTl)}<small>₺</small></b><em>ay sonu tahmini</em></div>
+      <div><span>Günlük ortalama</span><b class="num">${num(M.rate, 1)}<small>kWh</small></b><em>Togg dahil</em></div>
     </div>
     <div class="card">
       <div class="card-head"><h2>Tüketim</h2>
@@ -61,8 +67,7 @@ export function renderEv(el, M, app) {
       <div class="chart" id="cp"></div>
     </div>
     <div class="card">
-      <h2>Yıllık limit yolu</h2>
-      <p class="hint">Kümülatif tüketim, yıl sonu tahmini ve ${num(M.t.limit_kwh)} kWh limiti.</p>
+      <h2>Yıllık limite giden yol</h2>
       <div class="legend"><span><i style="background:var(--ev)"></i>Gerçekleşen</span><span><i style="background:var(--faint)"></i>Tahmin</span><span><i style="background:var(--bad);height:2px"></i>Limit</span></div>
       <div class="chart short" id="cc"></div>
       <details class="tbl"><summary>Aylık tablo (₺)</summary>
@@ -71,14 +76,14 @@ export function renderEv(el, M, app) {
         <tr><td><b>Toplam</b></td><td><b>${num(M.ytd)}</b></td><td><b>${num(M.evYtd)}</b></td><td><b>${num(M.nowDurum.toplamTl)}</b></td></tr>
         </tbody></table></details>
     </div>
+    ${scenarios(M)}
     <div class="card">
-      <h2>Saat saat (son 14 gün)</h2>
-      <p class="hint">Koyu hücre = o saatte yüksek tüketim. Togg dahil.</p>
+      <h2>Hangi saatte ne kadar</h2>
+      <p class="hint">Son 14 gün. Hücre parladıkça tüketim artar; Togg dahil.</p>
       <div class="chart heat" id="ch"></div>
     </div>
     <div class="card">
-      <h2>${AYLAR[M.mi]} kırılımı</h2>
-      <p class="hint">Ölçülen prizler ve ana sayaçtan kalan pay.</p>
+      <h2>${AYLAR[M.mi]} ayında nereye gitti</h2>
       ${breakdown(M)}
     </div>`;
 
@@ -106,16 +111,17 @@ export function renderEv(el, M, app) {
   M.homeMonths.forEach((v, i) => { acc += v + M.estMonths[i]; cum.push(i <= M.mi ? +acc.toFixed(0) : null); });   // tahmini boşluk dahil
   const pcum = []; let pa = 0;
   M.projDurum.aylik.forEach((v, i) => { pa += v; pcum.push(i >= M.mi ? +pa.toFixed(0) : null); });
+  const ilkAy = Math.max(0, cum.findIndex((v) => v > 0) - 1);          // abonelikten önceki boş aylar çizilmez
   mount(el.querySelector('#cc'), {
     grid: { left: 44, right: 10, top: 14, bottom: 24 },
-    tooltip: { trigger: 'axis', formatter: (p) => `<b>${AYLAR[p[0].dataIndex]} sonu</b><br>${p.filter((x) => x.value != null).map((x) => `${x.marker}${x.seriesName}: ${num(x.value)} kWh`).join('<br>')}` },
-    xAxis: { type: 'category', data: AY_K, boundaryGap: false, ...ax },
-    yAxis: { type: 'value', ...ax, axisLine: { show: false }, max: (v) => Math.ceil(Math.max(v.max, M.t.limit_kwh) * 1.08 / 500) * 500, splitNumber: 4 },
+    tooltip: { trigger: 'axis', formatter: (p) => `<b>${AYLAR[p[0].dataIndex + ilkAy]} sonu</b><br>${p.filter((x) => x.value != null).map((x) => `${x.marker}${x.seriesName}: ${num(x.value)} kWh`).join('<br>')}` },
+    xAxis: { type: 'category', data: AY_K.slice(ilkAy), boundaryGap: false, ...ax },
+    yAxis: { type: 'value', ...ax, axisLine: { show: false }, axisLabel: { ...ax.axisLabel, formatter: (v) => num(v) }, max: (v) => Math.ceil(Math.max(v.max, M.t.limit_kwh) * 1.08 / 500) * 500, splitNumber: 4 },
     series: [
-      { name: 'Gerçekleşen', type: 'line', data: cum, symbol: 'circle', symbolSize: 8, lineStyle: { width: 2, color: c.ev }, itemStyle: { color: c.ev, borderColor: c.card, borderWidth: 2 },
+      { name: 'Gerçekleşen', type: 'line', data: cum.slice(ilkAy), symbol: 'circle', symbolSize: 8, lineStyle: { width: 2, color: c.ev }, itemStyle: { color: c.ev, borderColor: c.card, borderWidth: 2 },
         areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: c.ev + '55' }, { offset: 1, color: c.ev + '00' }]) },
         markLine: { symbol: 'none', silent: true, lineStyle: { color: c.bad, width: 1.5, type: 'solid' }, label: { formatter: `Limit ${num(M.t.limit_kwh)}`, color: c.bad, fontWeight: 700, fontSize: 11, position: 'insideStartTop' }, data: [{ yAxis: M.t.limit_kwh }] } },
-      { name: 'Tahmin', type: 'line', data: pcum, symbol: 'none', lineStyle: { width: 2, type: 'dashed', color: c.faint } },
+      { name: 'Tahmin', type: 'line', data: pcum.slice(ilkAy), symbol: 'none', lineStyle: { width: 2, type: 'dashed', color: c.faint } },
     ],
   });
 
@@ -144,7 +150,7 @@ export function updateEv(el, M) {
   if (!M.home) return false;
   const w = el.querySelector('[data-ev="w"]'), b = el.querySelector('[data-ev="bugun"]');
   if (!w || !b) return false;
-  w.textContent = watt(M.homeW);
-  b.textContent = `Bugün ${kwh(M.todayHome, 1)} · ${tl(M.todayHome * M.priceNow)}`;
+  w.innerHTML = gucHtml(M.homeW);
+  b.textContent = bugunYaz(M);
   return true;
 }

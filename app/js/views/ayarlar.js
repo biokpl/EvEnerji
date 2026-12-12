@@ -23,6 +23,27 @@ const piDurum = (st) => {
   return `<div class="pi-dur ${cls}"><i></i>${yazi} · son sinyal ${once}</div>`;
 };
 
+// Her kartı kapalı bir satıra çevirir (ikon, başlık, özet); dokununca açılır. Açık bölümler yeniden çizimde korunur
+const acikBolum = new Set();
+function bolumle(el, bilgi) {
+  el.querySelectorAll(':scope > .card').forEach((k) => {
+    const h = k.querySelector('h2');
+    if (!h) return;
+    const ad = h.textContent.trim(), key = ad.includes('faturaları') ? 'faturalari' : ad, [ic, oz] = bilgi[key] || ['settings', ''];
+    const govde = document.createElement('div');
+    govde.className = 'ay-g';
+    govde.append(...k.childNodes);
+    const b = document.createElement('button');
+    b.className = 'ay-b';
+    b.innerHTML = `${icon(ic)}<div><b>${ad.replace(' (kWh)', '')}</b><span>${esc(oz)}</span></div>${icon('chevron')}`;
+    const yaz = () => { k.classList.toggle('acik', acikBolum.has(key)); b.setAttribute('aria-expanded', acikBolum.has(key)); };
+    b.onclick = () => { if (!acikBolum.delete(key)) acikBolum.add(key); yaz(); };
+    k.classList.add('ay');
+    k.append(b, govde);
+    yaz();
+  });
+}
+
 export function renderAyarlar(el, M, app) {
   const yr = yearSel ?? M.y;
   const T = M.S.tariff?.[yr] || {};
@@ -126,7 +147,6 @@ export function renderAyarlar(el, M, app) {
         <button class="btn pi-btn off" data-pi="kapat">${icon('power')}<span>Güvenli kapat</span></button>
       </div>
     </div>
-    </div>
 
     <div class="card">
       <h2>Uygulama</h2>
@@ -134,6 +154,7 @@ export function renderAyarlar(el, M, app) {
       <div class="field"><div><label>Demo veri</label><small>Gerçek veri yerine örnek veriyle göster.</small></div><button class="switch ${st.forcedDemo ? 'on' : ''}" id="demo"></button></div>
       <div class="field"><div><label>Sürüm</label><small>Güncelleme gelince burada yeni numara görünür.</small></div><b class="num">${SURUM}</b></div>
       <div class="field"><div><label>Üstten araç görseli</label><small><a href="https://sketchfab.com/3d-models/togg-t10x-airport-follow-me-vehicle-3d-model-0b74d094ddc843648f14b5bfe1062c01" target="_blank" rel="noopener" style="color:inherit">mikaillbayramm18 · Sketchfab</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY-NC 4.0</a> · renklendirildi</small></div><span></span></div>
+      <div class="field"><div><label>Pano'daki araç fotoğrafı</label><small><a href="https://commons.wikimedia.org/wiki/File:Togg_Models.jpg" target="_blank" rel="noopener" style="color:inherit">Metuboy · Wikimedia Commons</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY-SA 4.0</a> · renklendirildi, ev fotoğrafına yerleştirildi</small></div><span></span></div>
       <div class="field"><div><label>Veri kaynağı</label><small>${st.mode === 'live' ? 'Canlı · ' : st.mode === 'demo' ? 'Örnek veri · ' : ''}${M.raw.status?.ts ? 'Pi son yazım ' + new Date(M.raw.status.ts * 1000).toLocaleString('tr-TR') : ''}</small></div><span></span></div>
       <div class="btn-row" style="margin-top:12px">
         <button class="btn ghost" id="csvD">${icon('download')}Günlük CSV</button>
@@ -142,6 +163,16 @@ export function renderAyarlar(el, M, app) {
     </div>
     <p class="chart-note" style="text-align:center">Ev Enerji · Togg T10X ve ev tüketimi</p>`;
 
+  bolumle(el, {
+    Tarife: ['coin', `${yr} · limit ${num(T.limit_kwh ?? yasalLimit(yr))} kWh, normal ${num(T.normal_tl ?? M.t.normal_tl, 2)} ₺`],
+    faturalari: ['calc', `${Object.values(bills).filter((v) => Number(v) > 0).length} ay girildi`],
+    'Araç': ['car', `${num(car.battery_kwh, 1)} kWh batarya, DC ${num(Number(car.public_tl) || 12, 2)} ₺, LPG ${num(Number(car.lpg_tl) || 50.7, 2)} ₺`],
+    Bildirimler: ['bell', `Limit uyarısı %${esik.replaceAll(', ', ', %')}`],
+    'Uzaktan kontrol': ['key', st.key ? 'Kontrol anahtarı kayıtlı' : 'Kontrol anahtarı girilmemiş'],
+    Hesap: ['lock', oturum.user ? 'Google ile giriş yapıldı' : 'Giriş yapılmadı'],
+    'Raspberry Pi': ['pc', M.raw.status?.ts && Date.now() / 1000 - M.raw.status.ts < 600 ? 'Çalışıyor' : 'Sinyal yok'],
+    Uygulama: ['settings', `Sürüm ${SURUM.slice(1)}, tema, veri dışa aktarma`],
+  });
   const $ = (s) => el.querySelector(s);
   const save = async (path, val, msg = 'Kaydedildi') => { try { await st.put(path, val); toast(msg); } catch { toast('Kaydedilemedi (bağlantı?)'); } };
 

@@ -44,7 +44,7 @@ function devState(M, d) {
   } else if (offline) {
     sub = `Çevrimdışı${L.ts ? ' · ' + ago(L.ts) : ''}`;
   } else {
-    sub = `<b>${watt(L.w)}</b>${L.v ? ` · ${num(L.v)} V` : ''}${L.a != null ? ` · ${num(L.a, 2)} A` : ''} · bugün ${kwh(L.today || 0)}`;
+    sub = `<b>${L.on === false ? 'Kapalı' : watt(L.w)}</b> · bugün ${kwh(L.today || 0)}`;
   }
   return { offline, on, sub };
 }
@@ -53,6 +53,11 @@ function devState(M, d) {
 const layoutKey = (M) => JSON.stringify([sorting, M.discovered.map(([id]) => id),
   M.devices.map((d) => [d.id, d.name, d.icon, d.color, d.enabled, d.room, d.type, d.provider])]);
 
+// Sayfa başı: prizlerden şu an çekilen toplam güç ve çalışan cihaz sayısı
+const czPriz = (M) => M.devices.filter((d) => d.type === 'priz' || d.type === 'ev_sarj').filter((d) => !devState(M, d).offline);
+const czGuc = (M) => { const w = czPriz(M).reduce((a, d) => a + (d.live?.on === false ? 0 : Number(d.live?.w) || 0), 0); return w >= 1000 ? `${num(w / 1000, 2)}<small>kW</small>` : `${num(w)}<small>W</small>`; };
+const czSayi = (M) => { const p = czPriz(M), n = p.filter((d) => d.live?.on !== false && (d.live?.w || 0) > 3).length; return n ? `${n} cihaz çalışıyor` : 'Prizlerde çalışan cihaz yok'; };
+
 function devCard(M, d) {
   const { offline, on, sub } = devState(M, d);
   const canSwitch = d.provider === 'tuya' && d.type !== 'ana_sayac';
@@ -60,13 +65,12 @@ function devCard(M, d) {
     ? `<div class="sort-btns"><button data-mv="-1" data-id="${esc(d.id)}" aria-label="${esc(d.name)} yukarı">${icon('up')}</button><button data-mv="1" data-id="${esc(d.id)}" aria-label="${esc(d.name)} aşağı">${icon('downArrow')}</button></div>`
     : canSwitch
     ? `<button class="switch ${on ? 'on' : ''} ${busy.has(d.id) ? 'busy' : ''}" data-sw="${esc(d.id)}" aria-label="${esc(d.name)} ${on ? 'kapat' : 'aç'}" ${offline ? 'disabled' : ''}></button>`
-    : d.type === 'ana_sayac' ? `<span class="lock">${icon('lock')}Yalnız ölçüm</span>` : '';
+    : d.type === 'ana_sayac' ? `<span class="lock" title="Yalnız ölçüm" aria-label="Yalnız ölçüm">${icon('lock')}</span>` : '';
   return `
   <div class="dev ${on && !offline ? 'on' : ''} ${offline ? 'offline' : ''} ${sorting ? 'sorting' : ''}" data-dev="${esc(d.id)}" style="--dc:${esc(d.color || '#3b82f6')}">
     <div class="d-ic" data-edit="${esc(d.id)}" role="button" aria-label="${esc(d.name)} düzenle">${icon(d.icon || 'plug')}</div>
     <div data-edit="${esc(d.id)}" role="button" style="min-width:0;cursor:pointer">
       <div class="d-name">${esc(d.name)}${d.enabled ? '' : ' <span class="muted">(kapalı)</span>'}</div>
-      <div class="d-sub">${esc(TYPES[d.type] || d.type)}${d.room ? ' · ' + esc(d.room) : ''}</div>
       <div class="d-sub" data-live>${sub}</div>
     </div>
     ${right}
@@ -325,6 +329,9 @@ function detailSheet(M, id, app) {
 // Kart dizilişi değiştiyse (ad, renk, sıra, yeni priz…) false döner: uygulama baştan çizer.
 export function updateCihazlar(el, M) {
   if (el.dataset.layout !== layoutKey(M)) return false;
+  const cw = el.querySelector('[data-cz="w"]'), cn = el.querySelector('[data-cz="n"]');
+  if (cw) cw.innerHTML = czGuc(M);
+  if (cn && !sorting) cn.textContent = czSayi(M);
   for (const d of M.devices) {
     const card = el.querySelector(`[data-dev="${CSS.escape(d.id)}"]`);
     if (!card) return false;
@@ -351,7 +358,7 @@ export function renderCihazlar(el, M, app) {
       <p class="hint">Smart Life hesabında henüz eklenmemiş prizler.</p>
       <div class="stack">${M.discovered.map(([id, d]) => `<div class="row-between"><div><b>${esc(d.name)}</b><div class="muted" style="font-size:12px">${esc(d.product || '')}</div></div>
         <button class="btn primary sm" data-add="${esc(id)}">${icon('plus')}Ekle</button></div>`).join('')}</div></div>` : ''}
-    ${list.length > 1 ? `<div class="devs-head"><span>${sorting ? 'Okları kullanarak sırala' : `${list.length} cihaz`}</span>
+    ${list.length > 1 ? `<div class="cz-bas"><div><b class="num" data-cz="w">${czGuc(M)}</b><span data-cz="n">${sorting ? 'Okları kullanarak sırala' : czSayi(M)}</span></div>
       <button class="btn ${sorting ? 'primary' : 'ghost'} sm" id="sort">${icon(sorting ? 'check' : 'edit')}${sorting ? 'Bitti' : 'Sırala'}</button></div>` : ''}
     <div class="devs">${list.map((d) => devCard(M, d)).join('')}</div>
     <div style="height:10px"></div>

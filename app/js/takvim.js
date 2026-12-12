@@ -13,7 +13,7 @@ const fmtKm = (n) => new Intl.NumberFormat('tr-TR').format(Math.round(n));
 export function takvim(M, simdi = new Date()) {
   const T = M.S.car?.takvim || {};
   const kmM = M.ogrenme?.kmM;
-  const kmGun = kmM ? (kmM.yol * 10 + kmM.ek * 7) / 7 : null;               // haftalık ortalama km/gün
+  const kmGun = kmM ? (kmM.yol * 10 + kmM.ek * 5 + kmM.sonu * 2) / 7 : null;               // haftalık ortalama km/gün
   const odo = M.aracSimdi?.odo ?? M.sessions.find((s) => s.odo)?.odo ?? null;
   const out = [];
   // Bakım: son bakım (yoksa tescil) tarihi + aralık ya da son bakım km'si + aralık, hangisi önce gelirse

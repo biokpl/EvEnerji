@@ -203,6 +203,8 @@ store.subscribe((kind) => {
 });
 
 applyTheme();
+const kaydir = () => document.documentElement.classList.toggle('kaydi', window.scrollY > 12);   // üst şerit buzlanması
+window.addEventListener('scroll', kaydir, { passive: true });
 initKeypad();
 // Test seçeneği: adres ?hareket=1 ile açılırsa "hareketi azalt" ayarı yok sayılır (önizlemede animasyonları görmek için)
 if (/[?&]hareket=1/.test(location.search)) document.documentElement.dataset.motion = 'force';

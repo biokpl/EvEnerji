@@ -42,7 +42,7 @@ from pathlib import Path
 import requests
 
 from fb import FB
-from meter import JOB_END_S, JOB_RUN_W, DeviceMeter, JobTracker, SessionTracker, day_key, merge_months, next_wait
+from meter import JOB_END_S, JOB_RUN_W, DeviceMeter, JobTracker, SessionTracker, day_key, dolu_mu, merge_months, next_wait
 from notify import Notifier
 from providers import Reading, make_provider
 from tariff import Tarife, ay_maliyeti, birim_fiyat, sktt_ayi_mi, gunluk_butce, yil_durumu, yil_sonu_tahmini
@@ -373,19 +373,23 @@ class Collector:
                   "tl_sktt": round(s["kwh"] * sktt, 2), "minutes": round(dur),
                   "avg_w": round(s["kwh"] * 60000 / dur) if dur > 0 else 0})
         s.pop("last_w", None)
-        log.info("Şarj bitti: %s %.2f kWh", s["id"], s["kwh"])
+        if not s.get("full"):
+            yuzde = self.fb.safe(self.fb.get, f"settings/soc/{s['id']}") or {}
+            car = self.fb.safe(self.fb.get, "settings/car") or {}
+            s["full"] = yuzde.get("bitis") is None and dolu_mu(yuzde.get("basla"), s["kwh"], car)
+        log.info("Şarj bitti: %s %.2f kWh%s", s["id"], s["kwh"], " (doldu)" if s["full"] else "")
         self.fb.safe(self.fb.patch, f"sessions/{did}/{s['id']}", s)   # patch: kullanıcının girdiği km/not silinmesin
         h, mi = divmod(int(dur), 60)
         msg = f"{fmt_kwh(s['kwh'])} · {fmt_tl(s['tl'])} · {h} sa {mi} dk"
         if self.winder.get("online") and self.winder.get("state") == "acik":
             msg += "\nKablo açıkta: uygulamadan sarabilirsin."
         if m.get("bitti_bildirim", True):
-            # Pi gücün kademeli düştüğünü gördüyse araç hedefine ulaştı
+            # Araç hedefine ulaştıysa yalnız bilgi verilir; yüzde istenmez, pencere açılmaz
             title = f"{m.get('name', 'Araç')}: Araç Doldu" if s.get("full") else f"{m.get('name', 'Araç')} şarjı bitti"
             sor = self.sor_mu()
             if s.get("full") or not sor:
                 self.ntfy.send(title, msg, tags="white_check_mark", priority=4, etiket=f"togg-{s['id']}",
-                               open_tab=f"togg/bitis/{s['id']}" if sor else "togg",
+                               open_tab="togg",
                                buton="Tamam" if s.get("full") else "Uygulamayı aç")
             else:
                 msg += "\nDokun: bitiş yüzdesini gir."

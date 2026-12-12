@@ -102,7 +102,7 @@ const socVal = (v) => { const x = parseFloat(String(v).replace(',', '.')); retur
 
 // Şarj sürerken: aracın şu anki yüzdesini sor, bu şarjda eklenen kadarını düşüp başlangıç olarak kaydet
 // Şarj başlayınca / bitince açılan kısa kayıt penceresi (bildirimden ya da uygulama açılınca bir kez).
-// Bitişte araç %100 dolduysa yüzde sorulmaz; km bu şarja girilmemişse sorulur (şarj sırasında araç yol yapmaz).
+// Araç %100 dolduysa bitişte pencere hiç açılmaz; dolmadıysa yüzde, girilmemişse km de sorulur.
 const SORULDU = 'evEnerji.soruldu';
 const soruldu = (k) => { try { return (JSON.parse(localStorage.getItem(SORULDU) || '{}'))[k]; } catch { return false; } };
 const soruldIsaretle = (k) => {
@@ -123,7 +123,7 @@ export function hizliKayitGerek(M) {
   if (a && now - a.start < 3600 && (a.socStart == null || a.socAuto) && !soruldu(`basla/${a.id}`)) return ['basla', a.id];
   const son = M.sessions.find((x) => x.end);
   if (son && now - son.end < 3 * 3600 && !soruldu(`bitis/${son.sid}`)
-      && ((!son.full && (son.socEnd == null || son.socEndAuto)) || !son.odo)) return ['bitis', son.sid];
+      && !son.full && (son.socEnd == null || son.socEndAuto || !son.odo)) return ['bitis', son.sid];
   return null;
 }
 

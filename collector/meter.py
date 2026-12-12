@@ -32,6 +32,21 @@ SESSION_MIN_KWH = 0.05       # bundan küçükse oturum sayılmaz
 FULL_TAIL_RATIO = 0.6        # bitişten önceki son güç tepenin bu oranından düşükse: araç doldu
 
 
+DOLU_PAY = 8                 # puan: hesaplanan bitiş yüzdesi hedefe bu kadar yakınsa araç doldu sayılır
+
+
+def dolu_mu(basla, kwh: float, car: dict) -> bool:
+    """Araç doldu mu? Togg 2 kW'ta dolunca gücü kademeli düşürmeden birden kesiyor (fiş çekilmiş gibi görünür);
+    bu yüzden başlangıç yüzdesi + verilen enerjiden hesaplanır. LFP göstergesi dolarken sona doğru %100'e
+    atladığı için hesap gerçekten birkaç puan geride kalır (12.12.2026: hesap %93, araç %100)."""
+    try:
+        hedef = float(car.get("hedef_yuzde") or 100)
+        son = float(basla) + kwh * float(car.get("efficiency") or 0.87) / float(car.get("battery_kwh") or 89.6) * 100
+    except (TypeError, ValueError):
+        return False
+    return son >= hedef - DOLU_PAY
+
+
 def day_key(ts: float) -> str:
     return datetime.fromtimestamp(ts).strftime("%Y-%m-%d")
 

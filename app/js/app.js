@@ -174,12 +174,16 @@ function ogrenmeYaz() {
 let oncekiSarj = null;
 function sarjDususu() {
   const a = M.activeSession;
-  if (a && M.evW > 50 && !a.kopuk) { oncekiSarj = { id: a.id, w: M.evW }; return; }
+  if (a && M.evW > 50 && !a.kopuk) { 
+    // dolu: hesaplanan yüzde hedefe 8 puandan yakın (Pi'deki dolu_mu ile aynı) → bitiş yüzdesi sorulmaz
+    oncekiSarj = { id: a.id, w: M.evW, dolu: a.socNow != null && a.socNow >= (Number(M.car.hedef_yuzde) || 100) - 8 };
+    return;
+  }
   if (oncekiSarj && !M.evKopuk && M.evW < 50) {
     const p = oncekiSarj;
     oncekiSarj = null;
     const otomatik = M.ogrenme?.oto && !M.ogrenme.kontrol;
-    if (p.w > 1000 && !otomatik && !sheetOpen() && store.mode === 'live') openHizliKayit(M, app, 'bitis', p.id);
+    if (p.w > 1000 && !p.dolu && !otomatik && !sheetOpen() && store.mode === 'live') openHizliKayit(M, app, 'bitis', p.id);
   }
 }
 

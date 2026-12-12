@@ -243,3 +243,13 @@ def test_bekleme_kademeleri():
     from meter import next_wait
     assert next_wait(20) == 60 and next_wait(100) == 180 and next_wait(200) == 300
     assert next_wait(2000) == 900
+
+
+def test_dolu_mu_hesaptan():
+    from meter import dolu_mu
+    car = {"battery_kwh": 89.6, "efficiency": 0.87, "hedef_yuzde": 100}
+    assert dolu_mu(59, 34.994, car)          # 12.12.2026: araç %100'dü
+    assert dolu_mu(18, 82.58, car)           # 15.11.2026: araç %100'dü
+    assert not dolu_mu(56, 27.261, car)      # %83'te çekildi
+    assert not dolu_mu(43, 27.349, car)      # %70'te çekildi
+    assert not dolu_mu(None, 82.58, car)     # başlangıç bilinmiyor: sorulur

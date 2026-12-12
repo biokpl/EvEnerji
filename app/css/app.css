@@ -1332,9 +1332,9 @@ details[open] > summary > svg:last-child { transform: rotate(180deg); }
 .sh-cubuk i.y, .sh-cubuk i.y.a { box-shadow: none; }
 .sh-hizli > :first-child { background: var(--accent); }
 .sh-bolum button { font-weight: 600; }
-/* Seçili bölüm: koyu temada kırmızı ışıklı koyu zemin, açık temada dolu Togg kırmızısı */
-:root[data-theme="light"] .sh-bolum::before { background: var(--accent); box-shadow: none; }
-:root[data-theme="light"] .sh-bolum button[aria-selected="true"] { color: #fff; }
+
+
+
 /* Bakım takvimi ikonları: parlama yok, sakin renk */
 .tk-nokta, .tk-nokta.yakin, :root[data-theme="light"] .tk-nokta { box-shadow: 0 0 0 3px var(--card); background: color-mix(in srgb, var(--tc) 74%, #55565e); }
 .tk-halka .dolu { filter: none !important; }

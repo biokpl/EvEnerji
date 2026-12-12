@@ -4,7 +4,7 @@ import { build } from '../model.js';
 import { AYLAR, AY_K, GUN_K, closeSheet, dur, esc, hm, icon, kwh, num, openSheet, pct, tl, toast, watt } from '../ui.js';
 import { chargeCard } from './pano.js';
 import { BAKIM_AY, BAKIM_KM, takvim, tkIkon } from '../takvim.js';
-import { HIZLAR, IL, TATIL, YEDEK, planla, yerKoord, yolHavasi, yolMesafesi } from '../yolculuk.js';
+import { HIZLAR, IL, TATIL, YEDEK, havaHazir, planla, yerKoord, yolHavasi, yolMesafesi } from '../yolculuk.js';
 
 import { aracDurum, bolumler, hizli, sahne, sahneGuncelle } from './sahne.js';
 
@@ -288,9 +288,13 @@ const yerSecenek = (secili, ozel = false) => {
     ${ozel ? '<option value="-1">Başka (km gir)…</option>' : ''}`;
 };
 
+function yarinGun() {
+  const y = new Date(Date.now() + 864e5);
+  return `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+}
+
 function openYolculuk(M) {
-  const yarin = new Date(Date.now() + 864e5);
-  const gun0 = `${yarin.getFullYear()}-${String(yarin.getMonth() + 1).padStart(2, '0')}-${String(yarin.getDate()).padStart(2, '0')}`;
+  const gun0 = yarinGun();
   let yol = 1;                                                     // 1 tek yön, 2 gidiş-dönüş
   let dcTur = 'ind';                                               // DC: indirimli (kampanyalı istasyon) / indirimsiz
   openSheet(`
@@ -305,27 +309,27 @@ function openYolculuk(M) {
       <div class="yp-g"><span>DC fiyatı (Trugo)</span><div class="yp-seg" id="yp-dc"><button data-dc="ind" class="on">${num(Number(M.car.public_tl) || 12, 2)} ₺</button><button data-dc="tam">${num(Number(M.car.public_tl_tam) || 14.98, 2)} ₺</button></div></div>
       <label class="yp-g yp-tam" id="yp-kmf" style="display:none"><span>Tek yön km</span><input class="input num" id="yp-km" inputmode="numeric" placeholder="km"></label>
     </div>
-    <div id="yp-sonuc" class="kr-cam yp-sonuc"><p class="kr-not" style="margin:0">Hesaplanıyor…</p></div>`, (sh) => {
+    <div id="yp-sonuc" class="kr-cam yp-sonuc"></div>`, (sh) => {
     sh.querySelector('#cancel').onclick = () => closeSheet();
-    const hesap = async () => {
+    let sira = 0;                                                  // geç gelen hava cevabı yeni seçimi ezmesin
+    const hesap = (yenile = true) => {
+      const buSira = ++sira;
       const nereden = sh.querySelector('#yp-n').value, nereye = sh.querySelector('#yp-s').value;
       const elle = nereye === '-1';
       sh.querySelector('#yp-kmf').style.display = elle ? '' : 'none';
       const out = sh.querySelector('#yp-sonuc');
-      let km, mesafeNot = '';
+      let km;
       if (elle) km = parseInt(String(sh.querySelector('#yp-km').value).replace(/\D/g, ''), 10);
       else if (nereden === nereye) { out.innerHTML = '<p class="kr-not" style="margin:0">Nereden ve nereye aynı</p>'; return; }
-      else {
-        if (!out.dataset.dolu) out.innerHTML = '<p class="kr-not" style="margin:0">Yol hesaplanıyor…</p>';
-        const m = await yolMesafesi(nereden, nereye);
-        km = m?.km; mesafeNot = m?.kaynak === 'tahmini' ? ' (tahmini)' : '';
-      }
+      else km = yolMesafesi(nereden, nereye);
       if (!(km > 0)) { out.innerHTML = '<p class="kr-not" style="margin:0">Tek yön km gir</p>'; return; }
       const kalkis = yerKoord(nereden) || [41.01, 28.97], varisK = elle ? kalkis : yerKoord(nereye);
       const gun = sh.querySelector('#yp-t').value || gun0;
       const hiz = HIZLAR[Number(sh.querySelector('#yp-h').value)];
-      if (!out.dataset.dolu) out.innerHTML = '<p class="kr-not" style="margin:0">Hava tahmini alınıyor…</p>';
-      const T = await yolHavasi(varisK[0], varisK[1], gun, kalkis[0], kalkis[1]);
+      // Plan hemen çizilir: saklı hava tahmini, yoksa bugünün sıcaklığı; tazesi arkadan gelince yerinde güncellenir
+      const yer = [varisK[0], varisK[1], gun, kalkis[0], kalkis[1]], hazir = havaHazir(...yer);
+      const T = hazir?.T ?? null;
+      if (yenile && !hazir?.taze) yolHavasi(...yer).then((t) => { if (t != null && t !== T && buSira === sira && sh.isConnected) hesap(false); });
       const planOpt = { km, gidisDonus: yol === 2, T: T ?? M.ogrenme?.bugunT, M, katsayi: hiz[1], lpgKatsayi: hiz[2], dcFiyat: dcTur === 'tam' ? (Number(M.car.public_tl_tam) || 14.98) : (Number(M.car.public_tl) || 12) };
       let P = planla(planOpt);
       const hedefAd = elle ? 'Varış' : nereye;
@@ -375,14 +379,13 @@ function openYolculuk(M) {
           <small class="ad">${esc(n.ad || '')}</small><small>${esc(n.ust)}</small><i>${n.tur === 'dc' ? icon('bolt') : ''}</i><b>${n.alt}</b></div>`).join('')}
       </div>`;
       const dc = dcTur === 'tam' ? (Number(M.car.public_tl_tam) || 14.98) : (Number(M.car.public_tl) || 12);
-      out.dataset.dolu = '1';
       out.innerHTML = `
         <div class="yp-ana"><span>${baslik}</span><b>%${num(P.basla)}</b></div>
         ${alt ? `<p class="kr-not" style="margin:2px 0 0">${alt}</p>` : ''}
         ${serit}
         <div class="yp-sure">${icon('clock')}<span><b>${hm2(cikis)} → ${hm2(varisT)}</b>${gunFarki} · ${yol === 2 ? 'tek yön ' : ''}${sureYaz(sureDk)}${(() => { const m = P.duraklar.filter((d) => d.km < km).reduce((t, d) => t + d.dk, 0); return m ? ` <small>· ${m} dk mola dahil</small>` : ''; })()}</span>${T != null ? `<em class="yp-hava" title="Yol boyu ortalama sıcaklık">${icon('thermo')}${num(T, 0)}°</em>` : ''}</div>
         <div class="yp-izgara">
-          <div><b>${num(P.topKm)} km${mesafeNot ? '*' : ''}</b><span>${num(P.c, 1)} kWh/100 km</span></div>
+          <div><b>${num(P.topKm)} km</b><span>${num(P.c, 1)} kWh/100 km</span></div>
           <div><b>${num(P.menzil)} km</b><span>otoyol menzili</span></div>
           <div><b>${P.dcDurak ? `${P.molaDk} dk` : 'Yok'}</b><span>${P.dcDurak ? `${P.dcDurak} DC molası` : 'DC molası'}</span></div>
           <div class="yesil"><b>${num(P.tl)} ₺</b><span>Toplam Masraf</span></div>
@@ -403,9 +406,9 @@ function openYolculuk(M) {
       sh.querySelectorAll('#yp-y button').forEach((x) => x.classList.toggle('on', x === b));
       hesap();
     }));
-    for (const id of ['#yp-n', '#yp-s', '#yp-t', '#yp-h', '#yp-saat']) sh.querySelector(id).addEventListener('change', hesap);
-    sh.querySelector('#yp-km').addEventListener('change', hesap);
-    setTimeout(hesap, 340);                                      // açılış kayması bitince (takılmasın)
+    for (const id of ['#yp-n', '#yp-s', '#yp-t', '#yp-h', '#yp-saat']) sh.querySelector(id).addEventListener('change', () => hesap());
+    sh.querySelector('#yp-km').addEventListener('change', () => hesap());
+    hesap();
   });
 }
 
@@ -827,6 +830,7 @@ export function renderTogg(el, M, app) {
     <div class="view" data-govde></div>`;
   const govde = el.querySelector('[data-govde]'), sekme = el.querySelector('[data-sekme]');
   el.querySelector('[data-hizli="yol"]').addEventListener('click', () => openYolculuk(M));
+  yolHavasi(...yerKoord('Antalya'), yarinGun(), ...yerKoord('İstanbul'));      // plan açılmadan hava hazır olsun (3 saatte bir sorar)
   el.querySelector('[data-hizli="priz"]').addEventListener('click', () => app.go('cihazlar'));
   sekme.addEventListener('click', (e) => {
     const b = e.target.closest('[data-bolum]');

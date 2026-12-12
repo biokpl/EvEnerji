@@ -1,6 +1,7 @@
-// Yolculuk planlayıcı: iki yer arası yol (OSRM ile gerçek karayolu km'si), hava tahmini + öğrenilen tüketim ile
+// Yolculuk planlayıcı: iki yer arası yol (gömülü gerçek karayolu km'si), hava tahmini + öğrenilen tüketim ile
 // kaç yüzdeye şarj etmeli, yolda DC gerekir mi, masraf ve LPG'li araçla fark.
 // Yerler: 81 il merkezi + sık gidilen tatil yerleri [ad, enlem, boylam]
+import { MESAFE } from './mesafe.js';
 export const IL = [
   ['Adana', 37.00, 35.32], ['Adıyaman', 37.76, 38.28], ['Afyonkarahisar', 38.76, 30.54], ['Ağrı', 39.72, 43.05],
   ['Aksaray', 38.37, 34.03], ['Amasya', 40.65, 35.83], ['Ankara', 39.93, 32.86], ['Antalya', 36.90, 30.71],
@@ -32,28 +33,13 @@ export const TATIL = [
 const YER = Object.fromEntries([...IL, ...TATIL].map(([ad, la, lo]) => [ad, [la, lo]]));
 export const yerKoord = (ad) => YER[ad];
 
-// İki yer arası karayolu km'si: OSRM (açık yol tarifi servisi); ulaşılamazsa kuş uçuşu × 1,3
-const mesafeBellek = new Map();
-function kusUcusu([la1, lo1], [la2, lo2]) {
-  const r = Math.PI / 180, a = Math.sin(((la2 - la1) * r) / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(((lo2 - lo1) * r) / 2) ** 2;
-  return 6371 * 2 * Math.asin(Math.sqrt(a));
-}
-export async function yolMesafesi(nereden, nereye) {
-  const a = YER[nereden], b = YER[nereye];
-  if (!a || !b || nereden === nereye) return null;
-  const k = [nereden, nereye].sort().join('|');
-  if (mesafeBellek.has(k)) return mesafeBellek.get(k);
-  let km = null, kaynak = 'yol';
-  try {
-    const c = new AbortController(); const zt = setTimeout(() => c.abort(), 6000);
-    const j = await (await fetch(`https://router.project-osrm.org/route/v1/driving/${a[1]},${a[0]};${b[1]},${b[0]}?overview=false`, { signal: c.signal })).json();
-    clearTimeout(zt);
-    if (j.code === 'Ok') km = j.routes[0].distance / 1000;
-  } catch { /* yedeğe düş */ }
-  if (km == null) { km = kusUcusu(a, b) * 1.3; kaynak = 'tahmini'; }
-  const sonuc = { km: Math.round(km), kaynak };
-  if (kaynak === 'yol') mesafeBellek.set(k, sonuc);
-  return sonuc;
+// İki yer arası karayolu km'si: gömülü tablodan, ağa çıkmadan (mesafe.js; IL + TATIL sırası, alt üçgen)
+const SIRA = new Map([...IL, ...TATIL].map(([ad], i) => [ad, i]));
+export function yolMesafesi(nereden, nereye) {
+  const x = SIRA.get(nereden), y = SIRA.get(nereye);
+  if (x == null || y == null || x === y) return null;
+  const i = Math.max(x, y), k = Math.min(x, y), n = ((i * (i - 1)) / 2 + k) * 3;
+  return parseInt(MESAFE.slice(n, n + 3), 36) || null;
 }
 
 export const OTOYOL_KATSAYI = 1.12;    // varsayılan 110 km/sa: öğrenilen karma tüketimden ≈ %12 fazla
@@ -65,19 +51,31 @@ export const YEDEK = 20;               // durağa ve varışa en az %20 ile (oto
 const DC_KW = 150;                     // DC şarj gücü (kullanıcı: 150 kW ile hesapla; bağlanınca şarj hemen başlıyor)
 const DC_HEDEF = 85;                   // yolda DC'de en çok %85 (üstünde şarj yavaşlıyor; kullanıcı seçti)
 
-// Varış yeri ve İstanbul için o günün ortalama sıcaklığı (Open-Meteo, en çok 16 gün ileri)
-const havaBellek = new Map();                                     // aynı gün/şehir için tekrar ağa gitme
-export async function yolHavasi(lat, lon, gun, kLat = 41.01, kLon = 28.97) {
-  const anahtar = `${kLat},${kLon},${lat},${lon},${gun}`;
-  if (havaBellek.has(anahtar)) return havaBellek.get(anahtar);
-  const T = await yolHavasiAg(lat, lon, gun, kLat, kLon);
-  if (T != null) havaBellek.set(anahtar, T);
-  return T;
+// Varış yeri ve İstanbul için o günün ortalama sıcaklığı (Open-Meteo, en çok 16 gün ileri).
+// Telefonda saklanır: plan son bilinen sıcaklıkla hemen çizilir, 3 saatten eskiyse arkadan yenilenir.
+const HAVA_KEY = 'evEnerji.yolHava', HAVA_TAZE = 3 * 3600e3;
+const havaOku = () => { try { return JSON.parse(localStorage.getItem(HAVA_KEY)) || {}; } catch { return {}; } };
+const havaAnahtar = (lat, lon, gun, kLat, kLon) => `${kLat},${kLon},${lat},${lon},${gun}`;
+export function havaHazir(...yer) {
+  const h = havaOku()[havaAnahtar(...yer)];
+  return h ? { T: h[0], taze: Date.now() - h[1] < HAVA_TAZE } : null;
+}
+export async function yolHavasi(...yer) {
+  const h = havaHazir(...yer);
+  if (h?.taze) return h.T;
+  const T = await yolHavasiAg(...yer);
+  if (T == null) return h?.T ?? null;
+  try {
+    const hepsi = Object.entries({ ...havaOku(), [havaAnahtar(...yer)]: [Math.round(T * 10) / 10, Date.now()] });
+    localStorage.setItem(HAVA_KEY, JSON.stringify(Object.fromEntries(hepsi.sort((x, y) => y[1][1] - x[1][1]).slice(0, 30))));
+  } catch { /* saklanamazsa da çalışır */ }
+  return Math.round(T * 10) / 10;
 }
 async function yolHavasiAg(lat, lon, gun, kLat, kLon) {
   const url = (la, lo) => `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&daily=temperature_2m_mean&timezone=Europe%2FIstanbul&start_date=${gun}&end_date=${gun}`;
   try {
-    const [a, b] = await Promise.all([fetch(url(kLat, kLon)), fetch(url(lat, lon))].map((p) => p.then((r) => r.json())));
+    const signal = AbortSignal.timeout?.(8000);
+    const [a, b] = await Promise.all([fetch(url(kLat, kLon), { signal }), fetch(url(lat, lon), { signal })].map((p) => p.then((r) => r.json())));
     const t = [a, b].map((j) => j?.daily?.temperature_2m_mean?.[0]).filter(Number.isFinite);
     return t.length ? t.reduce((x, y) => x + y, 0) / t.length : null;
   } catch { return null; }

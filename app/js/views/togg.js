@@ -230,17 +230,19 @@ function aracDurum(G) {
   const orta = L ? [...L].sort((a, b) => a - b).slice(1, 3).reduce((a, b) => a + b, 0) / 2 : 0;
   const dusuk = L ? L.map((x) => x < orta * 0.92) : [];
   const ad = ['ön sol', 'ön sağ', 'arka sol', 'arka sağ'];
-  const ls = (i) => `<b${dusuk[i] ? ' class="dusuk"' : ''}>${num(L[i], 0)}</b>`;
+  const satir = (ic, ad, deger, kotu = false) => `<div class="ad-satir">${icon(ic)}<span>${ad}</span><b${kotu ? ' class="dusuk"' : ''}>${deger}</b></div>`;
+  const psi = (i) => `<b class="p${i}${dusuk[i] ? ' dusuk' : ''}">${num(L[i], 0)}</b>`;
   return `
-    <div class="kr-cam ad-kart">
-      <div class="og-uc">
-        <div><b>${G.dis != null ? `${num(G.dis, 0)}°` : '–'}</b><span>dışarı</span></div>
-        <div><b>${G.ic != null ? `${num(G.ic, 0)}°` : '–'}</b><span>araç içi</span></div>
-        <div><b${G.aku != null && G.aku < 60 ? ' class="dusuk"' : ''}>${G.aku != null ? `%${num(G.aku)}` : '–'}</b><span>12 V akü</span></div>
+    <div class="kr-cam ad-kart${L ? '' : ' tek'}">
+      <div class="ad-liste">
+        ${satir('sun', 'Dışarı', G.dis != null ? `${num(G.dis, 0)}°` : '–')}
+        ${satir('thermo', 'Kabin', G.ic != null ? `${num(G.ic, 0)}°` : '–')}
+        ${satir('battery', '12 V akü', G.aku != null ? `%${num(G.aku)}` : '–', G.aku != null && G.aku < 60)}
       </div>
-      ${L ? `<div class="kr-ayrac"></div>
-      <div class="sm-satir"><span class="kr-lbl">Lastik psi</span><div class="ad-lastik"><span>Ön ${ls(0)} · ${ls(1)}</span><span>Arka ${ls(2)} · ${ls(3)}</span></div></div>
-      ${dusuk.includes(true) ? `<p class="kr-not" style="color:var(--bad)">${ad.filter((_, i) => dusuk[i]).join(', ')} lastik diğerlerinden düşük, kontrol et</p>` : ''}` : ''}
+      ${L ? `<div class="ad-lastik" role="img" aria-label="Lastik basıncı: ${ad.map((a, i) => `${a} ${num(L[i], 0)}`).join(', ')} psi">
+        <svg viewBox="0 0 40 76" aria-hidden="true"><rect class="t" x="1" y="13" width="5" height="14" rx="2"/><rect class="t" x="34" y="13" width="5" height="14" rx="2"/><rect class="t" x="1" y="50" width="5" height="14" rx="2"/><rect class="t" x="34" y="50" width="5" height="14" rx="2"/><rect class="g" x="6" y="2" width="28" height="72" rx="10"/><path class="c" d="M10 25c6-3.5 14-3.5 20 0l-2.5 8h-15zM12.5 56h15l2 7c-6 2.5-13 2.5-19 0z"/></svg>
+        ${[0, 1, 2, 3].map(psi).join('')}<small>Lastik · psi</small></div>` : ''}
+      ${dusuk.includes(true) ? `<p class="kr-not ad-uyari">${ad.filter((_, i) => dusuk[i]).join(', ')} lastik diğerlerinden düşük, kontrol et</p>` : ''}
     </div>`;
 }
 
@@ -282,6 +284,7 @@ function aracSimdiCard(M) {
   const tlGun = A.gunKwh * M.toggAyBirim(M.mi);
   const G = A.gercek;                                              // Trumore'dan gelen gerçek veri
   const gZaman = G ? new Date(G.zaman * 1000) : null;
+  const online = G && Date.now() / 1000 - G.zaman < 20 * 60;          // araç az önce veri gönderdi: uyanık
   const gBugun = gZaman?.toDateString() === new Date().toDateString();
   const yeter = A.altinda
     ? `<b>${A.isGunu} iş günü</b><span>${A.altinNot} %${A.alt}'nin altına iner</span>`
@@ -289,15 +292,15 @@ function aracSimdiCard(M) {
   return `
   <div class="card karar simdi" style="--sc:${renk}">
     <div class="kr-head">
-      <div><div class="kr-lbl">Araç şimdi · ${A.sarjda ? 'şarjda' : G ? 'araçtan' : 'tahmini'}</div>
+      <div><div class="kr-lbl">${A.sarjda ? 'Araç şarjda' : !G ? 'Araç şu an · tahmini' : online ? 'Araç online' : 'Araç şu an'}</div>
         <div class="sm-buyuk"><b>${G && !A.sarjda ? '' : '≈ '}%${num(A.soc)}</b><span>≈ ${num(A.menzil)} km menzil</span></div></div>
       <span class="kr-pill">${G ? `${icon('clock')}${gBugun ? '' : `${gZaman.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} `}${hm(G.zaman)}` : `${icon('alert')}Araç verisi yok`}</span>
     </div>
-    <div class="sm-pil"><i style="width:${Math.max(2, Math.min(100, A.soc)).toFixed(1)}%"></i><b style="left:${A.alt}%" data-l="%${A.alt}"></b></div>
+    <div class="sm-pil"><i style="width:${Math.max(2, Math.min(100, A.soc)).toFixed(1)}%"></i><b style="width:${A.alt}%"></b></div>
     <p class="kr-not">${A.sarjda
       ? (A.cikis ? `Şarjda · ${A.cikis.not} ≈ %${num(A.cikis.soc)}${A.cikis.dolu ? ' (dolmuş olur)' : ''}` : 'Şarjda')
-      : G ? `Senin tüketiminle${G.menzil ? ` · araç ekranı ${num(G.menzil)} km diyor` : ''}`
-      : `${A.son?.okuma ? `Son okuma ${new Date(A.son.end * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} %${num(A.basSoc)}` : `Son şarj %${num(A.basSoc)}`} · o günden beri ≈ ${num(A.km)} km`}${A.odo ? ` · ${G ? 'sayaç' : 'araç ≈'} ${num(A.odo)} km` : ''}</p>
+      : G ? `${G.menzil ? `Profil - ${num(G.menzil)} km` : 'Profil - –'}`
+      : `${A.son?.okuma ? `Son okuma ${new Date(A.son.end * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} %${num(A.basSoc)}` : `Son şarj %${num(A.basSoc)}`} · o günden beri ≈ ${num(A.km)} km`}${A.odo ? ` · ${G ? 'Toplam' : 'Toplam ≈'} ${num(A.odo)} km` : ''}</p>
     <div class="kr-cam">
       <div class="sm-satir"><span class="kr-lbl">Yeter</span><div>${yeter}</div></div>
       ${A.yarin ? `<div class="kr-ayrac"></div>

@@ -720,7 +720,8 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .sm-pil i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit;
   background: linear-gradient(90deg, color-mix(in srgb, var(--sc) 55%, transparent), var(--sc));
   box-shadow: 0 6px 12px -4px color-mix(in srgb, var(--sc) 90%, transparent), inset 0 1px 0 rgba(255, 255, 255, .4); }
-.sm-pil b { position: absolute; top: -3px; bottom: -3px; width: 1.5px; margin-left: -.75px; border-radius: 1px; background: color-mix(in srgb, var(--bad) 80%, white); opacity: .8; }
+.sm-pil b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px 0 0 7px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--mid) 72%, transparent), color-mix(in srgb, var(--mid) 46%, transparent) 78%, transparent); }
 .sm-satir { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .sm-satir > div { text-align: right; }
 .sm-satir b { display: block; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -1057,10 +1058,6 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .yp-sure > span { white-space: normal; overflow: visible; line-height: 1.3; }
 .yp-sure small { white-space: nowrap; }
 
-/* Araç şimdi: %20 eşik çizgisinin küçük etiketi (çubuğun içinde, çizginin sağında) */
-.sm-pil b::after { content: attr(data-l); position: absolute; left: 4px; top: 50%; transform: translateY(-50%); font-size: 7.5px; font-weight: 800;
-  line-height: 1; letter-spacing: .02em; color: #fff; opacity: .75; white-space: nowrap; pointer-events: none; }
-:root[data-theme="light"] .sm-pil b::after { color: rgba(20, 35, 60, .75); }
 
 /* Şarj oturumları başlığı: kayıt sayısı · toplam kWh · toplam ₺ */
 .ses-top { font-size: 12px; font-weight: 700; white-space: nowrap; }
@@ -1126,9 +1123,23 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
   font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background-position: calc(100% - 13px) 50%, calc(100% - 9px) 50%; }
 
 /* Araçtan gelen durum ve yolculuklar */
-.ad-kart .dusuk, .ad-lastik .dusuk { color: var(--bad); }
-.ad-lastik span { display: inline-block; margin-left: 12px; font-size: 12px; font-weight: 700; color: var(--muted); }
-.ad-lastik b { display: inline !important; font-size: 14px; color: var(--text); }
+.ad-kart { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: center; }
+.ad-kart.tek { grid-template-columns: 1fr; }
+.ad-satir { display: flex; align-items: center; gap: 8px; padding: 8px 0; font-size: 13px; }
+.ad-satir + .ad-satir { border-top: .6px solid color-mix(in srgb, var(--muted) 22%, transparent); }
+.ad-satir svg { width: 15px; height: 15px; flex: none; color: var(--muted); }
+.ad-satir span { flex: 1; font-weight: 700; color: var(--muted); }
+.ad-satir b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ad-lastik { display: grid; grid-template: 1fr 1fr auto / 26px 46px 26px; align-items: center; justify-items: center; padding-left: 16px; border-left: .6px solid color-mix(in srgb, var(--muted) 22%, transparent); }
+.ad-lastik svg { grid-area: 1 / 2 / 3 / 3; width: 46px; height: 87px; }
+.ad-lastik .g { fill: color-mix(in srgb, var(--muted) 16%, transparent); stroke: color-mix(in srgb, var(--muted) 60%, transparent); stroke-width: 1; }
+.ad-lastik .c { fill: color-mix(in srgb, var(--muted) 34%, transparent); }
+.ad-lastik .t { fill: var(--muted); }
+.ad-lastik b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ad-lastik .p0 { grid-area: 1 / 1; } .ad-lastik .p1 { grid-area: 1 / 3; } .ad-lastik .p2 { grid-area: 2 / 1; } .ad-lastik .p3 { grid-area: 2 / 3; }
+.ad-lastik small { grid-area: 3 / 1 / 4 / 4; margin-top: 4px; font-size: 11px; font-weight: 700; color: var(--muted); }
+.ad-uyari { grid-column: 1 / -1; color: var(--bad) !important; }
+.ad-kart b.dusuk { color: var(--bad); }
 .yl-liste > div { display: grid; grid-template-columns: minmax(0, 1.7fr) 1.1fr 1.1fr .9fr .8fr; gap: 6px; padding: 6px 0; font-size: 12.5px; font-variant-numeric: tabular-nums; align-items: baseline; }
 .yl-liste span { color: var(--muted); font-weight: 600; }
 .yl-liste > div > :not(:first-child) { text-align: right; }

@@ -247,6 +247,9 @@ class AracTakip:
             self.fb.put(f"settings/okuma/{ms}", {"odo": round(n["odo"]), "soc": n["soc"], "ts": ms, "oto": True,
                                                  **({"dc": True} if n.get("dc") else {}),
                                                  **({"sor": True, "dc_bas": dis["soc_a"], "dc_kwh": dis["kwh"]} if n.get("sor") else {})})
+        if o["zaman"] != eski.get("zaman"):                         # araç kaç dakikada bir veri gönderiyor (sıklık ayarı için)
+            log.info("Araç verisi yeni: %s · %s km · %%%s", datetime.fromtimestamp(o["zaman"]).strftime("%d.%m %H:%M:%S"),
+                     o["odo"], o["soc"])
         son_yol = eski.get("son_yol")
         yeni = yolculuk(son_yol, o)
         if yeni:

@@ -1157,13 +1157,17 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
   -webkit-mask-image: linear-gradient(to top, #000, transparent 42%); mask-image: linear-gradient(to top, #000, transparent 42%); }
 .sh-far { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: #dff4ff; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: 0; mix-blend-mode: screen; }
 .sh-far .c { stroke: #fff; stroke-width: 4.5; }
-.online .sh-far { opacity: 1; animation: far-ac 1.1s .25s both; }
+.online .sh-far { opacity: 1; animation: far-ac .6s 1.3s both; }
 .sarj .sh-far { animation: far-nefes 3.2s ease-in-out infinite; }
 .no-anim .online .sh-far { animation: none; }
 @keyframes far-ac { 0% { opacity: 0; } 25% { opacity: .9; } 40% { opacity: .25; } 100% { opacity: 1; } }
 @keyframes far-nefes { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
-.view:not(.no-anim) > .sahne .sh-araba { animation: araba-gel .75s cubic-bezier(.16, .9, .25, 1) both; }
-@keyframes araba-gel { from { opacity: 0; transform: translateX(46px) scale(.97); } to { opacity: 1; transform: none; } }
+/* Açılış: araç sağdan gelir, gelirken iki kez selektör yapar */
+.sh-cak { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+.view:not(.no-anim) > .sahne .sh-araba { animation: araba-gel 1.15s cubic-bezier(.12, .75, .2, 1) both; }
+.view:not(.no-anim) > .sahne .sh-cak { animation: selektor 1.25s .3s linear both; }
+@keyframes araba-gel { from { transform: translateX(105%); } to { transform: none; } }
+@keyframes selektor { 0%, 12% { opacity: 0; } 17%, 30% { opacity: 1; } 38%, 52% { opacity: 0; } 57%, 74% { opacity: 1; } 100% { opacity: 0; } }
 
 .sh-cubuk { position: relative; display: grid; grid-template-columns: repeat(30, 1fr); gap: 3px; margin-top: 26px; height: 14px; }
 .sh-cubuk i { border-radius: 2.5px; transform: skewX(-14deg); background: color-mix(in srgb, var(--text) 10%, transparent); }
@@ -1197,12 +1201,12 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .togg-v .charge .car-wrap { display: none; }
 
 .du-birim { font-size: 12px; font-weight: 700; }
-.du-sahne { display: grid; grid-template-columns: 1fr 138px 1fr; grid-template-rows: 1fr 1fr; align-items: center; margin: 4px 0 6px; }
-.du-arac { grid-area: 1 / 2 / 3 / 3; width: 138px; height: auto; }
-.du-arac .tk { fill: #2a2b31; stroke: color-mix(in srgb, var(--text) 26%, transparent); stroke-width: 1; }
-.du-arac .tk.dusuk { fill: var(--bad); }
-.du-far { stroke: #eaf8ff; stroke-width: 1.8; stroke-linecap: round; fill: none; }
-.du-stop { stroke: #ff5a69; stroke-width: 2; stroke-linecap: round; fill: none; }
+.du-sahne { display: grid; grid-template-columns: 1fr 100px 1fr; grid-template-rows: 1fr 1fr; align-items: center; margin: 6px 0 12px; }
+.du-arac { position: relative; grid-area: 1 / 2 / 3 / 3; justify-self: center; width: 78px; }
+.du-arac img { display: block; width: 100%; height: auto; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, .5)); }
+.du-arac i { position: absolute; width: 4px; height: 15%; border-radius: 3px; background: color-mix(in srgb, var(--text) 38%, transparent); }
+.du-arac .t0, .du-arac .t2 { left: -5px; } .du-arac .t1, .du-arac .t3 { right: -5px; } .du-arac .t0, .du-arac .t1 { top: 13%; } .du-arac .t2, .du-arac .t3 { top: 72%; }
+.du-arac i.dusuk { background: var(--bad); box-shadow: 0 0 10px var(--bad); }
 .du-l b { display: block; font-size: 27px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .du-l span { font-size: 11.5px; font-weight: 700; color: var(--muted); }
 .du-l.l0, .du-l.l2 { text-align: right; padding-right: 14px; grid-column: 1; } .du-l.l1, .du-l.l3 { padding-left: 14px; grid-column: 3; }
@@ -1222,5 +1226,5 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
     linear-gradient(transparent 56%, rgba(255, 255, 255, .7) 62%, transparent 94%); }
 :root[data-theme="light"] .uyku .sh-img { filter: brightness(.93) drop-shadow(0 12px 10px rgba(40, 10, 16, .35)); }
 :root[data-theme="light"] .sh-cubuk i.y { box-shadow: none; }
-:root[data-theme="light"] .sh-far { mix-blend-mode: normal; }
-@media (prefers-reduced-motion: reduce) { :root:not([data-motion="force"]) :is(.sh-far, .sh-araba, .sh-cubuk i) { animation: none !important; } }
+:root[data-theme="light"] :is(.sh-far, .sh-cak) { mix-blend-mode: normal; }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="force"]) :is(.sh-far, .sh-cak, .sh-araba, .sh-cubuk i) { animation: none !important; } }

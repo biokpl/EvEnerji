@@ -133,6 +133,7 @@ export function renderAyarlar(el, M, app) {
       <div class="field"><div><label>Tema</label></div><div class="seg" id="th">${[['dark', 'Koyu'], ['light', 'Açık']].map(([k, t]) => `<button data-t="${k}" class="${document.documentElement.dataset.theme === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
       <div class="field"><div><label>Demo veri</label><small>Gerçek veri yerine örnek veriyle göster.</small></div><button class="switch ${st.forcedDemo ? 'on' : ''}" id="demo"></button></div>
       <div class="field"><div><label>Sürüm</label><small>Güncelleme gelince burada yeni numara görünür.</small></div><b class="num">${SURUM}</b></div>
+      <div class="field"><div><label>Üstten araç görseli</label><small><a href="https://sketchfab.com/3d-models/togg-t10x-airport-follow-me-vehicle-3d-model-0b74d094ddc843648f14b5bfe1062c01" target="_blank" rel="noopener" style="color:inherit">mikaillbayramm18 · Sketchfab</a> · <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY-NC 4.0</a> · renklendirildi</small></div><span></span></div>
       <div class="field"><div><label>Veri kaynağı</label><small>${st.mode === 'live' ? 'Canlı · ' : st.mode === 'demo' ? 'Örnek veri · ' : ''}${M.raw.status?.ts ? 'Pi son yazım ' + new Date(M.raw.status.ts * 1000).toLocaleString('tr-TR') : ''}</small></div><span></span></div>
       <div class="btn-row" style="margin-top:12px">
         <button class="btn ghost" id="csvD">${icon('download')}Günlük CSV</button>

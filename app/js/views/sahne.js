@@ -25,16 +25,16 @@ const ledler = (soc, alt) => Array.from({ length: DILIM }, (_, i) => {
 export function sahne(M) {
   const A = M.aracSimdi, G = A?.gercek, d = durumYaz(M), alt = A?.alt ?? 20;
   return `
-  <section class="sahne ${d.sinif}" data-sahne aria-label="${d.ad}${A ? `, yüzde ${num(A.soc)}` : ''}">
+  <section class="sahne ${d.sinif}${A && A.soc <= alt ? ' az' : ''}" data-sahne aria-label="${d.ad}${A ? `, yüzde ${num(A.soc)}` : ''}">
     <div class="sh-isik"></div>
     <div class="sh-ust"><span class="sh-durum"><i></i>${d.ad}</span>${d.saat ? `<span class="sh-saat">${icon('clock')}${d.saat}</span>` : ''}</div>
-    <div class="sh-yuzde num" aria-hidden="true">${A ? `<small>%</small><b data-sh="soc">${num(A.soc)}</b>` : ''}</div>
+    <div class="sh-yuzde num" aria-hidden="true" style="--id:-${(Date.now() % 3400) / 1000}s">${A ? `<small>%</small><b data-sh="soc">${num(A.soc)}</b>` : ''}</div>
     <div class="sh-araba">
       <img class="sh-img" src="img/t10x-sahne${ek()}.webp" alt="Kırmızı Togg T10X" width="1320" height="650">
       <svg class="sh-far" viewBox="0 0 520 271" aria-hidden="true">
         <defs><filter id="shB" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="7"/></filter></defs>
-        <g filter="url(#shB)"><path d="M180 158 221 157 241 198"/><path d="M11 157 7 190"/><path d="M196 124 250 103"/></g>
-        <g class="c"><path d="M180 158 221 157 241 198"/><path d="M10 160 7 186"/></g>
+        <g filter="url(#shB)"><path d="M179 159 200 157.2 212.5 156.8 218.5 158.8 221.5 162.5 231 183.5 240 203.5"/><path class="u" d="M15 154 4 152 4 193"/><path d="M196 124 250 103"/></g>
+        <g class="c"><path d="M179 159 200 157.2 212.5 156.8 218.5 158.8 221.5 162.5 231 183.5 240 203.5"/><path class="u" d="M15 154 4 152 4 193"/></g>
       </svg>
     </div>
     ${A ? `<div class="sh-cubuk" data-sh="led">${ledler(A.soc, alt)}</div>
@@ -105,6 +105,7 @@ export function sahneGuncelle(el, M) {
   const k = el.querySelector('[data-sahne]'), A = M.aracSimdi;
   if (!k || !A) return;
   const yaz = (ad, v) => { const x = k.querySelector(`[data-sh="${ad}"]`); if (x && x.textContent !== v) x.textContent = v; };
+  k.classList.toggle('az', A.soc <= (A.alt ?? 20));
   yaz('soc', num(A.soc)); yaz('menzil', num(A.menzil));
   k.querySelectorAll('.sh-cubuk i').forEach((x, i) => x.classList.toggle('y', ((i + 0.5) / DILIM) * 100 <= A.soc));
 }

@@ -1021,7 +1021,7 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .sahne { --led: var(--ev); position: relative; margin: -6px -16px 0; padding: 10px 20px 14px; overflow: hidden; isolation: isolate; }
 .sh-isik { position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(75% 42% at 50% 44%, rgba(190, 18, 40, .34), transparent 100%),
+    radial-gradient(75% 42% at 50% 44%, var(--zem), transparent 100%),
     linear-gradient(transparent 58%, rgba(255, 255, 255, .035) 60%, transparent 92%); }
 .sh-ust { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 800; }
 .sh-durum { display: inline-flex; align-items: center; gap: 8px; }
@@ -1032,14 +1032,22 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .sh-saat svg { width: 14px; height: 14px; }
 .sh-yuzde { display: flex; justify-content: center; align-items: flex-start; margin-top: 2px; line-height: .86; letter-spacing: -.065em; font-weight: 800; }
 .sh-yuzde b { font-size: clamp(120px, 42vw, 190px); font-weight: 800; padding-right: .07em;
-  background: linear-gradient(180deg, var(--text) 30%, color-mix(in srgb, var(--text) 22%, transparent) 92%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.sh-yuzde small { font-size: clamp(32px, 9.5vw, 44px); color: var(--accent); margin: .2em .06em 0 -.45em; letter-spacing: 0; }
+  background: linear-gradient(180deg, var(--yz) 26%, var(--yz2) 92%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Yüzde rengi duruma göre: gündüz petrol, gece parlak turkuaz, azalınca (alt sınır) kehribar; şarjda rakamın içinden ışık geçer */
+.sahne { --zem: rgba(10, 120, 140, .36); --yz: #35d0da; --yz2: rgba(53, 208, 218, .2); --yzs: #35d0da; }
+:root[data-theme="light"] .sahne { --zem: rgba(8, 160, 180, .17); --yz: #067f95; --yz2: rgba(20, 178, 196, .3); --yzs: #067f95; }
+.sahne.az { --zem: rgba(190, 110, 20, .3); --yz: #f2a838; --yz2: rgba(242, 168, 56, .25); --yzs: #f2a838; }
+:root[data-theme="light"] .sahne.az { --zem: rgba(230, 150, 30, .17); --yz: #d27a04; --yz2: rgba(230, 150, 30, .3); --yzs: #d27a04; }
+.sarj .sh-yuzde b { background-image: linear-gradient(105deg, transparent 44%, rgba(255, 255, 255, .8) 50%, transparent 56%), linear-gradient(180deg, var(--yz) 26%, var(--yz2) 92%);
+  background-size: 300% 100%, 100% 100%; background-position: 100% 0, 0 0; animation: yuzde-isik 3.4s linear var(--id, 0s) infinite; }
+@keyframes yuzde-isik { 0%, 25% { background-position: 100% 0, 0 0; } 100% { background-position: 0% 0, 0 0; } }
+.sh-yuzde small { font-size: clamp(32px, 9.5vw, 44px); color: var(--yzs); margin: .2em .06em 0 -.45em; letter-spacing: 0; }
 .sh-araba { position: relative; width: 100%; aspect-ratio: 1040 / 542; max-width: 440px; margin: clamp(-58px, -11.5vw, -40px) auto 0; }
 /* Resim 1320×650: araç 1040×542'lik alana oturur, gölge ve yer yansıması resmin içindedir (EvEnerji_gorsel/gelis_birlestir.py) */
 .sh-img { display: block; position: absolute; left: -15.385%; top: -1.476%; width: 126.923%; max-width: none; height: auto; transition: filter .6s; }
 .uyku .sh-img { filter: brightness(.84) saturate(.95); }
-.sh-far { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: #dff4ff; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: 0; mix-blend-mode: screen; }
-.sh-far .c { stroke: #fff; stroke-width: 4.5; }
+.sh-far { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: #dff4ff; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; mix-blend-mode: screen; }
+.sh-far .c { stroke: #fff; stroke-width: 3; } .sh-far .u { stroke-width: 5; } .sh-far .c .u { stroke-width: 2; }
 .online .sh-far { opacity: 1; }
 .online .geldi .sh-far { animation: far-ac .6s 1s both; }
 .sarj .sh-far { animation: far-nefes 3.2s ease-in-out infinite; }
@@ -1051,11 +1059,11 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .sh-gelis { position: absolute; inset: 0; pointer-events: none; }
 .sh-cak { opacity: 0; }
 
-.sh-cubuk { position: relative; display: grid; grid-template-columns: repeat(30, 1fr); gap: 3px; margin-top: 26px; height: 14px; }
+.sh-cubuk { position: relative; display: grid; grid-template-columns: repeat(30, 1fr); gap: 3px; margin-top: 38px; height: 14px; }
 .sh-cubuk i { border-radius: 2.5px; transform: skewX(-14deg); background: color-mix(in srgb, var(--text) 10%, transparent); }
-.sh-cubuk i.a { background: color-mix(in srgb, var(--mid) 24%, transparent); }
+.az .sh-cubuk i.a { background: color-mix(in srgb, var(--mid) 24%, transparent); }
 .sh-cubuk i.y { background: var(--led); box-shadow: 0 0 9px color-mix(in srgb, var(--led) 55%, transparent); }
-.sh-cubuk i.y.a { background: color-mix(in srgb, var(--mid) 78%, #fff); box-shadow: 0 0 9px color-mix(in srgb, var(--mid) 45%, transparent); }
+.az .sh-cubuk i.y.a { background: color-mix(in srgb, var(--mid) 78%, #fff); box-shadow: 0 0 9px color-mix(in srgb, var(--mid) 45%, transparent); }
 .sarj .sh-cubuk i.y { animation: led-ak 2.1s linear infinite; animation-delay: calc(var(--i) * 45ms); }
 @keyframes led-ak { 0%, 55%, 100% { filter: none; } 18% { filter: brightness(1.75); } }
 .sh-alt { display: grid; grid-template-columns: 1.25fr 1fr 1fr; margin-top: 13px; }
@@ -1105,12 +1113,12 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .du-uc span { grid-column: 1 / -1; text-align: center; font-size: 11.5px; font-weight: 700; color: var(--muted); }
 
 :root[data-theme="light"] .sh-isik { background:
-    radial-gradient(75% 42% at 50% 42%, rgba(225, 40, 60, .16), transparent 100%),
+    radial-gradient(75% 46% at 50% 40%, var(--zem), transparent 100%),
     linear-gradient(transparent 56%, rgba(255, 255, 255, .7) 62%, transparent 94%); }
 :root[data-theme="light"] .uyku .sh-img { filter: brightness(.96); }
 :root[data-theme="light"] .sh-cubuk i.y { box-shadow: none; }
 :root[data-theme="light"] .sh-far { mix-blend-mode: normal; }
-@media (prefers-reduced-motion: reduce) { :root:not([data-motion="force"]) :is(.sh-far, .sh-cak, .sh-araba, .sh-cubuk i) { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="force"]) :is(.sh-far, .sh-cak, .sh-araba, .sh-cubuk i, .sh-yuzde b) { animation: none !important; } }
 
 /* ==================================================================================================
    v15 · ortak tasarım dili

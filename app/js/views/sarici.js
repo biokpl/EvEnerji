@@ -254,10 +254,10 @@ function catKart(w, moving) {
   const t = (k) => `<button class="btn ghost ${elle === k ? 'aktif' : ''}" data-a="catal_tur:${k}" ${moving ? 'disabled' : ''}>${k}. tur</button>`;
   return `<div class="card"><h2>Sarım yardımcısı</h2>
     <p class="hint">Servolu çatal kabloyu makarada sıradaki tura yönlendirir. Ayar: kolu 1–4. tura götür, çatal o yivin tam karşısında mı bak. Kaymışsa ortayı 10 µs adımlarla düzelt. Bitince "Otomatik"e bas.</p>
-    <div class="field"><label>Durum<small>${acik ? (elle ? `Kol elle ${elle}. turda` : 'Açık: kablo boyuna göre otomatik') : 'Kapalı: servo boşta'}</small></label>
+    <div class="field"><label>Durum<small>${acik ? (elle === 5 ? 'Servo tam ortada (kolu takmak için)' : elle ? `Kol elle ${elle}. turda` : 'Açık: kablo boyuna göre otomatik') : 'Kapalı: servo boşta'}</small></label>
       <button class="btn sm ghost" data-a="catal:${acik ? 0 : 1}">${acik ? 'Kapat' : 'Aç'}</button></div>
     <div class="btn-grid kc-adim">${t(1)}${t(2)}${t(3)}${t(4)}</div>
-    <div class="btn-grid kc-adim" style="margin-top:6px"><button class="btn ghost ${acik && !elle ? 'aktif' : ''}" data-a="catal_tur:0">Otomatik</button></div>
+    <div class="btn-grid kc-adim" style="margin-top:6px"><button class="btn ghost ${elle === 5 ? 'aktif' : ''}" data-a="catal_tur:5" ${moving ? 'disabled' : ''}>Orta (kolu tak)</button><button class="btn ghost ${acik && !elle ? 'aktif' : ''}" data-a="catal_tur:0">Otomatik</button></div>
     <div class="field" style="margin-top:6px"><label>Kol ortası<small>${orta} µs</small></label>
       <span style="display:flex;gap:8px"><button class="btn sm ghost" data-a="catal_orta:${orta - 10}">−10</button><button class="btn sm ghost" data-a="catal_orta:${orta + 10}">+10</button></span></div>
     <div class="field"><label>Servo yönü<small>1. tur düğmesi kolu yanlış kenara götürüyorsa çevir (${yon > 0 ? 'düz' : 'ters'})</small></label>

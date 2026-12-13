@@ -279,8 +279,9 @@ export function build(raw, opts = {}) {
   const maliyetTuk = ogrenme.model && t30 != null ? ogrenme.model.tahmin(t30) : aracTuketim;
   const per100Duvar = maliyetTuk / car.eff;
   const per100Tahmini = !per100Bat && !ogrenme.model;
-  const kmOf = (duvarKwh) => ((duvarKwh * car.eff) / aracTuketim) * 100;          // bataryaya giren enerjiyle menzil
-  const menzilOf = (soc) => ((soc / 100) * cap / aracTuketim) * 100;
+  const menzilTuk = ogrenme.olcum?.c ?? aracTuketim;                              // menzil: son sürüşlerde ölçülen (ısıtma, bekleme dahil)
+  const kmOf = (duvarKwh) => ((duvarKwh * car.eff) / menzilTuk) * 100;          // bataryaya giren enerjiyle menzil
+  const menzilOf = (soc) => ((soc / 100) * cap / menzilTuk) * 100;
 
   // ---- Şarj kararı: gelecek yıl Togg evde mi (limit aşılır, her şey son kaynak), DC'de mi (limit içinde kalınır)?
   // Togg: son 60 günün şarjı; ev toplamı: son iki tam ayın (fatura/sayaç) günlük ortalaması (yarım aylar ortalamayı bozmasın)

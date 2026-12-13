@@ -10,6 +10,7 @@
 
 export const KONFOR = 18;          // °C; üstünde ısıtma yükü yok sayılır
 const B_ONSEL = 0.35;              // kWh/100 km / °C
+const B_EN_COK = 0.8;              // az veride eğim gerçek dışı dikleşmesin (1,1'de ılık gün 14 kWh çıkıyordu)
 const LAMBDA = 300;                // önselin ağırlığı (≈300 km'lik 1 °C yayılımlı veri)
 const YARI_OMUR_GUN = 120;
 const S_ONSEL = 0.5;               // kWh/gün bekleme kaybı önseli
@@ -30,7 +31,7 @@ export function sicaklik(hava, t1, t2) {
 }
 
 // Ağırlıklı en küçük kareler: c = a + b·x + s·z  (x = ısıtma derecesi, z = bekleme günü × 100 / km)
-// b ve s önsellerine doğru düzenlenmiş (ridge); b ∈ [0, 1,2], s ∈ [0, 3]
+// b ve s önsellerine doğru düzenlenmiş (ridge); b ∈ [0, 0,8], s ∈ [0, 3]
 const zOf = (o) => (o.gun * 100) / o.km;
 function coz3(A, v) {                      // 3×3 Gauss eleme
   const M = A.map((r, i) => [...r, v[i]]);
@@ -59,8 +60,13 @@ export function uydur(ornekler, simdi) {
   S[1][1] += LAMBDA * olc; v[1] += LAMBDA * olc * B_ONSEL;
   S[2][2] += LAMBDA_S * olc; v[2] += LAMBDA_S * olc * S_ONSEL;
   let [a, b, sb] = coz3(S, v);
-  if (b < 0 || b > 1.2 || sb < 0 || sb > 3) {       // sınır dışı: kırp, a'yı yeniden hesapla
-    b = Math.min(1.2, Math.max(0, b)); sb = Math.min(3, Math.max(0, sb));
+  if (b < 0 || b > B_EN_COK) {                      // eğim sınırda sabitlenir, a ve s yeniden çözülür
+    b = Math.min(B_EN_COK, Math.max(0, b));
+    const y0 = v[0] - b * S[0][1], y2 = v[2] - b * S[2][1], D = S[0][0] * S[2][2] - S[0][2] * S[2][0];
+    a = (y0 * S[2][2] - S[0][2] * y2) / D; sb = (S[0][0] * y2 - S[2][0] * y0) / D;
+  }
+  if (sb < 0 || sb > 3) {       // sınır dışı: kırp, a'yı yeniden hesapla
+    sb = Math.min(3, Math.max(0, sb));
     let t = 0; for (const o of veri) { const w = o.km; const f = satir(o); t += w * (o.c - b * f[1] - sb * f[2]); }
     a = t / veri.reduce((x, o) => x + o.km, 0);
   }
@@ -166,13 +172,21 @@ export function kmModeli(pr) {
     tahmin: (t1, t2) => { const g = gunPayi(t1, t2); return yol * yolSayisi(t1, t2) + ek * g.ici + sonu * g.sonu; } };
 }
 
+// Menzil için gerçek tüketim: en yeni sürüşlerden geriye ≥300 km'de (en çok 45 gün) bataryadan çıkan her şey;
+// sürüş, ısıtma/klima ve park kaybı dahil. 150 km'den az veri varsa null (o zaman model kullanılır).
+export function sonOlcum(pr, simdi) {
+  let km = 0, kwh = 0;
+  for (let i = pr.length - 1; i >= 0 && km < 300 && simdi - pr[i].t2 < 45 * 86400; i--) { km += pr[i].km; kwh += pr[i].kwh; }
+  return km >= 150 && kwh > 0 ? { km, kwh, c: (kwh / km) * 100 } : null;
+}
+
 export function ogren({ sessions, cap, eff, hedef, hava, simdi = Date.now() / 1000, bugunT }) {
   const pr = parcalar(sessions, { cap, eff, hedef, hava });
   // Km düzeni: son 90 günün parçalarından (iş yolu başı km + ek km/gün); ileriye bakış ve bakım tahmini için
   const kmM = kmModeli(pr.filter((p) => simdi - p.t2 < 90 * 86400));
   for (const p of pr) p.T = yolSicakligi(hava, p.t1, p.t2, kmM) ?? p.T;   // iş yolu saatlerinin sıcaklığı
   const model = uydur(pr, simdi);
-  return { pr, model, kmGun: kmM.haftaIci, kmM, bugunT, bugun: model ? model.tahmin(bugunT) : null };
+  return { pr, model, olcum: sonOlcum(pr, simdi), kmGun: kmM.haftaIci, kmM, bugunT, bugun: model ? model.tahmin(bugunT) : null };
 }
 
 // ---- Araç şimdi: son şarjdan bu yana iş yolları düşülerek tahmini pil yüzdesi, menzil ve ileriye bakış
@@ -244,9 +258,9 @@ export function simdiDurum(sessions, O, { cap, eff, hedef, hava, yedek }, simdi 
   if (yarin) yarin.c = c((yarin.sabah + yarin.aksam) / 2);
   const bh = hava[gunKey(simdi)];
   const cSimdi = c(bh ? ((bh.sabah ?? bh.ort) + (bh.aksam ?? bh.ort)) / 2 : null);
-  // Gerçek menzil: önümüzdeki günlerin soğuğu ve park kaybı dahil 1 %'nin götürdüğü km (tahmin yoksa saf sürüş)
+  // Gerçek menzil: son sürüşlerde ölçülen tüketimle 1 %'nin götürdüğü km. Ölçüm azsa önümüzdeki günlerin tahmini, o da yoksa saf sürüş
   const ilk7 = gunler.filter((g) => g.soc > 0).slice(0, 7), basF = cikis ? cikis.soc : soc, dususF = basF - (ilk7.at(-1)?.soc ?? basF);
-  const kmYuzde = dususF > 5 ? ilk7.reduce((t, g) => t + g.km, 0) / dususF : cap / cSimdi;
+  const kmYuzde = O.olcum ? cap / O.olcum.c : dususF > 5 ? ilk7.reduce((t, g) => t + g.km, 0) / dususF : cap / cSimdi;
   const odo0 = aktif ? aktif.odo : son.odo || son.odoTahmin;
   return {
     soc, km, basSoc, son, sarjda: !!aktif, cikis, odo: odo0 ? Math.round(odo0 + km) : null,

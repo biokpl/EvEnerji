@@ -22,6 +22,14 @@ const ledler = (soc, alt) => Array.from({ length: DILIM }, (_, i) => {
   return `<i class="${p <= soc ? 'y' : ''}${p <= alt ? ' a' : ''}" style="--i:${i}"></i>`;
 }).join('');
 
+// Gerçekçi menzil neden araç ekranından farklı: iki rakamın 100 km'de saydığı tüketim
+function menzilNot(M) {
+  const o = M.ogrenme?.olcum, A = M.aracSimdi, G = A?.gercek;
+  if (!o) return '';
+  const ekran = G?.menzil > 30 ? ((G.soc / 100) * M.cap / G.menzil) * 100 : null;
+  return `<p class="sh-not">Son ${num(o.km)} km'de ölçülen: 100 km'de <b>${num(o.c)} kWh</b>, ısıtma ve bekleme dahil.${ekran ? ` Araç ekranı ≈ ${num(ekran)} kWh sayıyor.` : ''}</p>`;
+}
+
 export function sahne(M) {
   const A = M.aracSimdi, G = A?.gercek, d = durumYaz(M), alt = A?.alt ?? 20;
   return `
@@ -42,7 +50,7 @@ export function sahne(M) {
       <div><b><span data-sh="menzil">${num(A.menzil)}</span><small> km</small></b><span>gerçekçi menzil</span></div>
       <div><b>${G?.menzil && (!A.sarjda || aracOnline(G)) ? `${num(G.menzil)}<small> km</small>` : '–'}</b><span>araç ekranı</span></div>
       <div><b>${A.odo ? `${num(A.odo)}<small> km</small>` : '–'}</b><span>toplam</span></div>
-    </div>` : ''}
+    </div>${menzilNot(M)}` : ''}
   </section>`;
 }
 

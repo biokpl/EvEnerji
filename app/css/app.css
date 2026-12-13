@@ -1115,6 +1115,7 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .sarj .sh-cubuk i.y { animation: led-ak 2.1s linear infinite; animation-delay: calc(var(--i) * 45ms); }
 @keyframes led-ak { 0%, 55%, 100% { filter: none; } 18% { filter: brightness(1.75); } }
 .sh-alt { display: grid; grid-template-columns: 1.25fr 1fr 1fr; margin-top: 13px; }
+.sh-not { margin: 12px 0 0; padding-top: 11px; border-top: 1px solid var(--line); font-size: 12.5px; font-weight: 500; line-height: 1.45; color: var(--muted); } .sh-not b { color: var(--text); font-weight: 700; }
 .sh-alt > div + div { padding-left: 14px; border-left: 1px solid var(--line); }
 .sh-alt b { display: block; font-size: 22px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sh-alt b small { font-size: 12px; letter-spacing: 0; color: var(--muted); }

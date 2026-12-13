@@ -1,5 +1,6 @@
 // Tema: otomatik (gün doğumu–batımı), hep koyu ya da hep açık. Sayfa çizilmeden önce çalışsın diye düz betik (modül değil).
-// Otomatikteyken üstteki düğmeyle değiştirilen tema bir sonraki gün doğumu/batımına kadar geçerlidir.
+// Otomatikteyken üstteki düğmeyle değiştirilen tema yalnız o kullanım içindir: uygulama kapanınca, 10 dakikadan uzun
+// arka planda kalınca ya da gün doğumu/batımında yeniden saate göre döner.
 window.evTema = (() => {
   const MOD = 'evEnerji.tema', GECICI = 'evEnerji.temaGecici', R = Math.PI / 180, GUN = 864e5;
   const ENLEM = 41.01, BOYLAM = 28.97;                              // İstanbul
@@ -19,6 +20,14 @@ window.evTema = (() => {
     const an = (j) => (j + 10957.5) * GUN;
     return { dogus: an(ogle - yari), batis: an(ogle + yari) };
   }
+  const gec = { oku() { try { return sessionStorage.getItem(GECICI); } catch { return null; } },
+    yaz(v) { try { if (v == null) sessionStorage.removeItem(GECICI); else sessionStorage.setItem(GECICI, v); } catch { /* özel mod */ } } };
+  yaz(GECICI, null);                                                // eski sürümün sabaha kadar kalan geçici seçimi
+  let gizlendi = 0;
+  document.addEventListener('visibilitychange', () => {             // app.js'teki dinleyiciden önce kayıtlı: tema hemen düzelir
+    if (document.hidden) gizlendi = Date.now();
+    else if (gizlendi && Date.now() - gizlendi > 10 * 60e3) gec.yaz(null);
+  });
   const gunduzMu = (ms = Date.now()) => { const { dogus, batis } = gunes(ms); return ms >= dogus && ms < batis; };
   function sonrakiGecis(ms = Date.now()) {
     return [gunes(ms), gunes(ms + GUN)].flatMap((x) => [x.dogus, x.batis]).find((x) => x > ms);
@@ -27,15 +36,15 @@ window.evTema = (() => {
   function simdi(ms = Date.now()) {
     const m = mod();
     if (m !== 'auto') return m;
-    try { const g = JSON.parse(oku(GECICI)); if (g && ms < g.bitis && (g.t === 'light' || g.t === 'dark')) return g.t; } catch { /* yok say */ }
+    try { const g = JSON.parse(gec.oku()); if (g && ms < g.bitis && (g.t === 'light' || g.t === 'dark')) return g.t; } catch { /* yok say */ }
     return gunduzMu(ms) ? 'light' : 'dark';
   }
   return {
     gunes, sonrakiGecis, mod, simdi,
-    modSec(m) { yaz(GECICI, null); yaz(MOD, m === 'auto' ? null : m); },
+    modSec(m) { gec.yaz(null); yaz(MOD, m === 'auto' ? null : m); },
     degistir(t, ms = Date.now()) {                                  // üstteki düğme
       if (mod() !== 'auto') return yaz(MOD, t);
-      yaz(GECICI, t === (gunduzMu(ms) ? 'light' : 'dark') ? null : JSON.stringify({ t, bitis: sonrakiGecis(ms) }));
+      gec.yaz(t === (gunduzMu(ms) ? 'light' : 'dark') ? null : JSON.stringify({ t, bitis: sonrakiGecis(ms) }));
     },
   };
 })();

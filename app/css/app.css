@@ -1092,6 +1092,8 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .sh-yuzde small { font-size: clamp(32px, 9.5vw, 44px); color: var(--yzs); margin: .2em .06em 0 -.45em; letter-spacing: 0; }
 .sh-araba { position: relative; width: 100%; aspect-ratio: 1040 / 542; max-width: 440px; margin: clamp(-58px, -11.5vw, -40px) auto 0; }
 /* Resim 1320×650: araç 1040×542'lik alana oturur, gölge ve yer yansıması resmin içindedir (EvEnerji_gorsel/gelis_birlestir.py) */
+.sahne.bos .sh-araba { margin-top: 12px; }   /* yüzde satırı yokken tavan kesilmesin */
+.sahne.bos { padding-bottom: 24px; -webkit-mask-image: linear-gradient(#000 calc(100% - 30px), transparent); mask-image: linear-gradient(#000 calc(100% - 30px), transparent); }   /* altta çubuk yokken yer yansıması yumuşak bitsin */
 .sh-img { display: block; position: absolute; left: -15.385%; top: -1.476%; width: 126.923%; max-width: none; height: auto; transition: filter .6s; }
 .uyku .sh-img { filter: brightness(.84) saturate(.95); }
 .sh-far { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: #dff4ff; stroke-width: 6.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; mix-blend-mode: screen; }

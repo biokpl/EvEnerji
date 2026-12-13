@@ -252,7 +252,7 @@ export function renderSarici(el, M, app) {
 
 // 72 sarım yardımcısı (servolu çatal) ayarı
 function catKart(w, moving) {
-  const [acik, elle, , , orta, yon, oda, tur0, son = 3] = w.cat;
+  const [acik, elle, , , orta, yon, oda, tur0, son = 3, kol = 40] = w.cat;
   const t = (k) => `<button class="btn ghost ${elle === k ? 'aktif' : ''}" data-a="catal_tur:${k}" ${moving ? 'disabled' : ''}>${k}. tur</button>`;
   return `<div class="card"><h2>Sarım yardımcısı</h2>
     <p class="hint">Servolu çatal kabloyu makarada sıradaki tura yönlendirir. Ayar: kolu 1–4. tura götür, çatal o yivin tam karşısında mı bak. Kaymışsa ortayı 10 µs adımlarla düzelt. Bitince "Otomatik"e bas.</p>
@@ -264,6 +264,8 @@ function catKart(w, moving) {
       <span style="display:flex;gap:8px"><button class="btn sm ghost" data-a="catal_orta:${orta - 10}">−10</button><button class="btn sm ghost" data-a="catal_orta:${orta + 10}">+10</button></span></div>
     <div class="field"><label>4. turda geri dur<small>Servo 4. turda zorlanıyorsa artır (şimdi ${num(Number(son), 0)} mm)</small></label>
       <span style="display:flex;gap:8px"><button class="btn sm ghost" data-a="catal_son:${Math.max(0, Number(son) - 1)}">−1</button><button class="btn sm ghost" data-a="catal_son:${Math.min(10, Number(son) + 1)}">+1</button></span></div>
+    <div class="field"><label>Çatal kolu<small>${kol < 37 ? 'Makaralı yeni çatal (34 mm)' : 'İlk çatal (40 mm)'}. Çatalı değiştirince buradan seç</small></label>
+      <button class="btn sm ghost" data-a="catal_kol:${kol < 37 ? 40 : 34}">${kol < 37 ? 'Eski çatal' : 'Yeni çatal'}</button></div>
     <div class="field"><label>Servo yönü<small>1. tur düğmesi kolu yanlış kenara götürüyorsa çevir (${yon > 0 ? 'düz' : 'ters'})</small></label>
       <button class="btn sm ghost" data-a="catal_yon">Çevir</button></div>
     <div class="field"><label>İlk tur kenarı<small>Kablo makaraya ${oda ? 'oda' : 'pencere/köşe'} tarafındaki yivden başlıyor</small></label>

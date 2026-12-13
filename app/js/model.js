@@ -372,8 +372,15 @@ export function build(raw, opts = {}) {
     a.kmTahmini = !per100;
     // Araç bu şarj sırasında yeni veri gönderdiyse gerçek yüzde
     const aracNow = arac && arac.zaman > a.start && Date.now() / 1000 - arac.zaman < 1200 ? arac.soc : null;
-    if (a.socStart != null || aracNow != null) {
-      a.socNow = Math.min(100, a.socStart != null ? a.socStart + a.added : aracNow);
+    // Pi başlangıcı henüz yazmadıysa aracın son verisi: şarjdan önceyse park yüzdesi = başlangıç,
+    // şarj sırasındaysa o andan bu yana eklenen düşülür. Kullanıcıya sorulmaz.
+    if (a.socStart == null && arac && a.start - arac.okundu < 12 * 3600) {
+      const ilk = arac.zaman <= a.start ? arac.soc
+        : arac.soc - a.added * Math.min(1, (arac.zaman - a.start) / Math.max(60, Date.now() / 1000 - a.start));
+      a.socStart = Math.max(0, ilk);
+    }
+    if (a.socStart != null) {
+      a.socNow = Math.min(100, a.socStart + a.added);
       if (aracNow != null && Math.abs(aracNow - a.socNow) >= 1.5) a.socNow = aracNow;
       a.menzil = menzilOf(a.socNow);
       a.target = Math.max(a.socNow, Number(car.hedef_yuzde) || 100);

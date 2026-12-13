@@ -6,7 +6,7 @@ import { renderPano, updatePano } from './views/pano.js';
 import { takvim, takvimTahmin } from './takvim.js';
 import { bildirimTazele } from './push.js';
 import { gelisHazirla } from './views/sahne.js';
-import { openSocSheet, renderTogg, updateTogg } from './views/togg.js';
+import { renderTogg, updateTogg } from './views/togg.js';
 import { renderEv, updateEv } from './views/ev.js';
 import { renderCihazlar, updateCihazlar } from './views/cihazlar.js';
 import { renderSarici, updateSarici } from './views/sarici.js';
@@ -150,11 +150,6 @@ function onLive() {
     window.scrollTo(0, y);
   }
 }
-
-// Şarj kartı canlı veride yeniden çizildiği için "yüzde gir" düğmesi buradan yakalanır
-viewEl.addEventListener('click', (e) => {
-  if (e.target.closest('[data-soc]') && M) openSocSheet(M, app);
-});
 
 document.getElementById('nav').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-tab]');

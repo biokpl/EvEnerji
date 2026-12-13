@@ -14,6 +14,11 @@ export function colors() {
   };
 }
 
+// Dokunulan çubuk kendi renginde kalır, diğerleri solar
+const secim = (x) => ({ ...x, emphasis: { focus: 'self', blurScope: 'series', itemStyle: { color: 'inherit' } }, blur: { itemStyle: { opacity: 0.26 } } });
+// Bilgi kutusu çubukları kapatmasın: grafiğin hemen üstünde, seçilen çubuğun hizasında durur
+const ustte = (p, _v, _d, _r, sz) => [Math.max(0, Math.min(sz.viewSize[0] - sz.contentSize[0], p[0] - sz.contentSize[0] / 2)), 4 - sz.contentSize[1]];
+
 export function mount(el, option) {
   if (!el || typeof echarts === 'undefined') return null;
   const ch = echarts.init(el, null, { renderer: 'canvas' });
@@ -22,14 +27,28 @@ export function mount(el, option) {
     textStyle: { fontFamily: 'Manrope, system-ui, sans-serif', color: c.text },
     animationDuration: 800, animationEasing: 'cubicOut',
     ...option,
+    series: option.series.map((x) => (x.type === 'bar' ? secim(x) : x)),
     // Grafiğin kendi tooltip ayarı tema kutusunu ezmesin: ikisi birleşir (confine: kutu ekrandan taşmaz)
     tooltip: {
       backgroundColor: c.card, borderColor: c.line, borderWidth: 1, padding: [8, 12], confine: true,
       textStyle: { color: c.text, fontSize: 12 }, extraCssText: 'border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);',
+      ...(option.series.some((x) => x.type === 'bar') ? { confine: false, position: ustte, transitionDuration: 0.15 } : {}),
       ...option.tooltip,
     },
     ...(quiet ? { animation: false } : {}),
   });
+  // Eksen kutusu diğer çubukları kendiliğinden soldurmaz (notBlur): seçim değişince vurguyu biz göndeririz
+  const bar = option.series.flatMap((x, i) => (x.type === 'bar' ? [i] : []));
+  if (bar.length) {
+    let sec = null;
+    const vurgu = (type, i) => setTimeout(() => { if (!ch.isDisposed()) ch.dispatchAction({ type, seriesIndex: bar, ...(i != null ? { dataIndex: i } : {}) }); });
+    ch.on('updateAxisPointer', (e) => {
+      const i = e.axesInfo?.length ? e.dataIndex ?? e.axesInfo[0].value : null;
+      if (i === sec) return;
+      sec = i; vurgu('downplay'); if (i != null) vurgu('highlight', i);
+    });
+    ch.on('hideTip', () => { sec = null; vurgu('downplay'); });
+  }
   instances.add(ch);
   return ch;
 }
@@ -59,8 +78,8 @@ export function axisStyle(c) {
   };
 }
 
-// Dokunulan çubuğun arkasındaki şerit. z: 1 şart: ECharts varsayılanı (50) şeridi çubuğun ÜSTÜNE çizer, çubuk kararır
-export const cubukVurgu = (c) => ({ type: 'shadow', z: 1, shadowStyle: { color: c.hi } });
+// Dokunulan çubuktan bilgi kutusuna ince çizgi. z: 1 şart: ECharts varsayılanı (50) çubuğun üstüne çizer
+export const cubukVurgu = (c) => ({ type: 'line', z: 1, lineStyle: { color: c.faint, width: 1, type: 'solid' } });
 
 // İki serili (Togg + ev) yığılı çubuk: 2 px boşluk, üstte 4 px yuvarlak uç
 export function stackedBars(c, cats, ev, home, { evName = 'Togg', homeName = 'Ev (diğer)', tip } = {}) {

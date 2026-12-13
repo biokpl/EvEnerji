@@ -1181,15 +1181,14 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .ps::after { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
   background: linear-gradient(180deg, rgba(8, 8, 11, .5), transparent 11%), radial-gradient(ellipse 36% 5% at 52% 92%, rgba(8, 8, 11, .55), transparent), linear-gradient(0deg, var(--bg), color-mix(in srgb, var(--bg) 55%, transparent) 2%, transparent 5%); }
 .ps svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; }
-/* Şarj sürerken kabloda akan ışın (çerçevedeki ışının eşi; --l boy, --g uçtan gerilik, yol 100 birim, ışınlar 40 birim arayla) */
+/* Şarj sürerken kabloda akan ışın (--l boy; yol 100 birim, ışınlar 40 birim arayla; renkler pano.js ISIN_RENK) */
 .ps:not(.sarj) .isin { display: none; }
-.ps .isin { --isik: #35a9f2; filter: blur(.7px) drop-shadow(0 0 6px color-mix(in srgb, var(--isik) 60%, transparent)); }
-.ps .isin use { fill: none; stroke: color-mix(in srgb, #5fe9f5 var(--r), #1f78ff); stroke-width: 6.5; stroke-opacity: .17; stroke-dasharray: var(--l) calc(40px - var(--l));
-  stroke-dashoffset: calc(var(--l) + var(--g)); animation: kablo-ak 1s linear infinite; animation-delay: var(--id, 0s); }
-.ps .isin .u { stroke: #fff; stroke-opacity: 1; stroke-width: 9; stroke-linecap: round; } .ps .isin .h { stroke: #bfe6ff; stroke-opacity: .3; stroke-width: 16; }
-:root:not([data-theme="light"]) .ps .isin { --isik: #2c8fd6; opacity: .68; filter: blur(1px) drop-shadow(0 0 6px color-mix(in srgb, var(--isik) 45%, transparent)); }   /* karanlıkta göz almasın */
-:root:not([data-theme="light"]) .ps .isin .u:not(.h) { stroke-opacity: .9; }
-@keyframes kablo-ak { to { stroke-dashoffset: calc(var(--l) + var(--g) - 40px); } }
+.ps .isin { filter: blur(.7px) drop-shadow(0 0 6px rgba(53, 150, 255, .6)); }
+.ps .isin use { fill: none; stroke-width: 6.5; stroke-dasharray: var(--l) calc(40px - var(--l)); stroke-dashoffset: var(--l);
+  animation: kablo-ak 1s linear infinite; animation-delay: var(--id, 0s); }
+.ps .isin .u { stroke: #fff; stroke-width: 8.5; stroke-linecap: round; }
+:root:not([data-theme="light"]) .ps .isin { opacity: .72; filter: blur(1px) drop-shadow(0 0 6px rgba(44, 130, 220, .45)); }   /* karanlıkta göz almasın */
+@keyframes kablo-ak { to { stroke-dashoffset: calc(var(--l) - 40px); } }
 .ps .cizgi { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: 2.5; }
 .ps-ust { position: absolute; z-index: 3; left: 33%; top: 13%; display: grid; gap: 1px; text-shadow: 0 1px 12px rgba(0, 0, 0, .6); }
 .ps-ad { font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, .78); }

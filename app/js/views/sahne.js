@@ -32,6 +32,7 @@ export function sahne(M) {
     <div class="sh-araba">
       <img class="sh-yansi" src="img/t10x.webp" alt="" aria-hidden="true">
       <img class="sh-img" src="img/t10x.webp" alt="Kırmızı Togg T10X" width="520" height="271">
+      <img class="sh-cam" src="img/t10x-cam.webp" alt="" aria-hidden="true">
       <svg class="sh-far" viewBox="0 0 520 271" aria-hidden="true">
         <defs><filter id="shB" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="7"/></filter></defs>
         <g filter="url(#shB)"><path d="M180 158 221 157 241 198"/><path d="M11 157 7 190"/><path d="M196 124 250 103"/></g>

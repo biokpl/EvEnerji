@@ -1,10 +1,10 @@
 // Çevrimdışı önbellek (yalnız uygulama dosyaları; Firebase verisi önbelleğe alınmaz).
-const CACHE = 'evenerji-v17.3';
+const CACHE = 'evenerji-v17.4';
 const ASSETS = [
   './', './index.html', './manifest.json', './css/app.css', './vendor/echarts.min.js',
   './js/tema.js', './js/app.js', './js/data.js', './js/demo.js', './js/model.js', './js/ogrenme.js', './js/push.js', './js/takvim.js', './js/yolculuk.js', './js/mesafe.js', './js/tariff.js', './js/ui.js', './js/charts.js', './js/keypad.js', './js/auth.js',
   './js/views/pano.js', './js/views/togg.js', './js/views/sahne.js', './js/views/ev.js', './js/views/cihazlar.js', './js/views/sarici.js', './js/views/ayarlar.js', './js/fatura.js',
-  './img/t10x.webp', './img/t10x-ust.webp', './img/ev-sahne.webp', './img/ev-gunduz.webp', './img/ev-gunduz-kablo.webp', './img/ev-sahne-kablo.webp', './img/kapi-maske.webp', './icons/icon-192.png', './icons/icon-512.png',
+  './img/t10x.webp', './img/t10x-cam.webp', './img/t10x-ust.webp', './img/ev-sahne.webp', './img/ev-gunduz.webp', './img/ev-gunduz-kablo.webp', './img/ev-sahne-kablo.webp', './img/kapi-maske.webp', './icons/icon-192.png', './icons/icon-512.png',
 ];
 
 self.addEventListener('install', (e) => {

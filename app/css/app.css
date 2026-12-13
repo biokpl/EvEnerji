@@ -1038,6 +1038,8 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .sh-araba { position: relative; width: 100%; max-width: 440px; margin: clamp(-58px, -11.5vw, -40px) auto 0; }
 .sh-img { display: block; position: relative; width: 100%; height: auto; filter: drop-shadow(0 14px 12px rgba(0, 0, 0, .55)); transition: filter .6s; }
 .uyku .sh-img { filter: brightness(.8) saturate(.95) drop-shadow(0 14px 12px rgba(0, 0, 0, .55)); }
+.sh-cam { display: none; position: absolute; left: 0; top: 0; width: 100%; height: auto; pointer-events: none; }   /* gündüz temasında camları açar */
+:root[data-theme="light"] .sh-cam { display: block; }
 .sh-yansi { position: absolute; left: 0; top: 94.5%; width: 100%; height: auto; transform: scaleY(-1); opacity: .22; filter: blur(2.5px);
   -webkit-mask-image: linear-gradient(to top, #000, transparent 42%); mask-image: linear-gradient(to top, #000, transparent 42%); }
 .sh-far { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: #dff4ff; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: 0; mix-blend-mode: screen; }

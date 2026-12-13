@@ -7,8 +7,8 @@ import { AYLAR, ayDa, ayDan, dur, esc, icon, kwh, num, pct, tl, wattFine } from 
 const wParts = (w, fine = false) => (w == null ? ['–', ''] : w >= 1000 ? [num(w / 1000, fine ? 4 : 2), 'kW'] : [num(w), 'W']);
 const wHtml = (w, fine) => { const [n, u] = wParts(w, fine); return `${n}<small>${u}</small>`; };
 const motionOK = () => /[?&]hareket=1/.test(location.search) || !matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Kabloda akan ışın: şarj kartının çerçevesindekinin eşi yumuşağı, peş peşe (sn'de bir). İç içe kısalan soluk çizgiler üst üste binince iki uç da yumuşak söner.
-const ISIN = [...Array.from({ length: 11 }, (_, i) => [33 - i * 2.9, i * 0.9, 'k']), [7, 7.6, 'u'], [4, 8.6, 'u']];
+// Kabloda akan ışın: şarj kartının çerçevesindekinin eşi yumuşağı, peş peşe (sn'de bir). İç içe kısalan soluk çizgiler üst üste binince iki uç da yumuşak söner; başta küçük beyazlık.
+const ISIN = [...Array.from({ length: 11 }, (_, i) => [32 - i * 2.6, i * 0.4, 'k']), [6.5, 1.2, 'u'], [4.6, 1.9, 'u'], [2.8, 2.6, 'u']];
 const isin = (id) => (motionOK() ? `<g class="isin" style="--id:${-(Date.now() % 1000)}ms">${ISIN.map(([l, g, c]) =>
   `<use href="#${id}" class="${c}" style="--l:${l}px;--g:${g}px"/>`).join('')}</g>` : '');
 

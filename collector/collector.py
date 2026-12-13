@@ -61,7 +61,7 @@ log = logging.getLogger("collector")
 WINDER_BLOCKS_CHARGE = {"sarili", "sariyor", "aciliyor", "hata"}
 # Kablo çekici komutları (ESP32 winder/cmd {c, v, ts} okur); hareket ettirenler şarj sürerken reddedilir
 WINDER_CMDS = {"indir", "topla", "dur", "asagi", "yukari", "inis", "burasi_park", "sarim_gevset", "sarim_sar",
-               "catal", "catal_tur", "catal_orta", "catal_yon", "catal_bas", "catal_tur0", "catal_son"}   # 72 sarım yardımcısı (yalnız servo, makara dönmez)
+               "catal", "catal_tur", "catal_orta", "catal_yon", "catal_bas", "catal_tur0", "catal_son", "makara_bos"}   # 72 sarım yardımcısı (yalnız servo, makara dönmez)
 WINDER_MOVES = {"indir", "topla", "asagi", "yukari", "sarim_gevset", "sarim_sar"}
 OTO_KAPAT_W = 40          # iş bittikten sonra bu gücün altındaysa priz kapatılabilir (Bambu bekleme ~15 W)
 LAN_PORT = 8099           # ev ağı "prizi aç" kapısı (yalnız açar, asla kapatmaz)

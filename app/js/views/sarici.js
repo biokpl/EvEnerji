@@ -200,6 +200,8 @@ export function renderSarici(el, M, app) {
         <button class="btn sm ghost" id="kc-kaydet">Kaydet</button></span></div>
       <div class="field"><label>Burası park<small>Soket yukarıda, yuvanın ağzındaysa konumu 0 yapar.</small></label>
         <button class="btn sm ghost" data-a="burasi_park" ${moving || !online ? 'disabled' : ''}>${icon('lock')}Sıfırla</button></div>
+      <div class="field"><label>Makara boş<small>Kablonun tamamı dışarıdayken bas: çatal 1. turdan başlar.</small></label>
+        <button class="btn sm ghost" data-a="makara_bos" ${moving || !online ? 'disabled' : ''}>Ayarla</button></div>
     </div>
     <div class="card"><h2>Makara sarımı (bakım)</h2>
       <p class="hint">Yalnız makarayı sıfırdan sararken ya da yivden kayan kabloyu düzeltirken kullan. Koruma kapalı: kablo aşağı inmese de makara döner. Kabloyu elinle yive yerleştir. Bitince soketi yuvaya oturt, "Burası park"a bas.</p>

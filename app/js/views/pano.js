@@ -29,8 +29,8 @@ function sahne(M) {
     <img src="img/${document.documentElement.dataset.theme === 'light' ? 'ev-gunduz' : 'ev-sahne'}.webp" alt="Ev ve kapının arkasında kırmızı Togg T10X" width="1180" height="1430">
     <img class="ps-kablo" src="img/${document.documentElement.dataset.theme === 'light' ? 'ev-gunduz' : 'ev-sahne'}-kablo.webp" alt="" style="left:14.831%;top:28.671%;width:17.712%">
     <svg viewBox="0 0 1180 1430" aria-hidden="true">
-      <defs><path id="psK" pathLength="100" d="M202 436 C202 455 203 513 204 549 C205 585 207 618 209 650 C211 682 213 710 215 738 C217 766 219 791 222 815 C225 839 228 860 231 880 C234 900 237 919 241 935 C245 951 249 966 253 978 C257 990 261 1001 266 1010 C271 1019 276 1026 281 1030 C286 1034 292 1037 298 1037 C304 1037 310 1035 316 1030 C322 1025 329 1018 336 1008 C343 998 354 977 357 971"/></defs>
-      ${isin('psK')}
+      <defs><path id="psK" pathLength="100" d="M202 436 C202 454 202 510 203 545 C204 580 204 612 205 643 C206 674 208 703 209 730 C210 757 212 783 214 807 C216 831 219 854 221 874 C223 894 225 913 228 930 C231 947 234 962 237 976 C240 990 244 1002 248 1012 C252 1022 256 1030 260 1036 C264 1042 268 1047 273 1049 C278 1051 284 1051 289 1048 C294 1045 299 1040 305 1032 C311 1024 320 1008 323 1003"/><clipPath id="psA"><path d="M0 0H1180V1430H225L236 965L245 804H0Z"/></clipPath></defs>
+      <g clip-path="url(#psA)">${isin('psK')}</g>
     </svg>
     <div class="ps-ust">
       <span class="ps-ad">Ev şu an</span>

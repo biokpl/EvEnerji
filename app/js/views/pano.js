@@ -7,16 +7,10 @@ import { AYLAR, ayDa, ayDan, dur, esc, icon, kwh, num, pct, tl, wattFine } from 
 const wParts = (w, fine = false) => (w == null ? ['–', ''] : w >= 1000 ? [num(w / 1000, fine ? 4 : 2), 'kW'] : [num(w), 'W']);
 const wHtml = (w, fine) => { const [n, u] = wParts(w, fine); return `${n}<small>${u}</small>`; };
 const motionOK = () => /[?&]hareket=1/.test(location.search) || !matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Kabloda akan ışın, saniyede bir: ucu beyaz, hemen arkasından açık maviden koyu maviye döner, sonu soluklaşır.
-// Uçları ortak, boyları kısalan çizgiler üst üste biner; renk uçtan uzaklığa göre seçilir (yol 100 birim).
-const ISIN_RENK = [[0, 190, 232, 255], [4, 128, 206, 255], [11, 64, 160, 255], [20, 24, 104, 240], [32, 8, 48, 160]];
-const ISIN = Array.from({ length: 17 }, (_, i) => {
-  const l = 32 - i * 1.9, j = ISIN_RENK.findIndex((r) => r[0] >= l), A = ISIN_RENK[Math.max(0, j - 1)], B = ISIN_RENK[j];
-  const o = B[0] === A[0] ? 0 : (l - A[0]) / (B[0] - A[0]);
-  return { l: l.toFixed(1), o: Math.min(1, 0.1 + i * 0.09).toFixed(2), c: [1, 2, 3].map((k) => Math.round(A[k] + (B[k] - A[k]) * o)).join() };
-});
-const isin = (id) => (motionOK() ? `<g class="isin" style="--id:${-(Date.now() % 1000)}ms">${ISIN.map((x) =>
-  `<use href="#${id}" style="--l:${x.l}px;stroke:rgb(${x.c});stroke-opacity:${x.o}"/>`).join('')}<use href="#${id}" class="u" style="--l:.01px"/></g>` : '');
+// Kabloda akan ışın: şarj kartının çerçevesindekinin eşi yumuşağı, peş peşe (sn'de bir). İç içe kısalan soluk çizgiler üst üste binince iki uç da yumuşak söner; uç beyaz, arkaya doğru turkuazdan maviye döner (--r).
+const ISIN = [...Array.from({ length: 11 }, (_, i) => [32 - i * 2.6, i * 0.4, 'k', i * 10]), [6.5, 1.2, 'u'], [4.6, 1.9, 'u'], [2.8, 2.6, 'u']];
+const isin = (id) => (motionOK() ? `<g class="isin" style="--id:${-(Date.now() % 1000)}ms">${ISIN.map(([l, g, c, r = 0]) =>
+  `<use href="#${id}" class="${c}" style="--l:${l}px;--g:${g}px;--r:${r}%"/>`).join('')}</g>` : '');
 
 function akis(M) {
   const priz = M.enabled.filter((d) => d.type === 'priz' && d.live?.ok !== false && d.live?.on !== false)

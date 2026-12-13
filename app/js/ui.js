@@ -73,7 +73,7 @@ const _AY_EK = [['ta', 'tan'], ['ta', 'tan'], ['ta', 'tan'], ['da', 'dan'], ['ta
 export const ayDa = (i) => `${AYLAR[i]}'${_AY_EK[i][0]}`;
 export const ayDan = (i) => `${AYLAR[i]}'${_AY_EK[i][1]}`;
 // Uygulama sürümü (yayında sw.js CACHE ile aynı tutulur: 'evenerji-v10.5')
-export const SURUM = 'v17.15';
+export const SURUM = 'v17.16';
 // Hareket açık mı (adreste ?hareket=1 varsa "hareketi azalt" ayarı yok sayılır)
 export const motionOK = () => /[?&]hareket=1/.test(location.search) || !matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const AY_K =['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];

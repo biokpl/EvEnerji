@@ -21,11 +21,13 @@ export function mount(el, option) {
   ch.setOption({
     textStyle: { fontFamily: 'Manrope, system-ui, sans-serif', color: c.text },
     animationDuration: 800, animationEasing: 'cubicOut',
+    ...option,
+    // Grafiğin kendi tooltip ayarı tema kutusunu ezmesin: ikisi birleşir (confine: kutu ekrandan taşmaz)
     tooltip: {
       backgroundColor: c.card, borderColor: c.line, borderWidth: 1, padding: [8, 12], confine: true,
       textStyle: { color: c.text, fontSize: 12 }, extraCssText: 'border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);',
+      ...option.tooltip,
     },
-    ...option,
     ...(quiet ? { animation: false } : {}),
   });
   instances.add(ch);
@@ -57,12 +59,15 @@ export function axisStyle(c) {
   };
 }
 
+// Dokunulan çubuğun arkasındaki şerit. z: 1 şart: ECharts varsayılanı (50) şeridi çubuğun ÜSTÜNE çizer, çubuk kararır
+export const cubukVurgu = (c) => ({ type: 'shadow', z: 1, shadowStyle: { color: c.hi } });
+
 // İki serili (Togg + ev) yığılı çubuk: 2 px boşluk, üstte 4 px yuvarlak uç
 export function stackedBars(c, cats, ev, home, { evName = 'Togg', homeName = 'Ev (diğer)', tip } = {}) {
   const ax = axisStyle(c);
   return {
     grid: { left: 38, right: 6, top: 14, bottom: 24 },
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: c.hi } }, formatter: tip },
+    tooltip: { trigger: 'axis', axisPointer: cubukVurgu(c), formatter: tip },
     xAxis: { type: 'category', data: cats, ...ax, axisLabel: { ...ax.axisLabel, hideOverlap: true } },
     yAxis: { type: 'value', ...ax, axisLine: { show: false }, splitNumber: 4 },
     series: [

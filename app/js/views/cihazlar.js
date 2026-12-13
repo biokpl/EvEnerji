@@ -1,7 +1,7 @@
 // Cihazlar: tüm prizler ve sayaçlar; aç/kapa, düzenle, yeni priz ekle
 import { pendingSwitch } from '../model.js';
 import { store } from '../data.js';
-import { axisStyle, colors, mount } from '../charts.js';
+import { axisStyle, colors, cubukVurgu, mount } from '../charts.js';
 import { AYLAR, DEVICE_ICONS, GUN_K, closeSheet, esc, icon, kwh, num, openSheet, tl, toast, watt, ago } from '../ui.js';
 
 // Uygulama açıkken gelen canlı güç ölçümleri (cihaz başına son ~2 saat, 3 sn aralıkla): detay ekranındaki canlı grafik
@@ -269,7 +269,7 @@ function detailSheet(M, id, app) {
         title: 'Bugün, saat saat', note: sum > 0.0005 ? `Toplam ${kwh(sum)} · en yoğun saat ${peakH}:00–${peakH + 1}:00` : '',
         empty: sum > 0.0005 ? '' : 'Bugün henüz tüketim yok.',
         opt: {
-          grid, tooltip: { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: c.hi } },
+          grid, tooltip: { trigger: 'axis', axisPointer: cubukVurgu(c),
             formatter: (p) => `<b>${p[0].dataIndex}:00–${p[0].dataIndex + 1}:00</b><br>${num(p[0].value || 0, 3)} kWh · ${tl((p[0].value || 0) * M.priceNow)}` },
           xAxis: { type: 'category', data: [...Array(24).keys()].map((h) => `${h}`), ...ax, axisLabel: { ...ax.axisLabel, interval: 3 } },
           yAxis: yAx((v) => num(v, v < 1 ? 2 : 1)),
@@ -282,7 +282,7 @@ function detailSheet(M, id, app) {
       title: 'Son 30 gün', note: sum30 > 0.001 ? `Toplam ${kwh(sum30)} · ${tl(sum30 * M.priceNow)} · kesikli çizgi: ortalama` : '',
       empty: sum30 > 0.001 ? '' : 'Son 30 günde kayıt yok.',
       opt: {
-        grid, tooltip: { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: c.hi } },
+        grid, tooltip: { trigger: 'axis', axisPointer: cubukVurgu(c),
           formatter: (p) => { const dt = new Date(d30[p[0].dataIndex][0]); return `<b>${dt.getDate()} ${AYLAR[dt.getMonth()]} ${GUN_K[dt.getDay()]}</b><br>${num(p[0].value, 2)} kWh · ${tl(p[0].value * M.priceNow)}`; } },
         xAxis: { type: 'category', data: d30.map(([k]) => fmtDay(k)), ...ax, axisLabel: { ...ax.axisLabel, interval: 6 } },
         yAxis: yAx((v) => num(v, v < 1 ? 2 : 1)),

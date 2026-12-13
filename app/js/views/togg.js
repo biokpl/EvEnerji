@@ -1,5 +1,5 @@
 // Togg ekranı: yıl özeti, verimlilik, aylık şarj, oturum listesi
-import { axisStyle, colors, disposeAll, mount } from '../charts.js';
+import { axisStyle, colors, cubukVurgu, disposeAll, mount } from '../charts.js';
 import { build } from '../model.js';
 import { AYLAR, AY_K, GUN_K, closeSheet, dur, esc, hm, icon, kwh, num, openSheet, pct, tl, toast, watt } from '../ui.js';
 import { chargeCard } from './pano.js';
@@ -618,57 +618,48 @@ function openDcEkle(M, app, eksik = null) {
   });
 }
 
-// Tüketim kartı: gerçek sürüşlerden sıcaklığa göre tüketim eğrisi
-function ogrenmeCard(M) {
+// Tüketim kartı: bugünkü havada 100 km'de ne yakar, başka havalarda ne yakardı (model: ogrenme.js)
+export function ogrenmeCard(M) {
   const O = M.ogrenme;
   if (!O) return '';
-  const T = O.bugunT, ort = M.aracSimdi?.gercek?.ort;
-  const isitma = O.model && O.model.xMax - O.model.xMin >= 4 && O.model.b >= 0.05;
+  const T = O.bugunT, ort = M.aracSimdi?.gercek?.ort, m = O.model, cap = M.cap;
+  const yuzde = (kwh) => `%${num((kwh / cap) * 100)}`;
+  const gunKm = O.kmM?.haftaIci;
+  let sutun = '', soz = 'Sürüş biriktikçe havaya göre tüketimin burada görünecek.';
+  if (m) {
+    // 0–20 °C arası beş sütun; bugüne en yakın olanın yerine bugünün sıcaklığı gelir
+    const L = [0, 5, 10, 15, 20].map((t) => ({ t }));
+    if (T != null) L[Math.max(0, Math.min(4, Math.round(T / 5)))] = { t: T, bugun: true };
+    L.forEach((x) => { x.c = m.tahmin(x.t); });
+    const enCok = Math.max(...L.map((x) => x.c));
+    sutun = `<div class="kr-lbl hs-ad">Hava sıcaklığına göre 100 km'de kWh</div>
+    <div class="hs" role="img" aria-label="Hava sıcaklığına göre 100 km'de tüketim">${L.map((x) => `
+      <div class="${x.bugun ? 'bu' : ''}"><b>${num(x.c, 1)}</b><span class="s"><i style="height:${((x.c / enCok) * 100).toFixed(1)}%"></i></span><span>${num(x.t)} °C</span>${x.bugun ? '<em>bugün</em>' : ''}</div>`).join('')}</div>`;
+    const fark = T != null ? Math.round((m.tahmin(T) / m.tahmin(20) - 1) * 100) : null;
+    soz = fark == null ? 'Bugünün hava sıcaklığı henüz gelmedi.'
+      : fark >= 2 ? `Hava soğuk olduğu için ılık güne göre <b>%${fark} fazla</b> yakar.` : 'Hava ılık, ısıtma tüketimi artırmıyor.';
+  }
+  const satir = (ad, deger) => `<div class="hs-sat"><span>${ad}</span><b>${deger}</b></div>`;
   return `
   <div class="card karar ogren evde">
     <div class="kr-head">
-      <div><div class="kr-lbl">Bugün beklenen tüketim</div>
-        <div class="kr-title">${O.bugun != null ? `${num(O.bugun, 1)} <small>kWh/100 km</small>` : 'Veri bekleniyor'}</div></div>
+      <div><div class="kr-lbl">Bugün 100 km'de ne yakar?</div>
+        <div class="kr-title">${O.bugun != null ? `≈ ${num(O.bugun, 1)} kWh <small>bataryanın ${yuzde(O.bugun)}'${EK(Math.round((O.bugun / cap) * 100))}</small>` : 'Veri bekleniyor'}</div></div>
       ${T != null ? `<span class="kr-pill">${icon('thermo')}${num(T, 0)} °C</span>` : ''}
     </div>
-    <div class="og-grafik" id="og-ch"></div>
+    <p class="hs-soz">${soz}</p>
+    ${sutun}
     <div class="kr-cam">
-      <div class="og-uc">
-        <div><b>${ort ? num(ort, 0) : '–'}</b><span>araç ort. kWh</span></div>
-        <div><b>%${num(M.carEff * 100)}</b><span>şarj verimi</span></div>
-        <div><b>${O.model ? `${num(O.model.s, 1)} kWh` : '–'}</b><span>bekleme/gün</span></div>
-      </div>
-      <p class="kr-not">${isitma ? `Soğukta her 1 °C için +${num(O.model.b, 2)} kWh/100 km (18 °C altı)` : 'Soğuğun etkisi henüz belirgin değil · farklı sıcaklıklarda sürüş biriktikçe ölçülecek'}</p>
+      ${O.bugun != null && gunKm > 0 ? satir(`İş günü yolun (≈ ${num(gunKm)} km)`, `≈ ${yuzde((O.bugun * gunKm) / 100)} batarya`) : ''}
+      ${m ? satir('Park hâlinde günlük kayıp', `≈ ${num(m.s, 1)} kWh`) : ''}
+      ${ort ? satir('Araç ekranındaki ortalama', `${num(ort, 1)} kWh/100 km`) : ''}
+      ${satir('Prizden çekilenin bataryaya giren kısmı', `%${num(M.carEff * 100)}`)}
     </div>
   </div>`;
 }
-
-function ogrenmeGrafik(el, M) {
-  const O = M.ogrenme, kap = el.querySelector('#og-ch');
-  if (!O || !kap) return;
-  const c = colors(), ax = axisStyle(c);
-  // noktalar beklemesiz yol tüketimi (bekleme kaybı düşülmüş), eğriyle aynı ölçek
-  const noktalar = O.pr.filter((p) => p.T != null).map((p) => ({ value: [+p.T.toFixed(1), +(O.model ? O.model.yolC(p) : p.c).toFixed(1)], km: p.km, t: p.t2 }));
-  const Ts = noktalar.map((n) => n.value[0]).concat(O.bugunT ?? []);
-  const x0 = Math.floor(Math.min(0, ...Ts) / 5) * 5, x1 = Math.ceil(Math.max(25, ...Ts) / 5) * 5;
-  const egri = O.model ? Array.from({ length: (x1 - x0) * 2 + 1 }, (_, i) => { const t = x0 + i / 2; return [t, +O.model.tahmin(t).toFixed(2)]; }) : [];
-  mount(kap, {
-    grid: { left: 34, right: 10, top: 12, bottom: 26 },
-    tooltip: { trigger: 'item', formatter: (p) => p.seriesIndex === 0
-      ? `<b>${num(p.data.km)} km sürüş</b><br>${num(p.value[0], 1)} °C · ${num(p.value[1], 1)} kWh/100 km`
-      : p.seriesIndex === 2 ? `<b>Bugün ${num(p.value[0], 0)} °C</b><br>beklenen ${num(p.value[1], 1)} kWh/100 km`
-        : `${num(p.value[0], 1)} °C → ${num(p.value[1], 1)} kWh/100 km` },
-    xAxis: { type: 'value', min: x0, max: x1, interval: 5, ...ax, splitLine: { show: false }, axisLabel: { ...ax.axisLabel, formatter: '{value}°' } },
-    yAxis: { type: 'value', min: 0, ...ax, axisLine: { show: false }, splitNumber: 3 },
-    series: [
-      { type: 'scatter', data: noktalar, symbolSize: (v, p) => Math.max(7, Math.min(22, Math.sqrt(p.data.km) * 1.4)),
-        itemStyle: { color: c.ev, opacity: 0.75, borderColor: 'rgba(255,255,255,.6)', borderWidth: 0.6, shadowBlur: 10, shadowColor: c.ev } },
-      { type: 'line', data: egri, showSymbol: false, smooth: true, lineStyle: { color: c.accent2 || c.ev, width: 2, type: [6, 4] }, z: 1 },
-      ...(O.bugun != null && O.bugunT != null ? [{ type: 'scatter', data: [[O.bugunT, +O.bugun.toFixed(2)]], symbolSize: 10,
-        itemStyle: { color: c.good, borderColor: 'rgba(255,255,255,.8)', borderWidth: 1, shadowBlur: 8, shadowColor: c.good }, z: 3 }] : []),
-    ],
-  });
-}
+// Sayının okunuşuna göre iyelik eki: %20'si, %19'u, %18'i
+const EK = (n) => (n % 10 ? ['', 'i', 'si', 'ü', 'ü', 'i', 'sı', 'si', 'i', 'u'][n % 10]
+  : ['ı', 'u', 'si', 'u', 'ı', 'si', 'ı', 'i', 'i', 'ı'][Math.floor(n / 10) % 10]);
 
 function kararCard(M) {
   const k = M.karar;
@@ -870,15 +861,14 @@ export function renderTogg(el, M, app) {
     const c = colors();
     const ax = axisStyle(c);
     const cats = AY_K.slice(0, M.mi + 1);
-    ogrenmeGrafik(govde, M);
     mount(govde.querySelector('#cm'), {
       grid: { left: 38, right: 6, top: 14, bottom: 24 },
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: c.hi } },
+      tooltip: { trigger: 'axis', axisPointer: cubukVurgu(c),
         formatter: (p) => `<b>${AYLAR[p[0].dataIndex]}</b><br>${num(p[0].value, 1)} kWh · ${tl(M.evTlByMonth[p[0].dataIndex], 0)}${M.durum.aylikSktt[p[0].dataIndex] ? '<br><span style="color:' + c.bad + '">Son kaynak fiyatı</span>' : ''}` },
       xAxis: { type: 'category', data: cats, ...ax },
       yAxis: { type: 'value', ...ax, axisLine: { show: false }, splitNumber: 4 },
       series: [{ type: 'bar', data: M.evMonths.slice(0, M.mi + 1).map((v) => +v.toFixed(1)), barMaxWidth: 24,
-        itemStyle: { color: c.ev, borderRadius: [4, 4, 0, 0] }, emphasis: { itemStyle: { color: c.accent2 } } }],
+        itemStyle: { color: c.ev, borderRadius: [4, 4, 0, 0] } }],
     });
   }
   ciz();

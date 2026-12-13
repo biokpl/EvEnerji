@@ -740,10 +740,18 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 
 /* Togg > Öğrenen tüketim kartı (şarj kararı kartının cam stili) */
 .ogren .kr-title small { font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: 0; }
-.og-grafik { height: 170px; margin: 8px -4px 0; }
-.og-uc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; text-align: center; margin-top: 4px; }
-.og-uc b { display: block; font-size: 17px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.og-uc span { font-size: 11px; font-weight: 700; color: var(--muted); }
+.hs-soz { margin: 8px 0 0; font-size: 14px; line-height: 1.45; font-weight: 500; color: var(--muted); } .hs-soz b { color: var(--text); font-weight: 700; }
+.hs-ad { margin-top: 18px; }
+.hs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; text-align: center; align-items: start; }
+.hs > div { display: grid; justify-items: stretch; }
+.hs b { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--muted); }
+.hs .s { display: flex; align-items: flex-end; height: 84px; margin: 5px 0 7px; }
+.hs .s i { width: 100%; border-radius: 6px 6px 2px 2px; background: color-mix(in srgb, var(--ev) 26%, var(--card)); }
+.hs span { font-size: 12px; font-weight: 500; color: var(--muted); }
+.hs em { font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--ev); }
+.hs .bu .s i { background: var(--ev); } .hs .bu b { color: var(--text); font-weight: 800; } .hs .bu > span { color: var(--text); font-weight: 700; }
+.hs-sat { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0; font-size: 13px; font-weight: 500; color: var(--muted); }
+.hs-sat b { color: var(--text); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Google ile giriş ekranı */
 .giris { margin-top: 40px; text-align: center; padding: 26px 20px 22px; }

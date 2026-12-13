@@ -6,10 +6,11 @@ import { AYLAR, ayDa, ayDan, dur, esc, icon, kwh, num, pct, tl, wattFine } from 
 // Güç değerini sayı + birim olarak ayırır (birim ayrı, küçük yazılır)
 const wParts = (w, fine = false) => (w == null ? ['–', ''] : w >= 1000 ? [num(w / 1000, fine ? 4 : 2), 'kW'] : [num(w), 'W']);
 const wHtml = (w, fine) => { const [n, u] = wParts(w, fine); return `${n}<small>${u}</small>`; };
-// Akan parlak noktalar (SMIL); "hareketi azalt" açıksa hiç çizilmez
 const motionOK = () => /[?&]hareket=1/.test(location.search) || !matchMedia('(prefers-reduced-motion: reduce)').matches;
-const dots = (id, sure, n = 2) => (motionOK() ? Array.from({ length: n }, (_, i) =>
-  `<circle r="7"><animateMotion dur="${sure}s" begin="${-(sure / n) * i}s" repeatCount="indefinite"><mpath href="#${id}"/></animateMotion></circle>`).join('') : '');
+// Kabloda akan ışın: şarj kartının çerçevesindekinin eşi yumuşağı, peş peşe (sn'de bir). İç içe kısalan soluk çizgiler üst üste binince iki uç da yumuşak söner.
+const ISIN = [...Array.from({ length: 11 }, (_, i) => [33 - i * 2.9, i * 0.9, 'k']), [7, 7.6, 'u'], [4, 8.6, 'u']];
+const isin = (id) => (motionOK() ? `<g class="isin" style="--id:${-(Date.now() % 1000)}ms">${ISIN.map(([l, g, c]) =>
+  `<use href="#${id}" class="${c}" style="--l:${l}px;--g:${g}px"/>`).join('')}</g>` : '');
 
 function akis(M) {
   const priz = M.enabled.filter((d) => d.type === 'priz' && d.live?.ok !== false && d.live?.on !== false)
@@ -28,9 +29,8 @@ function sahne(M) {
     <img src="img/${document.documentElement.dataset.theme === 'light' ? 'ev-gunduz' : 'ev-sahne'}.webp" alt="Ev ve kapının arkasında kırmızı Togg T10X" width="1180" height="1430">
     <img class="ps-kablo" src="img/${document.documentElement.dataset.theme === 'light' ? 'ev-gunduz' : 'ev-sahne'}-kablo.webp" alt="" style="left:14.831%;top:28.671%;width:17.712%">
     <svg viewBox="0 0 1180 1430" aria-hidden="true">
-      <path id="psK" class="hat togg" d="M202 436 C202 455 203 513 204 549 C205 585 207 618 209 650 C211 682 213 710 215 738 C217 766 219 791 222 815 C225 839 228 860 231 880 C234 900 237 919 241 935 C245 951 249 966 253 978 C257 990 261 1001 266 1010 C271 1019 276 1026 281 1030 C286 1034 292 1037 298 1037 C304 1037 310 1035 316 1030 C322 1025 329 1018 336 1008 C343 998 354 977 357 971"/>
-      <g class="nokta togg">${dots('psK', 2.8, 4)}</g>
-      <circle class="uc togg" cx="357" cy="971" r="7"/>
+      <defs><path id="psK" pathLength="100" d="M202 436 C202 455 203 513 204 549 C205 585 207 618 209 650 C211 682 213 710 215 738 C217 766 219 791 222 815 C225 839 228 860 231 880 C234 900 237 919 241 935 C245 951 249 966 253 978 C257 990 261 1001 266 1010 C271 1019 276 1026 281 1030 C286 1034 292 1037 298 1037 C304 1037 310 1035 316 1030 C322 1025 329 1018 336 1008 C343 998 354 977 357 971"/></defs>
+      ${isin('psK')}
     </svg>
     <div class="ps-ust">
       <span class="ps-ad">Ev şu an</span>

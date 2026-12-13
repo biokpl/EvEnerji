@@ -36,7 +36,6 @@ export function sahne(M) {
         <g filter="url(#shB)"><path d="M180 158 221 157 241 198"/><path d="M11 157 7 190"/><path d="M196 124 250 103"/></g>
         <g class="c"><path d="M180 158 221 157 241 198"/><path d="M10 160 7 186"/></g>
       </svg>
-      <img class="sh-img sh-cak" src="img/t10x-far.webp" alt="" width="1320" height="650">
     </div>
     ${A ? `<div class="sh-cubuk" data-sh="led">${ledler(A.soc, alt)}</div>
     <div class="sh-alt">
@@ -60,25 +59,45 @@ export function gelisHazirla() {
     .then((b) => { if (!b) delete gelis[e]; return b; });
   return gelis[e];
 }
-let oynayan = null;                                         // süren giriş: yeni veri sayfayı yeniden çizerse kaldığı yerden devam eder
+// Giriş tek bir katmanda (.sh-gelis) oynar. Yeni veri sayfayı yeniden çizerse katman olduğu gibi yeni sahneye taşınır:
+// animasyon, netleşme ve selektör baştan başlamaz. Netleşme tuvalde karıştırılır; karışım modları telefonda parlama yapabiliyordu.
+let oynayan = null;
+const resim = (src, sinif) => Object.assign(new Image(), { className: sinif, alt: '', src });
+const yuklendi = (im) => im.decode().then(() => true, () => false);
+const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
+function netles(duran, sure) {                               // son kare çözünürlüğünden tam netliğe, parlaklık değişmeden
+  const w = duran.naturalWidth, h = duran.naturalHeight, tuval = (x, y) => Object.assign(document.createElement('canvas'), { width: x, height: y });
+  const az = tuval(990, 488), c = tuval(w, h), g = c.getContext('2d'), a = az.getContext('2d');
+  a.imageSmoothingQuality = 'high'; a.drawImage(duran, 0, 0, 990, 488); c.className = 'sh-img';
+  const ciz = (t) => {
+    g.globalCompositeOperation = 'copy'; g.globalAlpha = 1 - t; g.drawImage(az, 0, 0, w, h);
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = t; g.drawImage(duran, 0, 0);
+  };
+  ciz(0);
+  const t0 = performance.now(), adim = () => { const t = Math.min(1, (performance.now() - t0) / sure); ciz(t); if (t < 1) requestAnimationFrame(adim); };
+  requestAnimationFrame(adim);
+  return c;
+}
+const SELEKTOR = [[0, 0], [.04, 1], [.25, 1], [.31, .22], [.39, 0], [.49, 0], [.53, 1], [.8, 1], [.87, .22], [1, 0]].map(([offset, opacity]) => ({ offset, opacity }));
 export async function aracGelis(el, yeni = true) {
   const k = el.querySelector('.sh-araba');
   if (!k) return;
-  if (oynayan) { k.classList.add(...oynayan.sinif); k.prepend(oynayan.im); return; }
+  if (oynayan) { k.classList.add('geliyor'); k.prepend(oynayan); return; }
   if (!yeni || !motionOK() || Date.now() - sonGelis < 15e3) return;
   k.classList.add('geliyor');
-  const b = await Promise.race([gelisHazirla(), new Promise((r) => setTimeout(r, 1200))]);
-  const im = new Image();
-  if (b) { im.className = 'sh-img sh-gel'; im.alt = ''; im.src = URL.createObjectURL(b); }   // yeni adres: animasyon her seferinde baştan oynar
-  const hazir = b && await new Promise((r) => { im.onload = () => r(true); im.onerror = () => r(false); });
+  const e = ek(), duran = resim(`img/t10x-sahne${e}.webp`, 'sh-img'), far = resim('img/t10x-far.webp', 'sh-img sh-cak');
+  const b = await Promise.race([gelisHazirla(), bekle(1200)]);
+  const im = b && resim(URL.createObjectURL(b), 'sh-img');   // yeni adres: animasyon her seferinde baştan oynar
+  const hazir = b && (await Promise.all([yuklendi(im), yuklendi(duran), yuklendi(far)])).every(Boolean);
   const yer = k.isConnected ? k : document.querySelector('.sh-araba');                       // beklerken yeniden çizildiyse yenisi
-  if (!hazir || !yer || oynayan) { k.classList.remove('geliyor'); if (b) URL.revokeObjectURL(im.src); return; }
-  sonGelis = Date.now(); oynayan = { im, sinif: ['geliyor'] };
-  yer.classList.add('geliyor'); yer.prepend(im);
-  const sinif = (...s) => { const p = im.parentElement; p?.classList.remove('geliyor', 'gecis', 'selam'); p?.classList.add(...s); oynayan.sinif = s; };
-  setTimeout(() => sinif('geliyor', 'selam'), DURDU_MS + 120);                              // park edince iki hızlı selektör
-  setTimeout(() => sinif('gecis', 'geldi', 'selam'), GELIS_MS + 120);                                // netlik yumuşakça artar
-  setTimeout(() => { sinif('geldi', 'selam'); im.remove(); URL.revokeObjectURL(im.src); oynayan = null; }, GELIS_MS + 620);
+  if (!hazir || !yer || oynayan) { if (!oynayan) document.querySelectorAll('.sh-araba.geliyor').forEach((x) => x.classList.remove('geliyor')); if (b) URL.revokeObjectURL(im.src); return; }
+  sonGelis = Date.now(); oynayan = Object.assign(document.createElement('div'), { className: 'sh-gelis' });
+  oynayan.append(im, far); yer.classList.add('geliyor'); yer.prepend(oynayan);
+  await bekle(DURDU_MS + 120); far.animate(SELEKTOR, 380);                                   // park edince iki hızlı selektör
+  await bekle(GELIS_MS - DURDU_MS); im.replaceWith(netles(duran, 350)); URL.revokeObjectURL(im.src);
+  await bekle(450);
+  const p = oynayan.parentElement; oynayan.remove(); oynayan = null;
+  p?.classList.remove('geliyor'); p?.classList.add('geldi');
 }
 
 // Canlı şarjda: sahneyi yeniden kurmadan yalnız sayılar ve LED'ler

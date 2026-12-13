@@ -1047,15 +1047,9 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 @keyframes far-ac { 0% { opacity: 0; } 25% { opacity: .9; } 40% { opacity: .25; } 100% { opacity: 1; } }
 @keyframes far-nefes { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 /* Açılış: araç sol uzaktan dönerek gelir (sahne.js aracGelis), park edince iki kez selektör yapar */
-.geliyor > :not(.sh-gel, .sh-cak) { visibility: hidden; }
-/* Son kare → duran resim: ikisi aynı görüntü, yalnız çözünürlük artar; plus-lighter ile geçişte camlar koyulaşmaz */
-.gecis { isolation: isolate; }
-.gecis > .sh-gel { animation: gel-sil .45s linear both; }
-.gecis > .sh-img:not(.sh-gel, .sh-cak) { mix-blend-mode: plus-lighter; animation: gel-sil .45s linear reverse both; }
-@keyframes gel-sil { to { opacity: 0; } }
-.sh-cak { opacity: 0; pointer-events: none; }
-.selam .sh-cak { visibility: visible; animation: selektor .38s linear both; }
-@keyframes selektor { 0% { opacity: 0; } 4%, 25% { opacity: 1; } 31% { opacity: .22; } 39%, 49% { opacity: 0; } 53%, 80% { opacity: 1; } 87% { opacity: .22; } 100% { opacity: 0; } }   /* LED: anında yanar, sönerken kısa bir iz bırakır */
+.geliyor > :not(.sh-gelis) { visibility: hidden; }
+.sh-gelis { position: absolute; inset: 0; pointer-events: none; }
+.sh-cak { opacity: 0; }
 
 .sh-cubuk { position: relative; display: grid; grid-template-columns: repeat(30, 1fr); gap: 3px; margin-top: 26px; height: 14px; }
 .sh-cubuk i { border-radius: 2.5px; transform: skewX(-14deg); background: color-mix(in srgb, var(--text) 10%, transparent); }

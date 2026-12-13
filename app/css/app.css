@@ -1186,9 +1186,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .ps .isin { --isik: #35a9f2; filter: blur(.7px) drop-shadow(0 0 6px color-mix(in srgb, var(--isik) 60%, transparent)); }
 .ps .isin use { fill: none; stroke: color-mix(in srgb, #5fe9f5 var(--r), #1f78ff); stroke-width: 6.5; stroke-opacity: .17; stroke-dasharray: var(--l) calc(40px - var(--l));
   stroke-dashoffset: calc(var(--l) + var(--g)); animation: kablo-ak 1s linear infinite; animation-delay: var(--id, 0s); }
-.ps .isin .u { stroke: #fff; stroke-opacity: .7; stroke-width: 6; }
+.ps .isin .u { stroke: #fff; stroke-opacity: 1; stroke-width: 9; stroke-linecap: round; } .ps .isin .h { stroke: #bfe6ff; stroke-opacity: .3; stroke-width: 16; }
 :root:not([data-theme="light"]) .ps .isin { --isik: #2c8fd6; opacity: .68; filter: blur(1px) drop-shadow(0 0 6px color-mix(in srgb, var(--isik) 45%, transparent)); }   /* karanlıkta göz almasın */
-:root:not([data-theme="light"]) .ps .isin .u { stroke-opacity: .55; }
+:root:not([data-theme="light"]) .ps .isin .u:not(.h) { stroke-opacity: .9; }
 @keyframes kablo-ak { to { stroke-dashoffset: calc(var(--l) + var(--g) - 40px); } }
 .ps .cizgi { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: 2.5; }
 .ps-ust { position: absolute; z-index: 3; left: 33%; top: 13%; display: grid; gap: 1px; text-shadow: 0 1px 12px rgba(0, 0, 0, .6); }

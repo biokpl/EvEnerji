@@ -7,8 +7,8 @@ import { AYLAR, ayDa, ayDan, dur, esc, icon, kwh, num, pct, tl, wattFine } from 
 const wParts = (w, fine = false) => (w == null ? ['–', ''] : w >= 1000 ? [num(w / 1000, fine ? 4 : 2), 'kW'] : [num(w), 'W']);
 const wHtml = (w, fine) => { const [n, u] = wParts(w, fine); return `${n}<small>${u}</small>`; };
 const motionOK = () => /[?&]hareket=1/.test(location.search) || !matchMedia('(prefers-reduced-motion: reduce)').matches;
-// Kabloda akan ışın: şarj kartının çerçevesindekinin eşi yumuşağı, peş peşe (sn'de bir). İç içe kısalan soluk çizgiler üst üste binince iki uç da yumuşak söner; uç beyaz, arkaya doğru turkuazdan maviye döner (--r).
-const ISIN = [...Array.from({ length: 11 }, (_, i) => [32 - i * 2.6, i * 0.4, 'k', i * 10]), [6.5, 1.2, 'u'], [4.6, 1.9, 'u'], [2.8, 2.6, 'u']];
+// Kabloda akan ışın: şarj kartının çerçevesindekinin eşi yumuşağı, peş peşe (sn'de bir). İç içe kısalan soluk çizgiler üst üste binince iki uç da yumuşak söner; uçta küçük beyaz top, arkaya doğru turkuazdan maviye döner (--r).
+const ISIN = [...Array.from({ length: 11 }, (_, i) => [32 - i * 2.6, 0.9 + i * 0.1, 'k', i * 10]), [0.01, 1, 'u h'], [0.01, 1, 'u']];
 const isin = (id) => (motionOK() ? `<g class="isin" style="--id:${-(Date.now() % 1000)}ms">${ISIN.map(([l, g, c, r = 0]) =>
   `<use href="#${id}" class="${c}" style="--l:${l}px;--g:${g}px;--r:${r}%"/>`).join('')}</g>` : '');
 
@@ -29,8 +29,8 @@ function sahne(M) {
     <img src="img/${document.documentElement.dataset.theme === 'light' ? 'ev-gunduz' : 'ev-sahne'}.webp" alt="Ev ve kapının arkasında kırmızı Togg T10X" width="1180" height="1430">
     <img class="ps-kablo" src="img/${document.documentElement.dataset.theme === 'light' ? 'ev-gunduz' : 'ev-sahne'}-kablo.webp" alt="" style="left:14.831%;top:28.671%;width:17.712%">
     <svg viewBox="0 0 1180 1430" aria-hidden="true">
-      <defs><path id="psK" pathLength="100" d="M202 436 C202 454 202 510 203 545 C204 580 204 612 205 643 C206 674 208 703 209 730 C210 757 212 783 214 807 C216 831 219 854 221 874 C223 894 225 913 228 930 C231 947 234 962 237 976 C240 990 244 1002 248 1012 C252 1022 256 1030 260 1036 C264 1042 268 1047 273 1049 C278 1051 284 1051 289 1048 C294 1045 299 1040 305 1032 C311 1024 320 1008 323 1003"/><clipPath id="psA"><path d="M0 0H1180V1430H225L236 965L245 804H0Z"/></clipPath></defs>
-      <g clip-path="url(#psA)">${isin('psK')}</g>
+      <defs><path id="psK" pathLength="100" d="M202 436 C202 454 202 510 202 544 C202 578 203 611 204 642 C205 673 207 701 208 728 C209 755 210 780 212 804 C214 828 216 850 218 871 C220 892 222 910 225 927 C228 944 230 960 233 973 C236 986 240 998 243 1008 C246 1018 250 1026 254 1032 C258 1038 262 1042 267 1044 C272 1046 276 1045 281 1042 C286 1039 292 1035 297 1027 C302 1019 311 1001 314 996"/><mask id="psA" maskUnits="userSpaceOnUse" x="150" y="400" width="260" height="710"><image href="img/kapi-maske.webp" x="150" y="400" width="260" height="710"/></mask></defs>
+      <g mask="url(#psA)">${isin('psK')}</g>
     </svg>
     <div class="ps-ust">
       <span class="ps-ad">Ev şu an</span>

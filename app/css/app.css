@@ -1183,11 +1183,11 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .ps svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; }
 /* Şarj sürerken kabloda akan ışın (çerçevedeki ışının eşi; --l boy, --g uçtan gerilik, yol 100 birim, ışınlar 40 birim arayla) */
 .ps:not(.sarj) .isin { display: none; }
-.ps .isin { --isik: #2fd3da; filter: blur(.7px) drop-shadow(0 0 6px color-mix(in srgb, var(--isik) 60%, transparent)); }
-.ps .isin use { fill: none; stroke: var(--isik); stroke-width: 6.5; stroke-opacity: .13; stroke-dasharray: var(--l) calc(40px - var(--l));
+.ps .isin { --isik: #35a9f2; filter: blur(.7px) drop-shadow(0 0 6px color-mix(in srgb, var(--isik) 60%, transparent)); }
+.ps .isin use { fill: none; stroke: color-mix(in srgb, #5fe9f5 var(--r), #1f78ff); stroke-width: 6.5; stroke-opacity: .17; stroke-dasharray: var(--l) calc(40px - var(--l));
   stroke-dashoffset: calc(var(--l) + var(--g)); animation: kablo-ak 1s linear infinite; animation-delay: var(--id, 0s); }
-.ps .isin .u { stroke: #fff; stroke-opacity: .6; stroke-width: 6; }
-:root:not([data-theme="light"]) .ps .isin { --isik: #2bb8c4; opacity: .68; filter: blur(1px) drop-shadow(0 0 6px color-mix(in srgb, var(--isik) 45%, transparent)); }   /* karanlıkta göz almasın */
+.ps .isin .u { stroke: #fff; stroke-opacity: .7; stroke-width: 6; }
+:root:not([data-theme="light"]) .ps .isin { --isik: #2c8fd6; opacity: .68; filter: blur(1px) drop-shadow(0 0 6px color-mix(in srgb, var(--isik) 45%, transparent)); }   /* karanlıkta göz almasın */
 :root:not([data-theme="light"]) .ps .isin .u { stroke-opacity: .55; }
 @keyframes kablo-ak { to { stroke-dashoffset: calc(var(--l) + var(--g) - 40px); } }
 .ps .cizgi { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: 2.5; }

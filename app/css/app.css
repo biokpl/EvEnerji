@@ -1010,7 +1010,7 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
   background-color: color-mix(in srgb, var(--text) 7%, transparent); box-shadow: 0 0 0 .5px color-mix(in srgb, var(--text) 14%, transparent);
   font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background-position: calc(100% - 13px) 50%, calc(100% - 9px) 50%; }
 
-/* Togg yıl özeti: tutar halkası, Evde / DC payları; enerji altında küçük */
+/* Togg yıl özeti: tutar halkası, Evde / DC payları, dört özet kutu */
 .yo-ust { display: flex; justify-content: space-between; align-items: center; min-height: 24px; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
 .yo .yil-sec .cam-sec { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
 .yo-ana { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 18px; margin-top: 14px; }

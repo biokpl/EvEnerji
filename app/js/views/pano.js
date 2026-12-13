@@ -26,11 +26,11 @@ function sahne(M) {
   return `
   <section class="ps ${f.sarj ? 'sarj' : ''}" data-ps>
     <img src="img/${document.documentElement.dataset.theme === 'light' ? 'ev-gunduz' : 'ev-sahne'}.webp" alt="Ev ve kapının arkasında kırmızı Togg T10X" width="1180" height="1430">
-    <img class="ps-kablo" src="img/${document.documentElement.dataset.theme === 'light' ? 'ev-gunduz' : 'ev-sahne'}-kablo.webp" alt="" style="left:14.831%;top:28.671%;width:16.441%">
+    <img class="ps-kablo" src="img/${document.documentElement.dataset.theme === 'light' ? 'ev-gunduz' : 'ev-sahne'}-kablo.webp" alt="" style="left:14.831%;top:28.671%;width:17.034%">
     <svg viewBox="0 0 1180 1430" aria-hidden="true">
-      <path id="psK" class="hat togg" d="M202 436 C202 455 203 514 204 549 C205 584 206 618 207 649 C208 680 210 710 212 738 C214 766 216 790 218 814 C220 838 223 860 226 880 C229 900 232 918 235 934 C238 950 242 965 246 978 C250 991 254 1001 258 1010 C262 1019 267 1026 272 1030 C277 1034 282 1037 287 1037 C292 1037 298 1035 304 1030 C310 1025 317 1018 323 1008 C329 998 339 977 342 971"/>
+      <path id="psK" class="hat togg" d="M202 436 C202 455 203 513 204 549 C205 585 206 618 208 650 C210 682 211 710 213 738 C215 766 217 791 220 815 C223 839 226 860 229 880 C232 900 235 918 238 934 C241 950 245 965 249 978 C253 991 258 1001 262 1010 C266 1019 271 1026 276 1030 C281 1034 286 1037 292 1037 C298 1037 304 1035 310 1030 C316 1025 322 1018 329 1008 C336 998 346 977 350 971"/>
       <g class="nokta togg">${dots('psK', 2.8, 4)}</g>
-      <circle class="uc togg" cx="342" cy="971" r="7"/>
+      <circle class="uc togg" cx="350" cy="971" r="7"/>
     </svg>
     <div class="ps-ust">
       <span class="ps-ad">Ev şu an</span>

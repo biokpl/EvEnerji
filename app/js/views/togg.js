@@ -40,7 +40,7 @@ function sessItem(M, s) {
       <div class="t">${live ? 'Şarj sürüyor' : `${GUN_K[d.getDay()]} ${hm(s.start)}${s.end ? ' – ' + hm(s.end) : ''}`}</div>
       <div class="s">${live ? `Başlangıç ${hm(s.start)}` : s.end || s.minutes ? dur(s.minutes ?? ((s.end - s.start) / 60)) : 'Bitti · kaydediliyor'}${s.socStart != null ? ` · ${s.socAuto ? '≈' : ''}%${num(s.socStart)}→${s.socEnd != null || s.full ? '' : '≈'}%${num(s.socEnd ?? s.socEst)}` : ''}${s.per100 ? ` · ${num(s.per100, 1)} kWh/100 km` : ''}${s.odo ? ` · ${num(s.odo)} km` : ''}</div>
     </div>
-    <div class="sess-amt"><b>${num(s.kwh, 1)} kWh</b>${tl(cost)}</div>
+    <div class="sess-amt"><b>${tl(cost, 0)}</b>${num(s.kwh, 1)} kWh</div>
   </button>`;
 }
 
@@ -54,7 +54,7 @@ function disItem(d) {
       <div class="t">${d.yer === 'DC' ? 'Dışarıda' : esc(d.yer)} DC · ${GUN_K[t.getDay()]} ${hm(d.start)}</div>
       <div class="s">${d.iadeBirim ? `${num(d.birim, 2)} → ${num(d.iadeBirim, 2)} ₺ (iade)` : `${d.socA != null ? `%${num(d.socA)}→%${num(d.socB)} · ` : ''}${num(d.birim, 2)} ₺/kWh${d.odo ? ` · ${num(d.odo)} km` : ''}`}</div>
     </div>
-    <div class="sess-amt"><b>${d.oto ? '≈ ' : ''}${num(d.kwh, 1)} kWh</b>${tl(d.tl)}</div>
+    <div class="sess-amt"><b>${d.oto ? '≈ ' : ''}${tl(d.tl, 0)}</b>${num(d.kwh, 1)} kWh</div>
   </button>`;
 }
 
@@ -101,8 +101,6 @@ function openDis(M, d, app) {
 
 const ondalikSayi = (v) => { const t = String(v ?? '').trim().replace(/\s/g, '').replace(',', '.'); const x = t ? Number(t) : NaN; return Number.isFinite(x) ? x : NaN; };
 
-const socVal = (v) => { const x = parseFloat(String(v).replace(',', '.')); return Number.isFinite(x) && x >= 0 && x <= 100 ? Math.round(x) : null; };
-
 function openSession(M, s, app) {
   const cost = M.sarjTl(s);
   const sktt = s.tl_sktt ?? s.kwh * M.t.sktt_tl;
@@ -114,8 +112,8 @@ function openSession(M, s, app) {
     <h3>${d.getDate()} ${AYLAR[d.getMonth()]} ${d.getFullYear()}</h3>
     <div class="sh-sub">${hm(s.start)}${s.end ? ` – ${hm(s.end)} · ${dur(s.minutes ?? (s.end - s.start) / 60)}` : ' · sürüyor'}</div>
     <div class="mini-stats">
+      <div><b>${num(cost, 2)}</b><span>₺ tuttu</span></div>
       <div><b>${num(s.kwh, 2)}</b><span>kWh</span></div>
-      <div><b>${num(cost, 2)}</b><span>₺</span></div>
       <div><b>+${pct(soc)}</b><span>≈ batarya</span></div>
     </div>
     <div class="mini-stats">
@@ -125,15 +123,7 @@ function openSession(M, s, app) {
     </div>
     ${s.socStart != null ? `<p class="chart-note" style="margin:4px 0 6px">${s.socAuto ? '≈ ' : ''}%${num(s.socStart)} → ${s.socAuto ? `<b>%${num(s.socEnd)}</b> (Araç Doldu · Başlangıç Hesaplandı)` : s.socEnd != null ? `<b>%${num(s.socEnd)}</b>` : (s.full ? `%${num(s.socEst)} (Araç Doldu)` : `≈ %${num(s.socEst)} (Tahmin)`)}${s.km >= 1 ? ` · ${s.kmTahmini ? '≈ ' : ''}+${num(s.km)} km Menzil` : ''}${sEff ? ` · Bu Şarjda Verim %${num(sEff * 100)}` : ''}</p>` : ''}
     <div class="field">
-      <div><label for="ss">Başlangıç %</label><small>Şarj başlarken araçtaki yüzde.</small></div>
-      <input class="input num" id="ss" inputmode="numeric" placeholder="${s.socAuto ? '≈' + num(s.socStart) : '%'}" value="${s.socAuto ? '' : s.socStart ?? ''}">
-    </div>
-    ${ended ? `<div class="field">
-      <div><label for="se">Bitiş %</label><small>Girersen aracının gerçek şarj verimini öğrenirim.</small></div>
-      <input class="input num" id="se" inputmode="numeric" placeholder="${s.socAuto ? num(s.socEnd) : '%'}" value="${s.socAuto ? '' : s.socEnd ?? ''}">
-    </div>` : ''}
-    <div class="field">
-      <div><label for="odo">Kilometre sayacı</label><small>Şarj başlarken aracın km'si. İki şarjda girersen kWh/100 km hesaplanır.</small></div>
+      <div><label for="odo">Kilometre sayacı</label><small>Araçtan kendiliğinden gelir.</small></div>
       <input class="input num" id="odo" inputmode="numeric" placeholder="km" value="${s.odo ?? ''}">
     </div>
     <div class="field">
@@ -154,16 +144,9 @@ function openSession(M, s, app) {
     sh.querySelector('#save').onclick = async () => {
       const odo = parseInt(sh.querySelector('#odo').value.replace(/\D/g, ''), 10);
       const note = sh.querySelector('#note').value.trim();
-      const basla = socVal(sh.querySelector('#ss').value);
-      const bitis = ended ? socVal(sh.querySelector('#se').value) : null;
-      if (basla != null && bitis != null && bitis <= basla) return toast('Bitiş yüzdesi başlangıçtan büyük olmalı');
       try {
         await app.store.put(`sessions/${s.dev}/${s.sid}/odo`, Number.isFinite(odo) ? odo : null);
         await app.store.put(`sessions/${s.dev}/${s.sid}/note`, note || null);
-        const soc = {};
-        if (basla != null) soc.basla = basla;
-        if (bitis != null) soc.bitis = bitis;
-        await app.store.put(`settings/soc/${s.sid}`, Object.keys(soc).length ? soc : null);
         closeSheet(); toast('Kaydedildi');
       } catch { toast('Kaydedilemedi'); }
     };
@@ -730,8 +713,25 @@ export function renderTogg(el, M, app) {
   const tum = [...yearSess.map((x) => ({ t: x.start, h: () => sessItem(M, x) })), ...dcYil.map((d) => ({ t: d.start, h: () => disItem(d) }))]
     .sort((a, b) => b.t - a.t);
   const list = showAll ? tum : tum.slice(0, 8);
-  const topKwh = yearSess.reduce((t, x) => t + (Number(x.kwh) || 0), 0) + dcKwh;
   const topTl = yearSess.reduce((t, x) => t + (M.sarjTl(x) || 0), 0) + dcTl;
+  const sarjBas = topN ? topTl / topN : null;
+  const buAyDc = dcYil.filter((d) => new Date(d.start * 1000).getMonth() === M.mi);
+  const aySay = new Set([...Y.evMonths.flatMap((k, i) => (k > 0 ? [i] : [])), ...dcYil.map((d) => new Date(d.start * 1000).getMonth())]).size;
+  // Yıl özeti: önce tutar; enerji her rakamın altında küçük yazılır
+  const kutu = (ic, ad, v, alt) => `<div><span>${icon(ic)}${ad}</span><b class="num">${v}<small>₺</small></b><em>${alt}</em></div>`;
+  const yilKutu = [
+    gecmis ? kutu('clock', 'Ayda ortalama', num(topYilTl / Math.max(1, aySay)), `${num(topYilKwh / Math.max(1, aySay))} kWh`)
+      : kutu('clock', 'Bu ay', num(M.evTlByMonth[M.mi] + buAyDc.reduce((t, d) => t + d.tl, 0)), `${num(M.evMonths[M.mi] + buAyDc.reduce((t, d) => t + d.kwh, 0))} kWh`),
+    sarjBas != null ? kutu('plug', 'Şarj başına', num(sarjBas), `${num(avg, 1)} kWh`) : '',
+    kutu('car', '100 km yol', `${yak}${num(tlPer100)}`, `${num(Y.maliyetTuk, 1)} kWh · evde şarjla`),
+    gecmis ? kutu('bolt', '1 kWh', num(topYilKwh ? topYilTl / topYilKwh : 0, 2), 'ortalama fiyat')
+      : kutu('trend', 'Yıl sonunda', `≈ ${num(topYilTl + Math.max(0, M.evProj - M.evYtd) * M.toggAyBirim(M.mi))}`, `≈ ${num(Math.max(M.evProj, M.evYtd) + dcKwh)} kWh`),
+  ].join('');
+  // Halka: tutarın ev / DC payı. pathLength 100; iki dilim arasında küçük boşluk
+  const evPay = topYilTl > 0 ? (Y.evTl / topYilTl) * 100 : 0, bosluk = evPay > 0 && evPay < 100 ? 2.4 : 0;
+  const dilim = (bas, boy, sinif) => (boy > 0 ? `<circle class="${sinif}" cx="60" cy="60" r="51" pathLength="100" stroke-dasharray="${boy >= 100 ? 101 : Math.max(0.5, boy - bosluk).toFixed(2)} 100" stroke-dashoffset="${(-bas - bosluk / 2).toFixed(2)}"/>` : '');
+  const yer = (sinif, ic, ad, adet, k, t, pay) => `<div class="${sinif}"><span class="yo-ic">${icon(ic)}</span><div><span>${ad}<em>%${num(pay)}</em></span>
+    <b class="num">${num(t)}<small>₺</small></b><small>${adet ? `${adet} şarj · ` : ''}${num(k)} kWh${k > 0 ? `<br>${num(t / k, 2)} ₺/kWh` : ''}</small></div></div>`;
   const G = M.aracSimdi?.gercek;
   const BOLUM_HTML = {
     arac: () => `
@@ -742,36 +742,30 @@ export function renderTogg(el, M, app) {
     ${yollarCard(M)}
     ${ogrenmeCard(M)}`,
     sarj: () => `
-    <div class="card hero">
-      <div class="row-between" style="position:relative;z-index:1">
-        <div>${yilList.length > 1
-          ? `<div class="yil-sec"><select id="yil-sec" aria-label="Yıl seç">${yilList.map((v) => `<option value="${v}"${v === yilSec ? ' selected' : ''}>${v} şarjı</option>`).join('')}</select></div>`
-          : `<div class="muted" style="font-size:13px;font-weight:600">${M.y} şarjı</div>`}
-          <div style="font-size:34px;font-weight:800;letter-spacing:-.03em" class="num">${num(topYilKwh)} <small class="muted" style="font-size:15px">kWh</small></div>
-          <div class="muted" style="font-weight:700">${tl(topYilTl, 0)}${topN ? ` · ${topN} şarj<br>ort. ${kwh(avg, 1)}` : ''}</div>
-          ${dcYil.length ? `<div class="yil-ayrim"><span><i style="background:var(--ev)"></i>Ev ${n} · ${num(Y.evYtd)} kWh · ${tl(Y.evTl, 0)}</span><span><i style="background:var(--mid)"></i>DC ${dcYil.length} · ${num(dcKwh)} kWh · ${tl(dcTl, 0)}</span></div>` : ''}</div>
+    <div class="card yo">
+      <div class="yo-ust">${yilList.length > 1
+    ? `<div class="yil-sec"><select id="yil-sec" aria-label="Yıl seç">${yilList.map((v) => `<option value="${v}"${v === yilSec ? ' selected' : ''}>${v} şarjı</option>`).join('')}</select></div>`
+    : `<span>${M.y} şarjı</span>`}<span>${topN ? `${topN} şarj · ` : ''}${num(topYilKwh)} kWh</span></div>
+      <div class="yo-ana">
+        <div class="yo-halka"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="iz" cx="60" cy="60" r="51"/>${dilim(0, evPay, 'ev')}${dilim(evPay, topYilTl > 0 ? 100 - evPay : 0, 'dc')}</svg>
+          <div><b class="num">${num(topYilTl)}</b><span>₺ toplam</span></div></div>
+        <div class="yo-yer">${yer('ev', 'home', 'Evde', n, Y.evYtd, Y.evTl, evPay)}${yer('dc', 'bolt', 'Dışarıda DC', dcYil.length, dcKwh, dcTl, topYilTl > 0 ? 100 - evPay : 0)}</div>
       </div>
-      <div class="share-bar" style="position:relative;z-index:1" aria-label="Togg payı ${pct(Y.evShare * 100)}">
-        <i style="width:${Y.evShare * 100}%;background:var(--ev)"></i><i style="flex:1;background:var(--home)"></i></div>
-      <div class="legend" style="position:relative;z-index:1"><span><i style="background:var(--ev)"></i>Togg ${pct(Y.evShare * 100)}</span><span><i style="background:var(--home)"></i>Evin geri kalanı</span></div>
-      <div class="trio">
-        <div><b>${yak}${num(Y.maliyetTuk, 1)}</b><span>kWh/100 km</span><small class="tri-not">${gecmis ? `Aralık ${yilSec}` : M.ogrenme.model ? (M.t30 != null ? `30 gün · ${num(M.t30, 0)} °C` : `${num(M.ogrenme.bugunT ?? 18, 0)} °C · öğrenilen`) : M.per100Bat ? `Son ${num(M.per100Km)} km` : 'Trumore ort.'}</small></div>
-        <div><b>${yak}${num(tlPer100, 0)}</b><span>₺/100 km</span><small class="tri-not">Masraf · ${num(tlPer100 / 100, 2)} ₺/km</small></div>
-        ${gecmis ? `<div><b>${num(Y.evYtd)}</b><span>Ev Şarjı kWh</span><small class="tri-not">${yilSec} Toplamı</small></div>` : `<div><b>≈ ${num(M.evProj)}</b><span>Yıl Sonu kWh</span><small class="tri-not">Beklenen Toplam</small></div>`}
-      </div>
+      <div class="yo-kutu">${yilKutu}</div>
+      ${Y.evShare > 0 ? `<p class="yo-not">Evde harcanan elektriğin <b>%${num(Y.evShare * 100)}</b> kadarı Togg'a gitti.</p>` : ''}
     </div>
     <div class="card">
-      <div class="card-head"><h2>Şarj oturumları</h2><span class="muted ses-top">${tum.length} kayıt${tum.length ? ` · <b>${num(topKwh, topKwh < 100 ? 1 : 0)} kWh</b> · <b>${tl(topTl)}</b>` : ''}</span></div>
+      <div class="card-head"><h2>Şarj oturumları</h2><span class="muted ses-top">${tum.length} kayıt</span></div>
       ${(M.dcEksik || []).slice(0, 3).map((d) => `<button class="dc-eksik" data-dc="${d.ts}">${icon('bolt')}<span>${new Date(d.ts).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} dışarıda mı şarj ettin?${d.bas != null ? ` · %${num(d.bas)} → %${num(d.soc)}` : ''}</span><b>Yanıtla</b></button>`).join('')}
       ${tum.length ? `<div class="sess">${list.map((x) => x.h()).join('')}</div>` : '<div class="empty">Henüz oturum yok. Şarj başlayınca otomatik görünür.</div>'}
       ${tum.length > 8 ? `<button class="btn ghost" id="more" style="margin-top:10px">${showAll ? 'Daha az göster' : 'Tümünü göster'}</button>` : ''}
       <button class="btn ghost" id="dc-ekle" style="margin-top:10px">${icon('plus')}Dışarıda şarj ekle</button>
     </div>    <div class="card">
-      <div class="card-head"><h2>Aylık şarj</h2><span class="muted" style="font-size:12px;font-weight:700">kWh</span></div>
+      <div class="card-head"><h2>Aylık şarj</h2><span class="muted" style="font-size:12px;font-weight:600">evde · ₺</span></div>
       <div class="chart short" id="cm"></div>
       <details class="tbl"><summary>Tablo olarak göster</summary>
-        <table class="table"><thead><tr><th>Ay</th><th>kWh</th><th>₺</th></tr></thead><tbody>
-        ${M.evMonths.map((k, i) => (i <= M.mi ? `<tr class="${M.durum.aylikSktt[i] ? 'sktt' : ''}"><td>${AYLAR[i]}</td><td>${num(k, 1)}</td><td>${num(M.evTlByMonth[i])}</td></tr>` : '')).join('')}
+        <table class="table"><thead><tr><th>Ay</th><th>₺</th><th>kWh</th></tr></thead><tbody>
+        ${M.evMonths.map((k, i) => (i <= M.mi ? `<tr class="${M.durum.aylikSktt[i] ? 'sktt' : ''}"><td>${AYLAR[i]}</td><td>${num(M.evTlByMonth[i])}</td><td>${num(k, 1)}</td></tr>` : '')).join('')}
         </tbody></table></details>
     </div>`,
     maliyet: () => `
@@ -841,10 +835,10 @@ export function renderTogg(el, M, app) {
     mount(govde.querySelector('#cm'), {
       grid: { left: 38, right: 6, top: 14, bottom: 24 },
       tooltip: { trigger: 'axis', axisPointer: cubukVurgu(c),
-        formatter: (p) => `<b>${AYLAR[p[0].dataIndex]}</b><br>${num(p[0].value, 1)} kWh · ${tl(M.evTlByMonth[p[0].dataIndex], 0)}${M.durum.aylikSktt[p[0].dataIndex] ? '<br><span style="color:' + c.bad + '">Son kaynak fiyatı</span>' : ''}` },
+        formatter: (p) => `<b>${AYLAR[p[0].dataIndex]}</b><br><b>${tl(p[0].value, 0)}</b> · ${num(M.evMonths[p[0].dataIndex], 1)} kWh${M.durum.aylikSktt[p[0].dataIndex] ? '<br><span style="color:' + c.bad + '">Son kaynak fiyatı</span>' : ''}` },
       xAxis: { type: 'category', data: cats, ...ax },
       yAxis: { type: 'value', ...ax, axisLine: { show: false }, splitNumber: 4 },
-      series: [{ type: 'bar', data: M.evMonths.slice(0, M.mi + 1).map((v) => +v.toFixed(1)), barMaxWidth: 24,
+      series: [{ type: 'bar', data: M.evTlByMonth.slice(0, M.mi + 1).map((v) => +v.toFixed(0)), barMaxWidth: 24,
         itemStyle: { color: c.ev, borderRadius: [4, 4, 0, 0] } }],
     });
   }

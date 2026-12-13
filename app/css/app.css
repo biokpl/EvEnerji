@@ -984,9 +984,9 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 :root[data-theme="light"] .kr-cam { background: linear-gradient(160deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.48)); }
 
 /* Togg yıl özeti: ev / DC ayrımı */
-.yil-ayrim { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; font-size: 11.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
-.yil-ayrim span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.yil-ayrim i { width: 8px; height: 8px; border-radius: 3px; display: inline-block; }
+
+
+
 /* Togg'un 1 kWh maliyeti: fiyat satırları */
 .bf-liste { display: grid; gap: 9px; margin-top: 10px; }
 .bf-sat { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 10px; }
@@ -1009,6 +1009,26 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .yil-sec .cam-sec { width: auto; height: auto; min-height: 0; padding: 4px 26px 4px 10px; border: 0; border-radius: 999px;
   background-color: color-mix(in srgb, var(--text) 7%, transparent); box-shadow: 0 0 0 .5px color-mix(in srgb, var(--text) 14%, transparent);
   font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background-position: calc(100% - 13px) 50%, calc(100% - 9px) 50%; }
+
+/* Togg yıl özeti: tutar önde, enerji altında küçük */
+.yo-ust { display: flex; justify-content: space-between; align-items: center; min-height: 24px; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.yo .yil-sec .cam-sec { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
+.yo-ana { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 18px; margin-top: 14px; }
+.yo-halka { position: relative; } .yo-halka svg { display: block; width: 100%; transform: rotate(-90deg); }
+.yo-halka circle { fill: none; stroke-width: 11; } .yo-halka .iz { stroke: var(--card-hi); } .yo-halka .ev { stroke: var(--ev); } .yo-halka .dc { stroke: var(--mid); }
+.yo-halka > div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; } .yo-halka b { font-size: 29px; font-weight: 700; letter-spacing: -.045em; line-height: 1.1; } .yo-halka span { font-size: 12px; font-weight: 500; color: var(--muted); }
+@media (prefers-reduced-motion: no-preference) { .view:not(.no-anim) .yo-halka :is(.ev, .dc) { animation: yo-ciz .9s cubic-bezier(.3, .7, .2, 1) both; } }
+@keyframes yo-ciz { from { stroke-dasharray: 0 100; } }
+.yo-yer { display: grid; gap: 14px; } .yo-yer > div { display: flex; gap: 11px; } .yo-yer > .ev { --yc: var(--ev); } .yo-yer > .dc { --yc: var(--mid); }
+.yo-ic { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 11px; color: var(--yc); background: color-mix(in srgb, var(--yc) 15%, transparent); } .yo-ic svg { width: 18px; height: 18px; }
+.yo-yer > div > div { flex: 1; min-width: 0; } .yo-yer div > span:not(.yo-ic) { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 500; color: var(--muted); } .yo-yer em { font-style: normal; font-weight: 600; color: var(--yc); }
+.yo-yer b { display: block; font-size: 20px; font-weight: 700; letter-spacing: -.03em; line-height: 1.25; } .yo-yer b small { margin-left: 3px; font-size: 13px; letter-spacing: 0; } .yo-yer small { font-size: 12px; font-weight: 500; line-height: 1.4; color: var(--muted); font-variant-numeric: tabular-nums; }
+.yo-kutu { display: grid; grid-template-columns: 1fr 1fr; margin-top: 18px; border-top: 1px solid var(--line); }
+.yo-kutu > div { padding: 12px 0; } .yo-kutu > div:nth-child(even) { padding-left: 16px; border-left: 1px solid var(--line); } .yo-kutu > div:nth-child(n+3) { border-top: 1px solid var(--line); }
+@media (max-width: 395px) { .yo-ana { grid-template-columns: 116px 1fr; gap: 12px; } .yo-halka b { font-size: 23px; } .yo-halka span { font-size: 11px; } .yo-yer > div { gap: 8px; } .yo-ic { width: 28px; height: 28px; border-radius: 9px; } .yo-ic svg { width: 15px; height: 15px; } .yo-yer small { font-size: 11.5px; } }
+.yo-kutu span svg { width: 15px; height: 15px; color: var(--ev); }
+.yo-kutu span { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--muted); } .yo-kutu b { display: block; margin: 2px 0 1px; font-size: 21px; font-weight: 700; letter-spacing: -.03em; } .yo-kutu b small { margin-left: 3px; font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--muted); } .yo-kutu em { font-style: normal; font-size: 12px; font-weight: 500; color: var(--muted); }
+.yo-not { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 500; color: var(--muted); } .yo-not b { color: var(--text); }
 
 /* Yolculuklar */
 .yc-ust { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; color: var(--muted); }

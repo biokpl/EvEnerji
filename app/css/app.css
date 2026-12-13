@@ -1186,7 +1186,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .ps .isin { --isik: #35a9f2; filter: blur(.7px) drop-shadow(0 0 6px color-mix(in srgb, var(--isik) 60%, transparent)); }
 .ps .isin use { fill: none; stroke: color-mix(in srgb, #5fe9f5 var(--r), #1f78ff); stroke-width: 6.5; stroke-opacity: .17; stroke-dasharray: var(--l) calc(40px - var(--l));
   stroke-dashoffset: calc(var(--l) + var(--g)); animation: kablo-ak 1s linear infinite; animation-delay: var(--id, 0s); }
-.ps .isin .u { stroke: #fff; stroke-opacity: .7; stroke-width: 6; }
+.ps .isin .u { stroke: #a3dcff; stroke-opacity: .7; stroke-width: 6; }
 :root:not([data-theme="light"]) .ps .isin { --isik: #2c8fd6; opacity: .68; filter: blur(1px) drop-shadow(0 0 6px color-mix(in srgb, var(--isik) 45%, transparent)); }   /* karanlıkta göz almasın */
 :root:not([data-theme="light"]) .ps .isin .u { stroke-opacity: .55; }
 @keyframes kablo-ak { to { stroke-dashoffset: calc(var(--l) + var(--g) - 40px); } }

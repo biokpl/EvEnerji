@@ -128,7 +128,7 @@ const doluluk = (w) => (w.bilinir && inisM(w) ? Math.min(100, (metre(w) / inisM(
 // Bu imza değişmedikçe ekran yeniden çizilmez; yalnız metre/çubuk/zaman güncellenir
 const sig = (M) => { const w = M.winder; return JSON.stringify([isOnline(w), w?.state, w?.hata, w?.bilinir, w?.inis, w?.son, boyunda(w), zayif(w), M.evW > 50, catSig(w)]); };
 // 72 sarım yardımcısı: cat = [açık, elle tur (0 otomatik), tur, Y mm, orta µs, yön, 1. tur oda tarafı, parkta tur]
-const catSig = (w) => (Array.isArray(w?.cat) ? [w.cat[0], w.cat[1], w.cat[4], w.cat[5], w.cat[6], w.cat[7]] : null);
+const catSig = (w) => (Array.isArray(w?.cat) ? [w.cat[0], w.cat[1], w.cat[4], w.cat[5], w.cat[6], w.cat[7], w.cat[8]] : null);
 // iniş boyuna varıldı mı (bir sensör adımı = 4,75 cm pay); wifi -82 dBm altı komutları geciktirir
 const boyunda = (w) => !!(w?.bilinir && w.inis && w.mm >= w.inis - 48);
 const zayif = (w) => (w?.rssi || 0) < -82;
@@ -250,7 +250,7 @@ export function renderSarici(el, M, app) {
 
 // 72 sarım yardımcısı (servolu çatal) ayarı
 function catKart(w, moving) {
-  const [acik, elle, , , orta, yon, oda, tur0] = w.cat;
+  const [acik, elle, , , orta, yon, oda, tur0, son = 3] = w.cat;
   const t = (k) => `<button class="btn ghost ${elle === k ? 'aktif' : ''}" data-a="catal_tur:${k}" ${moving ? 'disabled' : ''}>${k}. tur</button>`;
   return `<div class="card"><h2>Sarım yardımcısı</h2>
     <p class="hint">Servolu çatal kabloyu makarada sıradaki tura yönlendirir. Ayar: kolu 1–4. tura götür, çatal o yivin tam karşısında mı bak. Kaymışsa ortayı 10 µs adımlarla düzelt. Bitince "Otomatik"e bas.</p>
@@ -260,6 +260,8 @@ function catKart(w, moving) {
     <div class="btn-grid kc-adim" style="margin-top:6px"><button class="btn ghost ${elle === 5 ? 'aktif' : ''}" data-a="catal_tur:5" ${moving ? 'disabled' : ''}>Orta (kolu tak)</button><button class="btn ghost ${acik && !elle ? 'aktif' : ''}" data-a="catal_tur:0">Otomatik</button></div>
     <div class="field" style="margin-top:6px"><label>Kol ortası<small>${orta} µs</small></label>
       <span style="display:flex;gap:8px"><button class="btn sm ghost" data-a="catal_orta:${orta - 10}">−10</button><button class="btn sm ghost" data-a="catal_orta:${orta + 10}">+10</button></span></div>
+    <div class="field"><label>4. turda geri dur<small>Servo 4. turda zorlanıyorsa artır (şimdi ${num(Number(son), 0)} mm)</small></label>
+      <span style="display:flex;gap:8px"><button class="btn sm ghost" data-a="catal_son:${Math.max(0, Number(son) - 1)}">−1</button><button class="btn sm ghost" data-a="catal_son:${Math.min(10, Number(son) + 1)}">+1</button></span></div>
     <div class="field"><label>Servo yönü<small>1. tur düğmesi kolu yanlış kenara götürüyorsa çevir (${yon > 0 ? 'düz' : 'ters'})</small></label>
       <button class="btn sm ghost" data-a="catal_yon">Çevir</button></div>
     <div class="field"><label>İlk tur kenarı<small>Kablo makaraya ${oda ? 'oda' : 'pencere/köşe'} tarafındaki yivden başlıyor</small></label>

@@ -1,12 +1,11 @@
 // Pano: akşam sahnesi (ev + T10X + canlı elektrik), bugünün özeti, yıllık limit, son 30 gün, Togg'un kazancı, uyarılar
 import { colors, mount, stackedBars } from '../charts.js';
 import { kademeSiniri } from '../tariff.js';
-import { AYLAR, ayDa, ayDan, dur, esc, icon, kwh, num, pct, tl, wattFine } from '../ui.js';
+import { AYLAR, ayDa, ayDan, dur, esc, icon, kwh, num, pct, tl, wattFine, motionOK } from '../ui.js';
 
 // Güç değerini sayı + birim olarak ayırır (birim ayrı, küçük yazılır)
 const wParts = (w, fine = false) => (w == null ? ['–', ''] : w >= 1000 ? [num(w / 1000, fine ? 4 : 2), 'kW'] : [num(w), 'W']);
 const wHtml = (w, fine) => { const [n, u] = wParts(w, fine); return `${n}<small>${u}</small>`; };
-const motionOK = () => /[?&]hareket=1/.test(location.search) || !matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Kabloda akan ışın: şarj kartının çerçevesindekinin eşi yumuşağı, peş peşe (sn'de bir). İç içe kısalan soluk çizgiler üst üste binince iki uç da yumuşak söner; uç açık mavi, arkaya doğru turkuazdan maviye döner (--r).
 const ISIN = [...Array.from({ length: 11 }, (_, i) => [32 - i * 2.6, i * 0.4, 'k', i * 10]), [6.5, 1.2, 'u'], [4.6, 1.9, 'u'], [2.8, 2.6, 'u']];
 const isin = (id) => (motionOK() ? `<g class="isin" style="--id:${-(Date.now() % 1000)}ms">${ISIN.map(([l, g, c, r = 0]) =>

@@ -5,6 +5,7 @@ import { closeSheet, hydrateIcons, icon, sheetOpen, toast } from './ui.js';
 import { renderPano, updatePano } from './views/pano.js';
 import { takvim, takvimTahmin } from './takvim.js';
 import { bildirimTazele } from './push.js';
+import { gelisHazirla } from './views/sahne.js';
 import { openSocSheet, renderTogg, updateTogg } from './views/togg.js';
 import { renderEv, updateEv } from './views/ev.js';
 import { renderCihazlar, updateCihazlar } from './views/cihazlar.js';
@@ -216,9 +217,10 @@ initKeypad();
 if (/[?&]hareket=1/.test(location.search)) document.documentElement.dataset.motion = 'force';
 // Araç resmini açılışta bir kez çözüp bellekte tut: Pano/Togg sekmesinde beklemeden görünsün
 const carImg = new Image();
-carImg.src = 'img/t10x.webp';
+carImg.src = `img/t10x-sahne${document.documentElement.dataset.theme === 'light' ? '-g' : ''}.webp`;
 carImg.decode?.().catch(() => {});
 window.__evCarImg = carImg;
+setTimeout(gelisHazirla, 600);   // Togg sekmesinin açılış animasyonu
 viewEl.innerHTML = `<div class="empty" style="padding-top:80px">${icon('bolt')}<br>Veriler yükleniyor…</div>`;
 store.init();
 if (keySaved) setTimeout(() => toast('Kontrol anahtarı kaydedildi ✓ Prizleri artık buradan açıp kapatabilirsin', 4500), 1200);

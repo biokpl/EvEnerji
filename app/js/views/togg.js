@@ -6,7 +6,7 @@ import { chargeCard } from './pano.js';
 import { BAKIM_AY, BAKIM_KM, takvim, tkIkon } from '../takvim.js';
 import { HIZLAR, IL, TATIL, YEDEK, havaHazir, planla, yerKoord, yolHavasi, yolMesafesi } from '../yolculuk.js';
 
-import { aracDurum, bolumler, hizli, sahne, sahneGuncelle } from './sahne.js';
+import { aracDurum, aracGelis, bolumler, hizli, sahne, sahneGuncelle } from './sahne.js';
 
 let bolum = 'arac';                // Togg sekmesinin açık bölümü
 let showAll = false;
@@ -828,6 +828,7 @@ export function renderTogg(el, M, app) {
     <div data-slot="charge">${chargeCard(M)}</div>
     <div data-sekme></div>
     <div class="view" data-govde></div>`;
+  aracGelis(el, !el.classList.contains('no-anim'));
   const govde = el.querySelector('[data-govde]'), sekme = el.querySelector('[data-sekme]');
   el.querySelector('[data-hizli="yol"]').addEventListener('click', () => openYolculuk(M));
   yolHavasi(...yerKoord('Antalya'), yarinGun(), ...yerKoord('İstanbul'));      // plan açılmadan hava hazır olsun (3 saatte bir sorar)

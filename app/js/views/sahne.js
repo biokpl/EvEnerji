@@ -1,5 +1,5 @@
 // Togg sekmesinin sahnesi: kırmızı T10X, büyük şarj yüzdesi, ışık çubuğu, hızlı düğmeler ve bölüm sekmeleri
-import { hm, icon, num } from '../ui.js';
+import { hm, icon, motionOK, num } from '../ui.js';
 
 const DILIM = 30;                                                    // ışık çubuğundaki LED sayısı
 const ONLINE_S = 20 * 60;                                            // bu kadar taze veri = araç uyanık
@@ -30,19 +30,13 @@ export function sahne(M) {
     <div class="sh-ust"><span class="sh-durum"><i></i>${d.ad}</span>${d.saat ? `<span class="sh-saat">${icon('clock')}${d.saat}</span>` : ''}</div>
     <div class="sh-yuzde num" aria-hidden="true">${A ? `<small>%</small><b data-sh="soc">${num(A.soc)}</b>` : ''}</div>
     <div class="sh-araba">
-      <img class="sh-yansi" src="img/t10x.webp" alt="" aria-hidden="true">
-      <img class="sh-img" src="img/t10x.webp" alt="Kırmızı Togg T10X" width="520" height="271">
-      <img class="sh-cam" src="img/t10x-cam.webp" alt="" aria-hidden="true">
+      <img class="sh-img" src="img/t10x-sahne${ek()}.webp" alt="Kırmızı Togg T10X" width="1320" height="650">
       <svg class="sh-far" viewBox="0 0 520 271" aria-hidden="true">
         <defs><filter id="shB" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="7"/></filter></defs>
         <g filter="url(#shB)"><path d="M180 158 221 157 241 198"/><path d="M11 157 7 190"/><path d="M196 124 250 103"/></g>
         <g class="c"><path d="M180 158 221 157 241 198"/><path d="M10 160 7 186"/></g>
       </svg>
-      <svg class="sh-cak" viewBox="0 0 520 271" aria-hidden="true">
-        <defs><radialGradient id="shP"><stop offset="0" stop-color="#fff"/><stop offset=".18" stop-color="#eaf7ff" stop-opacity=".95"/><stop offset=".45" stop-color="#bfe6ff" stop-opacity=".35"/><stop offset="1" stop-color="#bfe6ff" stop-opacity="0"/></radialGradient></defs>
-        <ellipse cx="216" cy="115" rx="105" ry="78" fill="url(#shP)"/><ellipse cx="216" cy="115" rx="190" ry="7" fill="url(#shP)"/>
-        <ellipse cx="27" cy="104" rx="72" ry="60" fill="url(#shP)"/><ellipse cx="27" cy="104" rx="120" ry="5" fill="url(#shP)"/>
-      </svg>
+      <img class="sh-img sh-cak" src="img/t10x-far.webp" alt="" width="1320" height="650">
     </div>
     ${A ? `<div class="sh-cubuk" data-sh="led">${ledler(A.soc, alt)}</div>
     <div class="sh-alt">
@@ -51,6 +45,40 @@ export function sahne(M) {
       <div><b>${A.odo ? `${num(A.odo)}<small> km</small>` : '–'}</b><span>toplam</span></div>
     </div>` : ''}
   </section>`;
+}
+
+// Açılış: araç sol uzaktan gelir, dönerek yerine park eder. Duran resim (t10x-sahne) animasyonun son karesinin
+// kendisidir; gündüz (-g, açık camlı) ve gece için ayrı dosya vardır (EvEnerji_gorsel/gelis_son.py).
+// Dosya hazır değilse ya da "hareketi azalt" açıksa araç doğrudan yerinde görünür.
+const GELIS_MS = 102 * 33, DURDU_MS = 87 * 33, gelis = {};
+let sonGelis = 0;
+const ek = () => (document.documentElement.dataset.theme === 'light' ? '-g' : '');
+export function gelisHazirla() {
+  const e = ek();
+  if (!motionOK()) return null;
+  gelis[e] ||= fetch(`img/t10x-gelis${e}.webp`).then((r) => (r.ok ? r.blob() : null)).catch(() => null)
+    .then((b) => { if (!b) delete gelis[e]; return b; });
+  return gelis[e];
+}
+let oynayan = null;                                         // süren giriş: yeni veri sayfayı yeniden çizerse kaldığı yerden devam eder
+export async function aracGelis(el, yeni = true) {
+  const k = el.querySelector('.sh-araba');
+  if (!k) return;
+  if (oynayan) { k.classList.add(...oynayan.sinif); k.prepend(oynayan.im); return; }
+  if (!yeni || !motionOK() || Date.now() - sonGelis < 15e3) return;
+  k.classList.add('geliyor');
+  const b = await Promise.race([gelisHazirla(), new Promise((r) => setTimeout(r, 1200))]);
+  const im = new Image();
+  if (b) { im.className = 'sh-img sh-gel'; im.alt = ''; im.src = URL.createObjectURL(b); }   // yeni adres: animasyon her seferinde baştan oynar
+  const hazir = b && await new Promise((r) => { im.onload = () => r(true); im.onerror = () => r(false); });
+  const yer = k.isConnected ? k : document.querySelector('.sh-araba');                       // beklerken yeniden çizildiyse yenisi
+  if (!hazir || !yer || oynayan) { k.classList.remove('geliyor'); if (b) URL.revokeObjectURL(im.src); return; }
+  sonGelis = Date.now(); oynayan = { im, sinif: ['geliyor'] };
+  yer.classList.add('geliyor'); yer.prepend(im);
+  const sinif = (...s) => { const p = im.parentElement; p?.classList.remove('geliyor', 'gecis', 'selam'); p?.classList.add(...s); oynayan.sinif = s; };
+  setTimeout(() => sinif('geliyor', 'selam'), DURDU_MS + 120);                              // park edince iki hızlı selektör
+  setTimeout(() => sinif('gecis', 'geldi', 'selam'), GELIS_MS + 120);                                // netlik yumuşakça artar
+  setTimeout(() => { sinif('geldi', 'selam'); im.remove(); URL.revokeObjectURL(im.src); oynayan = null; }, GELIS_MS + 620);
 }
 
 // Canlı şarjda: sahneyi yeniden kurmadan yalnız sayılar ve LED'ler

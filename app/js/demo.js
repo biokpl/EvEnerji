@@ -105,7 +105,8 @@ export function buildDemo(now = new Date()) {
     },
     status: { ts, devices: 3, host: 'demo', ntfy: 'EvEnerji-demo' },
     discovered: { gunsan_priz_2: { name: 'Günsan Priz 2', product: 'Günsan Akıllı Priz 16A', category: 'cz', provider: 'tuya' } },
-    winder: { state: { online: true, state: active ? 'acik' : 'sarili', d: active ? 'ASAGIDA' : 'PARK', t: '', mm: active ? 4200 : 0, inis: 4200, bilinir: true, hata: '', ts } },
+    winder: { state: { online: true, state: active ? 'acik' : 'sarili', d: active ? 'ASAGIDA' : 'PARK', t: '', mm: active ? 5000 : 0, inis: 5000, bilinir: true, hata: '', ts, rssi: -75, ip: '192.168.1.50', hz: [100, 70, 800], mmn: 47.5,
+      cat: [true, 0, 4.93, 57.9, 1780, -1, 0, 4.93, 0, 40, 4, 1], son: [4987, 105, 5, 5100, 'tamam', 4413, 4637, 78381, 100], dlT: [6362, 7253, 6954, 7726, 7001, 7837, 7492, 8460, 8588, 10699, 0, 0] } },
     _active: active,
   };
 }

@@ -216,6 +216,14 @@ async function demoCommand(st, device, action) {
     if (ad === 'dur') { clearInterval(w._t); w.state = 'durdu'; w.ts = Date.now() / 1000; st.emit('live'); return { ok: true, msg: 'Kablo çekiciye iletildi' }; }
     if (ad === 'inis') { w.inis = Math.round(parseFloat(deger) * 1000); st.emit('live'); return { ok: true, msg: 'Kablo çekiciye iletildi' }; }
     if (ad === 'burasi_park') { w.mm = 0; w.state = 'sarili'; w.bilinir = true; st.emit('live'); return { ok: true, msg: 'Kablo çekiciye iletildi' }; }
+    if (ad.startsWith('catal') || ad === 'makara_bos') {
+      const yer = { catal: 0, catal_tur: 1, catal_orta: 4, catal_tur0: 7, catal_son: 8, catal_kol: 9, catal_ilk: 10, catal_kay: 11 }[ad];
+      if (yer != null) w.cat[yer] = ad === 'catal' ? deger === '1' : parseFloat(deger);
+      if (ad === 'catal_yon') w.cat[5] = -w.cat[5];
+      if (ad === 'catal_bas') w.cat[6] = w.cat[6] ? 0 : 1;
+      st.emit('live');
+      return { ok: true, msg: 'Kablo çekiciye iletildi' };
+    }
     const asagi = ad === 'indir' || ad === 'asagi';
     const hedef = ad === 'indir' ? w.inis : ad === 'topla' ? 0 : Math.max(0, w.mm + (asagi ? 1 : -1) * parseFloat(deger || 0));
     w.state = asagi ? 'aciliyor' : 'sariyor';

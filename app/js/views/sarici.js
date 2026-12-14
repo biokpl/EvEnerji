@@ -1,13 +1,15 @@
-// Kablo çekici (ESP32-C3, Kablo Sarıcı projesi): durum, indir/topla/dur, ince ayar, şarjla kilit kuralı.
-// Cihaz winder/state yazar ({online, state, d, t, mm, inis, bilinir, hata, ts}); komutlar Pi'ye imzalı gider,
+// Kablo çekici (ESP32-C3, Kablo Sarıcı projesi). İki ekran:
+//   #sarici        sahne, İndir / Topla / Dur, son toplamanın hız karnesi
+//   #sarici-ayar   açılır bölümler hâlinde bütün ayarlar (üstte durum şeridi ve Dur hep durur)
+// Cihaz winder/state yazar ({online, state, d, t, mm, inis, bilinir, hata, ts, cat, dlI, dlT}); komutlar Pi'ye imzalı gider,
 // Pi şarj kilidini denetleyip winder/cmd'ye yazar.
 import { ago, alertBox, esc, icon, num, toast } from '../ui.js';
 
 const STATES = {
-  sarili: { t: 'Park: yukarıda', cls: 'good', ic: 'lock' },
-  acik: { t: 'Kablo aşağıda', cls: 'mid', ic: 'plug' },
-  sariyor: { t: 'Toplanıyor…', cls: 'mid', ic: 'up' },
-  aciliyor: { t: 'İniyor…', cls: 'mid', ic: 'downArrow' },
+  sarili: { t: 'Parkta', cls: 'good', ic: 'lock' },
+  acik: { t: 'Aşağıda', cls: 'mid', ic: 'plug' },
+  sariyor: { t: 'Toplanıyor', cls: 'mid', ic: 'up' },
+  aciliyor: { t: 'İniyor', cls: 'mid', ic: 'downArrow' },
   durdu: { t: 'Durduruldu', cls: 'mid', ic: 'stop' },
   bilinmiyor: { t: 'Konum bilinmiyor', cls: 'mid', ic: 'alert' },
   hata: { t: 'Hata', cls: 'bad', ic: 'alert' },
@@ -37,32 +39,46 @@ function plug(x, y, angle) {
   </g>`;
 }
 
-// Sahne: makara kutunun tam ortasında; kablo sağ üstteki küçük makaradan dikey iner. Her şey tek sayıdan
-// (gösterilen metre) çizilir: makara açısı, sarılı halkalar, kablo boyu ve fiş hep birbiriyle uyumludur.
-const CX = 150, CY = 112, R0 = 34, DR = 8, HALKA = 6;      // makara merkezi, en iç halka, halka aralığı, halka sayısı
-const PX = 250, PY = 34, PR = 11;                           // küçük makara
-const FIS_UST = 66, FIS_ALT = 204;                          // fişin kablo girişi: parkta / en altta
-const FISX = PX + PR;
+// Sahne: solda balkonun içi ve makara, sağda dışarı sarkan kablo, altta araç, kenarda metre cetveli.
+// Her şey tek sayıdan (gösterilen metre) çizilir: makara açısı, sarılı halkalar, kablo boyu, fiş ve cetveldeki işaret.
+const CX = 108, CY = 122, R0 = 29, DR = 7, HALKA = 6;       // makara merkezi, en iç halka, halka aralığı, halka sayısı
+const PX = 247, PY = 46, PR = 10;                           // dış makara
+const FIS_UST = 76, FIS_ALT = 262, FK = 0.8;                // fişin kablo girişi: parkta / en altta; fiş ölçeği
+const FISX = PX + PR, CETX = 316;                           // kablonun düşey ekseni, cetvel
 const kutup = (a, rr) => [CX + rr * Math.cos((a * Math.PI) / 180), CY + rr * Math.sin((a * Math.PI) / 180)];
-function reel() {
+function reel(inis = 5) {
+  const yer = (m) => FIS_UST + (FIS_ALT - FIS_UST) * Math.min(1, m / Math.max(inis, 0.5));
+  const cizgi = Array.from({ length: Math.floor(inis * 2 + 0.01) + 1 }, (_, i) => i / 2);
   return `
-  <svg class="kc-svg" viewBox="0 4 300 290" aria-hidden="true" style="--cable:#4d86b8;--cable-hi:#9cc4e4">
-    <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent-d)"/><stop offset="1" stop-color="var(--accent)"/></linearGradient>
-      <radialGradient id="kc-isik"><stop offset="0" stop-color="var(--accent)" stop-opacity=".28"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></radialGradient></defs>
-    <circle class="kc-hale" cx="${CX}" cy="${CY}" r="112" fill="url(#kc-isik)"/>
-    <circle cx="${CX}" cy="${CY}" r="92" fill="var(--card-hi)" stroke="var(--line)" stroke-width="2"/>
+  <svg class="sr-svg" viewBox="0 0 360 372" aria-hidden="true">
+    <defs>
+      <linearGradient id="sr-gok" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sr-gok1)"/><stop offset="1" stop-color="var(--sr-gok2)"/></linearGradient>
+      <linearGradient id="sr-ic" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--sr-ic1)"/><stop offset="1" stop-color="var(--sr-ic2)"/></linearGradient>
+      <linearGradient id="sr-jant" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--sr-jant1)"/><stop offset="1" stop-color="var(--sr-jant2)"/></linearGradient>
+    </defs>
+    <rect width="360" height="372" fill="url(#sr-gok)"/>
+    <path d="M0 0H226V226H0Z" fill="url(#sr-ic)"/>
+    <path d="M0 240H214V372H0Z" fill="var(--sr-duvar)"/><path d="M0 226H230V240H0Z" fill="var(--sr-mermer)"/>
+    <path d="M226 67V226M226 0V34" stroke="var(--sr-cerceve)" stroke-width="5"/>
+    <rect x="206" y="60" width="52" height="7" rx="2" fill="var(--sr-mermer)"/>
+    <path d="M0 352H360V372H0Z" fill="var(--sr-yer)"/>
+    <ellipse cx="112" cy="356" rx="104" ry="6" fill="#000" opacity=".28"/>
+    <image href="img/t10x.webp" x="8" y="250" width="206" height="107"/>
+    <circle cx="${CX}" cy="${CY}" r="84" fill="var(--sr-kapak)" stroke="var(--line)" stroke-width="1.5"/>
     <g data-k="don">
-      ${Array.from({ length: HALKA }, (_, n) => `<g data-halka="${n}"><circle cx="${CX}" cy="${CY}" r="${R0 + n * DR}" fill="none" stroke="var(--cable)" stroke-width="7.5"/><circle cx="${CX}" cy="${CY}" r="${R0 + n * DR}" fill="none" stroke="var(--cable-hi)" stroke-width="1.2" stroke-dasharray="4 6" opacity=".75"/></g>`).join('')}
-      ${[0, 60, 120, 180, 240, 300].map((a) => { const [x, y] = kutup(a, 84); return `<line x1="${CX}" y1="${CY}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="url(#rg)" stroke-width="4" stroke-linecap="round" opacity=".6"/>`; }).join('')}
-      <circle cx="${CX}" cy="${CY}" r="85" fill="none" stroke="url(#rg)" stroke-width="5"/>
-      <circle cx="${CX}" cy="${CY}" r="22" fill="var(--card-solid)" stroke="url(#rg)" stroke-width="4"/>
-      <circle cx="${CX}" cy="${CY - 13}" r="2.6" fill="var(--accent)"/>
-      <circle cx="${CX}" cy="${CY}" r="6" fill="var(--accent)"/>
+      ${Array.from({ length: HALKA }, (_, n) => `<g data-halka="${n}"><circle cx="${CX}" cy="${CY}" r="${R0 + n * DR}" fill="none" stroke="#2f7fd6" stroke-width="6.4"/><circle cx="${CX}" cy="${CY}" r="${R0 + n * DR}" fill="none" stroke="#9cc9fa" stroke-width="1" stroke-dasharray="5 9" opacity=".6"/></g>`).join('')}
+      ${[0, 60, 120, 180, 240, 300].map((a) => { const [x, y] = kutup(a, 74); return `<line x1="${CX}" y1="${CY}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="url(#sr-jant)" stroke-width="5" stroke-linecap="round" opacity=".82"/>`; }).join('')}
+      <circle cx="${CX}" cy="${CY}" r="75" fill="none" stroke="url(#sr-jant)" stroke-width="6"/>
+      <circle cx="${CX}" cy="${CY}" r="20" fill="var(--sr-kapak)" stroke="url(#sr-jant)" stroke-width="3"/>
+      <circle cx="${CX}" cy="${CY - 12}" r="2.4" fill="var(--accent)"/><circle cx="${CX}" cy="${CY}" r="5" fill="var(--accent)"/>
     </g>
-    <path data-k="kablo" fill="none" stroke="var(--cable)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
-    <path data-k="iz" fill="none" stroke="var(--cable-hi)" stroke-width="1.6" stroke-dasharray="7 13" stroke-linecap="round" opacity=".85"/>
-    <g data-k="kmak"><circle cx="${PX}" cy="${PY}" r="${PR - 3}" fill="var(--card-solid)" stroke="url(#rg)" stroke-width="3"/><line x1="${PX - 5}" y1="${PY}" x2="${PX + 5}" y2="${PY}" stroke="var(--accent)" stroke-width="2"/></g>
-    <g data-k="fis">${plug(0, 0, 90)}</g>
+    <g class="sr-cet"><path d="M${CETX} ${FIS_UST}V${FIS_ALT}" stroke="var(--sr-ciz)" stroke-width="1.5"/>
+      ${cizgi.map((m) => `<path d="M${CETX} ${yer(m).toFixed(1)}h${m % 1 ? 5 : 9}" stroke="var(--sr-ciz)" stroke-width="1.5"/>${m % 1 ? '' : `<text x="${CETX + 14}" y="${(yer(m) + 4).toFixed(1)}">${m}</text>`}`).join('')}</g>
+    <path data-k="kablo" fill="none" stroke="#2f7fd6" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path data-k="iz" fill="none" stroke="#b9dafc" stroke-width="1.5" stroke-dasharray="7 13" stroke-linecap="round" opacity=".7"/>
+    <g data-k="kmak"><circle cx="${PX}" cy="${PY}" r="${PR - 2.5}" fill="var(--sr-kapak)" stroke="url(#sr-jant)" stroke-width="3"/><line x1="${PX - 4.5}" y1="${PY}" x2="${PX + 4.5}" y2="${PY}" stroke="var(--accent)" stroke-width="1.8"/></g>
+    <g data-k="fis"><g transform="scale(${FK})">${plug(0, 0, 90)}</g></g>
+    <path data-k="isaret" d="M${CETX - 3} 0l-8 -5v10z" fill="var(--accent)"/>
   </svg>`;
 }
 
@@ -90,6 +106,7 @@ function sahneCiz() {
   q('kablo').setAttribute('d', d); q('iz').setAttribute('d', d);
   q('iz').setAttribute('stroke-dashoffset', (-(G.mm * 0.17) % 20).toFixed(2));
   q('fis').setAttribute('transform', `translate(${FISX} ${fy.toFixed(1)})`);
+  q('isaret').setAttribute('transform', `translate(0 ${fy.toFixed(1)})`);
 }
 
 function kareAt(t) {
@@ -112,27 +129,27 @@ function sahneGuncelle(el, w, online) {
   const yon = online && w.state === 'aciliyor' ? 1 : online && w.state === 'sariyor' ? -1 : 0;
   const mm = Math.max(0, w.mm || 0);
   if (mm !== G.hedef || yon !== G.yon) G.t = performance.now();
-  G.el = el.querySelector('.reel-stage'); G.hedef = mm; G.yon = yon; G.inis = w.inis || 5000;
+  G.el = el.querySelector('.sr-sahne'); G.hedef = mm; G.yon = yon; G.inis = w.inis || 5000;
   if (G.mm === null || azHareket() || document.hidden) G.mm = mm;
   if (!G.el) return;
-  G.el.classList.toggle('hareketli', !!yon);
   sahneCiz();
   if (!G.kare) { G.son = 0; G.kare = requestAnimationFrame(kareAt); }
 }
-export { reel };
 
 const isOnline = (w) => !!(w?.online && w.ts > 1.7e9 && Date.now() / 1000 - w.ts < 100);
 const metre = (w) => Math.max(0, w?.mm || 0) / 1000;
 const inisM = (w) => (w?.inis || 0) / 1000;
 const doluluk = (w) => (w.bilinir && inisM(w) ? Math.min(100, (metre(w) / inisM(w)) * 100) : 0);
-// Bu imza değişmedikçe ekran yeniden çizilmez; yalnız metre/çubuk/zaman güncellenir
-const sig = (M) => { const w = M.winder; return JSON.stringify([isOnline(w), w?.state, w?.hata, w?.bilinir, w?.inis, w?.son, boyunda(w), zayif(w), M.evW > 50, catSig(w)]); };
-// 72 sarım yardımcısı: cat = [açık, elle tur (0 otomatik), tur, Y mm, orta µs, yön, 1. tur oda tarafı, parkta tur]
-const catSig = (w) => (Array.isArray(w?.cat) ? [w.cat[0], w.cat[1], w.cat[4], w.cat[5], w.cat[6], w.cat[7], w.cat[8]] : null);
+const sarimDizi = (w) => (Array.isArray(w?.cat) ? w.cat : null);   // [açık, elle tur (0 otomatik), tur, Y, orta µs, yön, kenar, parkta tur, 4. tur payı, kol, 1. tur payı, kaydırma]
+// Bu imza değişmedikçe ekran yeniden çizilmez; yalnız metre/çubuk/zaman güncellenir (cat[2], cat[3] harekette sürekli değişir)
+const sig = (M) => {
+  const w = M.winder, yol = MOVING.includes(w?.state);
+  return JSON.stringify([isOnline(w), w?.state, w?.hata, w?.bilinir, w?.inis, w?.son, boyunda(w), wifi(w).n, M.evW > 50, sarimDizi(w)?.filter((_, i) => i !== 2 && i !== 3), yol ? 0 : w?.dlT]);
+};
 // iniş boyuna varıldı mı (bir sensör adımı = 4,75 cm pay); wifi -82 dBm altı komutları geciktirir
 const boyunda = (w) => !!(w?.bilinir && w.inis && w.mm >= w.inis - 48);
-const zayif = (w) => (w?.rssi || 0) < -82;
-let drawn = '';
+const wifi = (w) => { const r = w?.rssi || 0; return !r ? { n: 0, t: '–' } : r < -82 ? { n: 1, t: 'Zayıf' } : r < -72 ? { n: 2, t: 'Orta' } : { n: 3, t: 'İyi' }; };
+let drawn = '', drawnAyar = '';
 let cvNo = null;            // cihazın son yanıt numarası: yenisi gelince sonuç ekranda gösterilir
 const OLAGAN = ['tamam', 'iniyor', 'toplanıyor'];
 const SONUC = { tamam: 'tamamlandı', durdu: 'kablo akmadı, durdu', akim: 'motor zorlandı', dur: 'elle durduruldu', makara: 'kablo makarada boşaldı', sure: 'süre aşımı', geri: 'takıldı, gevşeklik geri sarıldı' };
@@ -145,85 +162,52 @@ function cihazYaniti(w) {
   cvNo = cv[0];
 }
 
+
+// Son toplamanın karnesi: cihaz her 0,5 m'de geçen süreyi (ms) verir. Sensör 47,5 mm'de bir saydığı için dilimdeki gerçek yol nabızdan bulunur.
+const T_REF = 82, T_YAVAS = 95;                  // sağlıklı toplama 75–82 sn (2026-12-14 ölçümü); 95'i geçerse bakılmalı
+function karne(w) {
+  const D = w?.dlT;
+  if (!Array.isArray(D) || MOVING.includes(w.state) || w.mm > 60) return null;
+  const adim = w.mmn || 47.5, K = Math.round((w.inis || 5000) / adim), yol = [];
+  for (let k = 1; k <= K; k++) { const i = Math.min(11, Math.floor((k * adim) / 500)); yol[i] = (yol[i] || 0) + adim; }
+  const hiz = yol.map((y, i) => (D[i] > 0 && y > 240 ? (y / D[i]) * 100 : y > 240 ? 0 : null)).filter((h) => h !== null);   // cm/sn; yarım dilimden kısa artık sayılmaz
+  if (!hiz.length || hiz.some((h) => !h)) return null;                       // yarım toplama: karne çıkmaz
+  return { sn: D.reduce((a, b) => a + b, 0) / 1000, hiz: hiz.reverse() };   // sarım sırası: aşağıdan yukarı
+}
+function karneKart(w) {
+  const k = karne(w);
+  if (!k) return '';
+  const tepe = Math.max(...k.hiz, 8), orta = k.hiz.reduce((a, b) => a + b, 0) / k.hiz.length;
+  const yavas = k.sn > T_YAVAS, zor = k.hiz.findIndex((h, i) => i > 0 && h < orta * 0.6);
+  const [cls, yazi] = yavas ? ['bad', 'Yavaşladı'] : zor > 0 ? ['mid', 'Zorlandı'] : ['good', 'Düzgün'];
+  const not = yavas ? `Sağlıklı toplama ${T_REF} saniye civarında. Kablo kirlenmiş, soğuktan sertleşmiş ya da üst üste binmiş olabilir.`
+    : zor > 0 ? `${num(zor * 0.5, 1)} m sarıldığında belirgin yavaşladı; kabloya orada bak.` : `Sağlıklı toplama 75–${T_REF} saniye sürer. ${T_YAVAS} saniyeyi geçerse burası uyarır.`;
+  return `<div class="card sr-karne"><div class="card-head"><h2>Son toplama</h2><span class="badge ${cls}">${yazi}</span></div>
+    <div class="sr-sure"><b>${num(k.sn, 0)}</b><span>saniye · ortalama ${num(orta, 1)} cm/sn</span></div>
+    <div class="sr-cub" role="img" aria-label="Sarım boyunca hız, saniyede cm">${k.hiz.map((h, i) => `<i class="${i === zor ? 'z' : ''}" style="height:${((h / tepe) * 100).toFixed(0)}%"><em>${num(h, 1)}</em></i>`).join('')}</div>
+    <div class="sr-cub-alt"><span>Kalkış, en ağır yük</span><span>Park</span></div>
+    <p class="cumle">${not}</p></div>`;
+}
+
 // Firebase diziyi parça parça da gönderebilir; son = [mm, h1, h2, tepe, sonuç, ort, taban, ms, %]
 function sonSatir(w) {
   const n = w.son;
-  if (!n || n[4] === '-' || n[7] == null || !(n[7] > 0)) return '';
-  return `Son hareket: ${num(n[0] / 10, 0)} cm · ${num(n[7] / 1000, 1)} sn · ${SONUC[n[4]] || esc(n[4])}`;
+  return !n || n[4] === '-' || !(n[7] > 0) ? '' : `${num(n[0] / 10, 0)} cm · ${num(n[7] / 1000, 1)} sn · ${SONUC[n[4]] || esc(n[4])}`;
 }
-
 function infoLine(w) {
   const eski = Date.now() / 1000 - w.ts > 60 ? ` · ${ago(w.ts)}` : '';
   if (!w.bilinir) return `<b>–</b><span>konum bilinmiyor${eski}</span>`;
-  if (w.mm < -24) return `<b>${num(-w.mm / 10, 0)} cm</b><span>park noktasının üstünde${eski}</span>`;
-  const m = metre(w);
-  return `<b>${num(m, 2)} m</b><span>${m < 0.05 ? 'kablo yukarıda' : 'kablo aşağıda'} · iniş boyu ${num(inisM(w), 2)} m${eski}</span>`;
+  if (w.mm < -24) return `<b>${num(-w.mm / 10, 0)}<small>cm</small></b><span>park noktasının üstünde${eski}</span>`;
+  return `<b>${num(metre(w), 2)}<small>m</small></b><span>iniş boyu ${num(inisM(w), 2)} m${eski}</span>`;
 }
 
-export function renderSarici(el, M, app) {
-  const w = M.winder || {};
-  const online = isOnline(w);
-  const st = STATES[w.state] || { t: w.t || 'Bilinmiyor', cls: 'mid', ic: 'reel' };
-  const charging = M.evW > 50;
-  const moving = online && MOVING.includes(w.state);
-  const offMove = !online || charging || moving;
-  const neden = !online ? '' : charging ? 'Şarj sürerken kablo hareket etmez.' : '';
-  cihazYaniti(w);
-  drawn = sig(M);
-  el.innerHTML = `
-    <div class="card hero">
-      <div class="reel-stage${online ? '' : ' bagsiz'}">${reel()}</div>
-      <div class="state-pill">${online ? `<span class="badge ${st.cls}">${icon(st.ic)}${st.t}</span>` : `<b class="kc-kapali">Kablo çekici kapalı</b>
-        <p class="cumle" style="margin:4px auto 0;max-width:280px">Kart açılıp Wi-Fi'ye bağlanınca düğmeler burada belirir. ${w.ts > 1.7e9 ? `Son haber ${ago(w.ts)}.` : 'Henüz haber gelmedi.'}</p>`}
-        ${online ? `<div class="kc-metre" id="kc-bilgi">${infoLine(w)}</div>
-        <div class="progress" style="max-width:260px;margin:10px auto 0"><i id="kc-cubuk" style="width:${doluluk(w)}%"></i></div>` : ''}</div>
-      ${online && w.hata ? `<div style="position:relative;z-index:1;margin-top:12px">${alertBox('warn', 'alert', 'Hata', esc(w.hata))}</div>` : ''}
-      ${online ? `<div class="kc-dugme">
-        <button class="kc-btn indir" data-a="indir" ${offMove || !w.bilinir || boyunda(w) ? 'disabled' : ''}>${icon('downArrow')}<span>İndir</span></button>
-        <button class="kc-btn topla" data-a="topla" ${offMove || !w.bilinir || (w.state === 'sarili' && w.mm <= 0) ? 'disabled' : ''}>${icon('up')}<span>Topla</span></button>
-        <button class="kc-btn dur ${moving ? 'aktif' : ''}" data-a="dur" ${!online ? 'disabled' : ''}>${icon('stop')}<span>Dur</span></button>
-      </div>` : ''}
-      ${neden ? `<div class="hint" style="position:relative;z-index:1;margin-top:8px;text-align:center">${neden}</div>` : ''}
-      ${online && !w.bilinir ? `<div style="position:relative;z-index:1;margin-top:12px">${alertBox('warn', 'alert', 'Konum bilinmiyor', 'Adım adım yukarı al, soket yuvaya yanaşınca "Burası park"a bas.')}</div>` : ''}
-      ${online && sonSatir(w) ? `<div class="muted" style="position:relative;z-index:1;font-size:12px;margin-top:10px;text-align:center">${sonSatir(w)}</div>` : ''}
-      ${online && zayif(w) ? `<div style="position:relative;z-index:1;margin-top:10px">${alertBox('warn', 'wifi', 'Wi-Fi zayıf', `${num(w.rssi, 0)} dBm: komutlar gecikebilir.`)}</div>` : ''}
-    </div>
-    ${online ? `<div class="card"><h2>İnce ayar</h2>
-      <div class="btn-grid kc-adim">
-        <button class="btn ghost" data-a="asagi:50" ${offMove ? 'disabled' : ''}>${icon('downArrow')}5 cm sal</button>
-        <button class="btn ghost" data-a="yukari:50" ${offMove ? 'disabled' : ''}>${icon('up')}5 cm topla</button>
-        <button class="btn ghost" data-a="asagi:200" ${offMove ? 'disabled' : ''}>${icon('downArrow')}20 cm sal</button>
-        <button class="btn ghost" data-a="yukari:200" ${offMove ? 'disabled' : ''}>${icon('up')}20 cm topla</button>
-      </div>
-      <div class="field" style="margin-top:6px"><label>İniş boyu (m)<small>Soket şarj ağzına rahat yetişsin, fazlası yerde kalmasın.</small></label>
-        <span style="display:flex;gap:8px;align-items:center"><input class="input num" id="kc-inis" inputmode="decimal" placeholder="${num(inisM(w), 2)}" aria-label="İniş boyu (m)">
-        <button class="btn sm ghost" id="kc-kaydet">Kaydet</button></span></div>
-      <div class="field"><label>Burası park<small>Soket yukarıda, yuvanın ağzındaysa konumu 0 yapar.</small></label>
-        <button class="btn sm ghost" data-a="burasi_park" ${moving || !online ? 'disabled' : ''}>${icon('lock')}Sıfırla</button></div>
-      <div class="field"><label>Makara boş<small>Kablonun tamamı dışarıdayken bas: çatal 1. turdan başlar. Makarada 10–15 cm kalması sorun değil.</small></label>
-        <button class="btn sm ghost" data-a="makara_bos" ${moving || !online ? 'disabled' : ''}>Ayarla</button></div>
-    </div>
-    <div class="card"><h2>Makara sarımı (bakım)</h2>
-      <p class="hint">Yalnız makarayı sıfırdan sararken ya da yivden kayan kabloyu düzeltirken kullan. Koruma kapalı: kablo aşağı inmese de makara döner. Kabloyu elinle yive yerleştir. Bitince soketi yuvaya oturt, "Burası park"a bas.</p>
-      <div class="btn-grid kc-adim">
-        <button class="btn ghost" data-a="sarim_gevset:50" ${offMove ? 'disabled' : ''}>${icon('downArrow')}Sarımı 5 cm gevşet</button>
-        <button class="btn ghost" data-a="sarim_sar:50" ${offMove ? 'disabled' : ''}>${icon('up')}Sarımı 5 cm sar</button>
-        <button class="btn ghost" data-a="sarim_gevset:200" ${offMove ? 'disabled' : ''}>${icon('downArrow')}Sarımı 20 cm gevşet</button>
-        <button class="btn ghost" data-a="sarim_sar:200" ${offMove ? 'disabled' : ''}>${icon('up')}Sarımı 20 cm sar</button>
-      </div>
-    </div>
-    ${Array.isArray(w.cat) ? catKart(w, moving) : ''}` : ''}
-    <div class="card">
-      <h2>Güvenlik kuralları</h2>
-      <div class="alerts">
-        ${alertBox(charging ? 'warn' : 'ok', 'bolt', charging ? 'Şarj sürüyor' : 'Şarj yok', charging ? 'Şarj bitmeden kablo indirilip toplanamaz (Dur her zaman çalışır).' : 'Kablo çekici komut alabilir.')}
-        ${alertBox('info', 'lock', 'Parktayken şarj açılmaz', 'Kablo yukarıdayken, hareket halindeyken ya da hatada Togg prizi uzaktan açılamaz.')}
-        ${alertBox('info', 'bell', 'Şarj bitince', 'Pi "şarj bitti" bildirimi gönderir; kablo aşağıdaysa buradan tek dokunuşla toplayabilirsin.')}
-      </div>
-    </div>`;
-
-  sahneGuncelle(el, w, online);
-
+const SORU = {
+  indir: 'Kablo inecek. Altında kimse yok, araç üstü boş mu?',
+  topla: 'Soket araçtan çıkarıldı mı? Kablo toplanacak.',
+  burasi_park: 'Soket şu an yukarıda, yuvanın ağzında mı? Konum 0 sayılacak; yanlışsa Topla kabloyu yarıda bırakır ya da yuvayı zorlar.',
+  makara_bos: 'Kablonun tamamı dışarıda mı? Makara boş sayılacak; yanlışsa çatal kabloyu yanlış tura sarar.',
+};
+function bagla(el, app) {
   const send = async (b, action) => {
     if (action !== 'dur') b.disabled = true;
     try {
@@ -235,51 +219,146 @@ export function renderSarici(el, M, app) {
   };
   el.querySelectorAll('[data-a]').forEach((b) => b.addEventListener('click', () => {
     const a = b.dataset.a;
-    if (a === 'indir' && !confirm('Kablo inecek. Altında kimse yok, araç üstü boş mu?')) return;
-    if (a === 'topla' && !confirm('Soket araçtan çıkarıldı mı? Kablo toplanacak.')) return;
-    if (a === 'burasi_park' && !confirm('Soket şu an yukarıda, yuvanın ağzında mı? Konum 0 sayılacak; yanlışsa Topla kabloyu yarıda bırakır ya da yuvayı zorlar.')) return;
+    if (SORU[a] && !confirm(SORU[a])) return;
     send(b, a);
   }));
-  el.querySelector('#kc-kaydet')?.addEventListener('click', (e) => {
-    const m = parseFloat(String(el.querySelector('#kc-inis').value).replace(',', '.'));
-    if (!(m >= 0.5 && m <= 5.6)) { toast('İniş boyu 0,5–5,6 m arası olmalı'); return; }
-    send(e.currentTarget, `inis:${m.toFixed(2)}`);
+  const alan = (kaydet, girdi, komut, az, cok, uyari) => el.querySelector(kaydet)?.addEventListener('click', (e) => {
+    const v = parseFloat(String(el.querySelector(girdi).value).replace(',', '.'));
+    if (!(v >= az && v <= cok)) { toast(uyari); return; }
+    send(e.currentTarget, `${komut}:${v.toFixed(2)}`);
   });
-  el.querySelector('#kc-tur0-k')?.addEventListener('click', (e) => {
-    const n = parseFloat(String(el.querySelector('#kc-tur0').value).replace(',', '.'));
-    if (!(n >= 1 && n <= 16)) { toast('1–16 tur arası olmalı'); return; }
-    send(e.currentTarget, `catal_tur0:${n.toFixed(2)}`);
-  });
+  alan('#kc-kaydet', '#kc-inis', 'inis', 0.5, 5.6, 'İniş boyu 0,5–5,6 m arası olmalı');
+  alan('#kc-tur0-k', '#kc-tur0', 'catal_tur0', 1, 16, '1–16 tur arası olmalı');
 }
 
-// 72 sarım yardımcısı (servolu çatal) ayarı
-function catKart(w, moving) {
-  const [acik, elle, , , orta, yon, oda, tur0, son = 3, kol = 40, ilk, kay] = w.cat;
-  const t = (k) => `<button class="btn ghost ${elle === k ? 'aktif' : ''}" data-a="catal_tur:${k}" ${moving ? 'disabled' : ''}>${k}. tur</button>`;
-  return `<div class="card"><h2>Sarım yardımcısı</h2>
-    <p class="hint">Servolu çatal kabloyu makarada sıradaki tura yönlendirir. Ayar: kolu 1–4. tura götür, çatal o yivin tam karşısında mı bak. Kaymışsa ortayı 10 µs adımlarla düzelt. Bitince "Otomatik"e bas.</p>
-    <div class="field"><label>Durum<small>${acik ? (elle === 5 ? 'Servo tam ortada (kolu takmak için)' : elle ? `Kol elle ${elle}. turda` : 'Açık: kablo boyuna göre otomatik') : 'Kapalı: servo boşta'}</small></label>
-      <button class="btn sm ghost" data-a="catal:${acik ? 0 : 1}">${acik ? 'Kapat' : 'Aç'}</button></div>
-    <div class="btn-grid kc-adim">${t(1)}${t(2)}${t(3)}${t(4)}</div>
-    <div class="btn-grid kc-adim" style="margin-top:6px"><button class="btn ghost ${elle === 5 ? 'aktif' : ''}" data-a="catal_tur:5" ${moving ? 'disabled' : ''}>Orta (kolu tak)</button><button class="btn ghost ${acik && !elle ? 'aktif' : ''}" data-a="catal_tur:0">Otomatik</button></div>
-    <div class="field" style="margin-top:6px"><label>Kol ortası<small>${orta} µs</small></label>
-      <span style="display:flex;gap:8px"><button class="btn sm ghost" data-a="catal_orta:${orta - 10}">−10</button><button class="btn sm ghost" data-a="catal_orta:${orta + 10}">+10</button></span></div>
-    ${ilk == null ? '' : `<div class="field"><label>1. turda geri dur<small>Çatal ilk turda kabloyu sıkıştırıyorsa artır; kablo 2. yive kaçıyorsa azalt (şimdi ${num(Number(ilk), 0)} mm)</small></label>
-      <span style="display:flex;gap:8px"><button class="btn sm ghost" data-a="catal_ilk:${Math.max(0, Number(ilk) - 1)}">−1</button><button class="btn sm ghost" data-a="catal_ilk:${Math.min(12, Number(ilk) + 1)}">+1</button></span></div>`}
-    ${kay == null ? '' : `<div class="field"><label>Turları pencereye kaydır<small>Çatal makaradaki yivi izler. Kablo önceki turun üstüne biniyorsa artır, arada boşluk kalıyorsa azalt (şimdi ${num(Number(kay), 0)} mm)</small></label>
-      <span style="display:flex;gap:8px"><button class="btn sm ghost" data-a="catal_kay:${Math.max(0, Number(kay) - 1)}">−1</button><button class="btn sm ghost" data-a="catal_kay:${Math.min(6, Number(kay) + 1)}">+1</button></span></div>`}
-    <div class="field"><label>4. turda geri dur<small>Servo 4. turda zorlanıyorsa artır (şimdi ${num(Number(son), 0)} mm)</small></label>
-      <span style="display:flex;gap:8px"><button class="btn sm ghost" data-a="catal_son:${Math.max(0, Number(son) - 1)}">−1</button><button class="btn sm ghost" data-a="catal_son:${Math.min(10, Number(son) + 1)}">+1</button></span></div>
-    <div class="field"><label>Çatal kolu<small>${kol < 37 ? 'Makaralı yeni çatal (32 mm)' : 'İlk çatal (40 mm)'}. Çatalı değiştirince buradan seç</small></label>
-      <button class="btn sm ghost" data-a="catal_kol:${kol < 37 ? 40 : 32}">${kol < 37 ? 'Eski çatal' : 'Yeni çatal'}</button></div>
-    <div class="field"><label>Servo yönü<small>1. tur düğmesi kolu yanlış kenara götürüyorsa çevir (${yon > 0 ? 'düz' : 'ters'})</small></label>
-      <button class="btn sm ghost" data-a="catal_yon">Çevir</button></div>
-    <div class="field"><label>İlk tur kenarı<small>Kablo makaraya ${oda ? 'oda' : 'pencere/köşe'} tarafındaki yivden başlıyor</small></label>
-      <button class="btn sm ghost" data-a="catal_bas">Değiştir</button></div>
-    <div class="field"><label>Parkta sarılı tur<small>Soket parktayken makarada kaç tur var (şimdi ${num(Number(tur0), 2)})</small></label>
-      <span style="display:flex;gap:8px;align-items:center"><input class="input num" id="kc-tur0" inputmode="decimal" placeholder="${num(Number(tur0), 2)}" aria-label="Parkta sarılı tur">
-      <button class="btn sm ghost" id="kc-tur0-k">Kaydet</button></span></div>
-  </div>`;
+export function renderSarici(el, M, app) {
+  const w = M.winder || {}, online = isOnline(w), wf = wifi(w);
+  const st = STATES[w.state] || { t: w.t || 'Bilinmiyor', cls: 'mid', ic: 'reel' };
+  const charging = M.evW > 50, moving = online && MOVING.includes(w.state), offMove = !online || charging || moving;
+  cihazYaniti(w);
+  drawn = sig(M);
+  const uyari = [
+    online && w.hata ? alertBox('warn', 'alert', 'Hata', esc(w.hata)) : '',
+    online && !w.bilinir ? alertBox('warn', 'alert', 'Konum bilinmiyor', 'Sarıcı ayarları › İnce ayar ile yukarı al; soket yuvaya yanaşınca Konum ve boy › Burası park\'a bas.') : '',
+    online && wf.n === 1 ? alertBox('warn', 'wifi', 'Wi-Fi zayıf', `${num(w.rssi, 0)} dBm: komut gecikebilir ya da kaybolabilir. 5 saniyede hareket yoksa yeniden bas.`) : '',
+    charging ? alertBox('warn', 'bolt', 'Şarj sürüyor', 'Şarj bitmeden kablo hareket etmez. Dur her zaman çalışır.') : '',
+  ].join('');
+  el.innerHTML = `
+    <div class="card sr-ana">
+      <div class="sr-sahne${online ? '' : ' bagsiz'}">${reel(inisM(w) || 5)}
+        <div class="sr-ust"><span class="badge ${online ? st.cls : 'bad'}">${icon(online ? st.ic : 'power')}${online ? st.t : 'Kapalı'}</span>
+          ${online ? `<span class="sr-wifi n${wf.n}" role="img" aria-label="Wi-Fi ${wf.t}"><i></i><i></i><i></i></span>` : ''}</div>
+      </div>
+      <div class="sr-pano">
+        ${online ? `<div class="sr-metre" id="kc-bilgi">${infoLine(w)}</div>
+          <div class="progress"><i id="kc-cubuk" style="width:${doluluk(w)}%"></i></div>
+          <div class="sr-dugme">
+            <button class="sr-btn" data-a="indir" ${offMove || !w.bilinir || boyunda(w) ? 'disabled' : ''}>${icon('downArrow')}<span>İndir</span></button>
+            <button class="sr-btn ana" data-a="topla" ${offMove || !w.bilinir || (w.state === 'sarili' && w.mm <= 0) ? 'disabled' : ''}>${icon('up')}<span>Topla</span></button>
+            <button class="sr-btn dur ${moving ? 'aktif' : ''}" data-a="dur">${icon('stop')}<span>Dur</span></button>
+          </div>`
+    : `<b class="kc-kapali">Kablo çekici kapalı</b><p class="cumle" style="margin-top:4px">Kart açılıp Wi-Fi'ye bağlanınca düğmeler burada belirir. ${w.ts > 1.7e9 ? `Son haber ${ago(w.ts)}.` : 'Henüz haber gelmedi.'}</p>`}
+      </div>
+    </div>
+    ${uyari ? `<div class="alerts sr-uyari">${uyari}</div>` : ''}
+    ${online ? karneKart(w) : ''}
+    <button class="card sr-git" data-git>${icon('settings')}<div><b>Sarıcı ayarları</b><span>İnce ayar, iniş boyu, çatal, bakım, güvenlik</span></div>${icon('chevron')}</button>`;
+  sahneGuncelle(el, w, online);
+  el.querySelector('[data-git]').onclick = () => { location.hash = 'sarici-ayar'; };
+  bagla(el, app);
+}
+
+// ---------------------------------------------------------------- Ayarlar ekranı
+// Denenip onaylanan değerler (2026-12-14). Bir şey değişip sarım bozulursa buraya dönülür: [ad, oku, iyi değer, yaz, geri alma komutu]
+const CALISAN = [
+  ['İniş boyu', (w) => inisM(w), 5, (v) => `${num(v, 2)} m`, 'inis:5.00'],
+  ['Çatal', (w) => (w.cat[0] && !w.cat[1] ? 1 : 0), 1, (v) => (v ? 'Otomatik' : 'Otomatik değil'), 'catal_tur:0'],
+  ['Turları pencereye kaydır', (w) => w.cat[11], 1, (v) => `${num(v, 0)} mm`, 'catal_kay:1'],
+  ['1. turda geri dur', (w) => w.cat[10], 4, (v) => `${num(v, 0)} mm`, 'catal_ilk:4'],
+  ['4. turda geri dur', (w) => w.cat[8], 0, (v) => `${num(v, 0)} mm`, 'catal_son:0'],
+  ['Kol ortası', (w) => w.cat[4], 1780, (v) => `${num(v, 0)} µs`, 'catal_orta:1780'],
+  ['Takılı çatal', (w) => w.cat[9], 40, (v) => `${num(v, 0)} mm`, 'catal_kol:40'],
+  ['Servo yönü', (w) => w.cat[5], -1, (v) => (v > 0 ? 'düz' : 'ters'), 'catal_yon'],
+  ['İlk tur kenarı', (w) => (w.cat[6] ? 1 : 0), 0, (v) => (v ? 'değişmiş' : 'ilk ayar'), 'catal_bas'],
+  ['Parkta sarılı tur', (w) => w.cat[7], 4.93, (v) => num(v, 2), 'catal_tur0:4.93'],
+].map(([ad, oku, iyi, yaz, komut]) => ({ ad, oku: (w) => { const v = oku(w); return v == null ? null : Number(v); }, iyi, yaz, komut }));
+const farkli = (w) => CALISAN.filter((c) => { const v = c.oku(w); return v != null && Math.abs(v - c.iyi) > 0.006; });
+
+const acik = new Set();                            // açık bölümler yeniden çizimde korunur
+const bolum = (id, ic, ad, oz, govde) => `<div class="card ay${acik.has(id) ? ' acik' : ''}" data-bolum="${id}">
+  <button class="ay-b" aria-expanded="${acik.has(id)}">${icon(ic)}<div><b>${ad}</b><span>${oz}</span></div>${icon('chevron')}</button><div class="ay-g">${govde}</div></div>`;
+const satir = (ad, alt, sag) => `<div class="field"><div><label>${ad}</label><small>${alt}</small></div>${sag}</div>`;
+const artiEksi = (komut, v, az, cok, birim, adim = 1) => `<span class="sr-ae"><button class="btn sm ghost" data-a="${komut}:${Math.max(az, v - adim)}" ${v <= az ? 'disabled' : ''} aria-label="Azalt">−</button><b>${num(v, 0)}<small>${birim}</small></b><button class="btn sm ghost" data-a="${komut}:${Math.min(cok, v + adim)}" ${v >= cok ? 'disabled' : ''} aria-label="Artır">+</button></span>`;
+const girdi = (id, dugme, yer, etiket) => `<span class="sr-gir"><input class="input num" id="${id}" inputmode="decimal" placeholder="${yer}" aria-label="${etiket}"><button class="btn sm ghost" id="${dugme}">Kaydet</button></span>`;
+const seritMetre = (w, online) => (!online ? 'bağlantı yok' : !w.bilinir ? 'konum bilinmiyor' : `${num(metre(w), 2)} m aşağıda`);
+
+export function renderSariciAyar(el, M, app) {
+  const w = M.winder || {}, online = isOnline(w), st = STATES[w.state] || STATES.bilinmiyor, wf = wifi(w);
+  const charging = M.evW > 50, moving = online && MOVING.includes(w.state);
+  const off = !online || charging || moving ? 'disabled' : '', bekle = !online || moving ? 'disabled' : '';
+  const cat = online ? sarimDizi(w) : null;
+  cihazYaniti(w);
+  drawnAyar = sig(M);
+  const adimB = (a, ic, t) => `<button class="btn ghost" data-a="${a}" ${off}>${icon(ic)}${t}</button>`;
+  const B = { gunluk: '', sarim: '', bakim: '', bilgi: '' };
+  if (online) {
+    B.gunluk = bolum('ince', 'up', 'İnce ayar', 'Kabloyu 5 ya da 20 cm oynat',
+      `<p class="hint">Soket şarj ağzına tam yetişmediğinde ya da yuvaya biraz uzak kaldığında kullan.</p>
+      <div class="btn-grid kc-adim">${adimB('asagi:50', 'downArrow', '5 cm sal')}${adimB('yukari:50', 'up', '5 cm topla')}${adimB('asagi:200', 'downArrow', '20 cm sal')}${adimB('yukari:200', 'up', '20 cm topla')}</div>`)
+      + bolum('konum', 'gauge', 'Konum ve boy', `İniş boyu ${num(inisM(w), 2)} m`,
+        satir('İniş boyu (m)', 'Soket şarj ağzına rahat yetişsin, fazlası yerde kalmasın.', girdi('kc-inis', 'kc-kaydet', num(inisM(w), 2), 'İniş boyu (m)'))
+        + satir('Burası park', 'Soket yukarıda, yuvanın ağzındayken bas: konum 0 olur.', `<button class="btn sm ghost" data-a="burasi_park" ${bekle}>${icon('lock')}Sıfırla</button>`)
+        + satir('Makara boş', 'Kablonun tamamı dışarıdayken bas: çatal 1. turdan başlar. Makarada 10–15 cm kalması sorun değil.', `<button class="btn sm ghost" data-a="makara_bos" ${bekle}>Ayarla</button>`));
+  }
+  if (cat) {
+    const [ac, elle, , , orta, yon, oda, tur0, son = 0, kol = 40, ilk, kay] = cat, fark = farkli(w);
+    const durum = !ac ? 'Kapalı, servo boşta' : elle === 5 ? 'Servo tam ortada' : elle ? `Kol elle ${elle}. turda` : 'Otomatik, yivi izliyor';
+    const t = (k, ad) => `<button class="btn ghost ${ac && elle === k ? 'aktif' : ''}" data-a="catal_tur:${k}" ${bekle}>${ad}</button>`;
+    B.sarim = bolum('iyi', fark.length ? 'alert' : 'check', 'Çalışan ayarlar', fark.length ? `${fark.length} ayar değişmiş` : 'Hepsi denenmiş değerinde',
+      `<p class="hint">14 Aralık 2026'da yarım ağırlıkla denenip onaylanan değerler. Sarım bozulursa önce buraya bak, değişeni geri al.</p>
+      <div class="sr-liste">${CALISAN.map((c) => { const v = c.oku(w), f = fark.includes(c); return `<div class="${f ? 'f' : ''}"><span>${c.ad}</span><b>${v == null ? '–' : c.yaz(v)}</b>${f ? `<button class="btn sm ghost" data-a="${c.komut}" ${bekle}>Geri al: ${c.yaz(c.iyi)}</button>` : icon('check')}</div>`; }).join('')}</div>`)
+      + bolum('catal', 'reel', 'Çatal ince ayarı', durum,
+        `<p class="hint">Çatal, kabloyu makaradaki yive yönlendirir. Kablo düzgün sarılıyorsa dokunma.</p>
+        ${satir('Çatal', durum, `<button class="btn sm ghost" data-a="catal:${ac ? 0 : 1}">${ac ? 'Kapat' : 'Aç'}</button>`)}
+        ${kay == null ? '' : satir('Turları pencereye kaydır', 'Kablo önceki turun üstüne biniyorsa artır, arada boşluk kalıyorsa azalt.', artiEksi('catal_kay', Number(kay), 0, 6, 'mm'))}
+        ${ilk == null ? '' : satir('1. turda geri dur', 'İlk turda kablo kenara sıkışıyorsa artır, 2. yive kaçıyorsa azalt. 5 mm\'yi geçme.', artiEksi('catal_ilk', Number(ilk), 0, 12, 'mm'))}
+        ${satir('4. turda geri dur', 'Pencere kenarında servo vınlıyor ya da kol dayanıyorsa artır.', artiEksi('catal_son', Number(son), 0, 10, 'mm'))}`);
+    B.bakim = bolum('kurulum', 'settings', 'Çatal kurulumu', 'Yalnız servo ya da kol sökülünce',
+      `<p class="hint">Kolu sırayla 1–4. tura götür, çatal o yivin tam karşısında mı bak. Kaymışsa ortayı düzelt. Bitince <b>Otomatik</b>'e bas.</p>
+      <div class="btn-grid sr-dort">${[1, 2, 3, 4].map((k) => t(k, `${k}. tur`)).join('')}</div>
+      <div class="btn-grid kc-adim" style="margin-top:8px">${t(5, 'Orta (kolu tak)')}<button class="btn ghost ${ac && !elle ? 'aktif' : ''}" data-a="catal_tur:0">Otomatik</button></div>
+      ${satir('Kol ortası', 'Çatal bütün turlarda aynı yöne kayıksa düzelt.', artiEksi('catal_orta', Number(orta), 1000, 2000, 'µs', 10))}
+      ${satir('Takılı çatal', kol < 37 ? 'Makaralı yeni çatal (32 mm)' : 'İlk çatal (40 mm)', `<button class="btn sm ghost" data-a="catal_kol:${kol < 37 ? 40 : 32}">${kol < 37 ? 'Eski çatal' : 'Yeni çatal'}</button>`)}
+      ${satir('Servo yönü', `1. tur düğmesi kolu yanlış kenara götürüyorsa çevir (${yon > 0 ? 'düz' : 'ters'}).`, '<button class="btn sm ghost" data-a="catal_yon">Çevir</button>')}
+      ${satir('İlk tur kenarı', `Servo yönüyle birlikte ayarlandı (${oda ? 'değişmiş' : 'ilk ayar'}).`, '<button class="btn sm ghost" data-a="catal_bas">Değiştir</button>')}
+      ${satir('Parkta sarılı tur', `Soket parktayken makaradaki tur sayısı (${num(Number(tur0), 2)}).`, girdi('kc-tur0', 'kc-tur0-k', num(Number(tur0), 2), 'Parkta sarılı tur'))}`);
+  }
+  if (online) {
+    B.bakim += bolum('bakim', 'refresh', 'Makarayı elle sarma', 'Koruma kapalı, yalnız bakımda',
+      `<p class="hint">Makarayı sıfırdan sararken ya da yivden kayan kabloyu düzeltirken kullan. Kablo inmese de makara döner; kabloyu elinle yive yerleştir. Bitince soketi yuvaya oturt, <b>Burası park</b>'a bas.</p>
+      <div class="btn-grid kc-adim">${adimB('sarim_gevset:50', 'downArrow', '5 cm gevşet')}${adimB('sarim_sar:50', 'up', '5 cm sar')}${adimB('sarim_gevset:200', 'downArrow', '20 cm gevşet')}${adimB('sarim_sar:200', 'up', '20 cm sar')}</div>`);
+  }
+  B.bilgi = bolum('guven', 'shield', 'Güvenlik kuralları', charging ? 'Şarj sürüyor, kablo kilitli' : 'Şarj yok, kablo komut alabilir',
+    `<div class="alerts">${alertBox(charging ? 'warn' : 'ok', 'bolt', charging ? 'Şarj sürüyor' : 'Şarj yok', charging ? 'Şarj bitmeden kablo indirilip toplanamaz (Dur her zaman çalışır).' : 'Kablo çekici komut alabilir.')}
+      ${alertBox('info', 'lock', 'Parktayken şarj açılmaz', 'Kablo yukarıdayken, hareket hâlindeyken ya da hatada Togg prizi uzaktan açılamaz.')}
+      ${alertBox('info', 'bell', 'Şarj bitince', 'Pi "şarj bitti" bildirimi gönderir; kablo aşağıdaysa tek dokunuşla toplayabilirsin.')}</div>`)
+    + (online ? bolum('cihaz', 'info', 'Cihaz', `Wi-Fi ${wf.t.toLocaleLowerCase('tr')}`,
+      `<div class="sr-liste"><div><span>Wi-Fi sinyali</span><b>${num(w.rssi, 0)} dBm</b></div><div><span>Yerel adres</span><b>${esc(w.ip || '–')}</b></div>
+      <div><span>Toplama / iniş gücü</span><b>%${num(w.hz?.[0], 0)} / %${num(w.hz?.[1], 0)}</b></div>${sonSatir(w) ? `<div><span>Son hareket</span><b>${sonSatir(w)}</b></div>` : ''}</div>`) : '');
+  const grup = (ad, g) => (g ? `<h3 class="sr-baslik">${ad}</h3><div class="sr-grup">${g}</div>` : '');
+  el.innerHTML = `
+    <div class="sr-serit"><button class="icon-btn" data-geri aria-label="Sarıcıya dön">${icon('chevron')}</button>
+      <div><b>${online ? st.t : 'Kapalı'}</b><span id="sr-serit-m">${seritMetre(w, online)}</span></div>
+      <button class="sr-sdur ${moving ? 'aktif' : ''}" data-a="dur" ${online ? '' : 'disabled'}>${icon('stop')}Dur</button></div>
+    ${online ? '' : `<div class="alerts sr-uyari" style="margin-top:12px">${alertBox('warn', 'power', 'Kablo çekici kapalı', 'Ayarlar, kart Wi-Fi\'ye bağlanınca görünür.')}</div>`}
+    ${grup('Günlük', B.gunluk)}${grup('Sarım', B.sarim)}${grup('Bakım', B.bakim)}${grup('Bilgi', B.bilgi)}`;
+  el.querySelector('[data-geri]').onclick = () => { location.hash = 'sarici'; };
+  el.querySelectorAll('.ay-b').forEach((b) => b.addEventListener('click', () => {
+    const k = b.parentElement, id = k.dataset.bolum;
+    if (!acik.delete(id)) acik.add(id);
+    k.classList.toggle('acik', acik.has(id)); b.setAttribute('aria-expanded', acik.has(id));
+  }));
+  bagla(el, app);
 }
 
 // Canlı veri: durum aynıysa yalnız metre, çubuk ve "kaç sn önce" güncellenir
@@ -291,5 +370,11 @@ export function updateSarici(el, M) {
   sahneGuncelle(el, w, true);
   const b = el.querySelector('#kc-bilgi'); if (b) b.innerHTML = infoLine(w);
   const c = el.querySelector('#kc-cubuk'); if (c) c.style.width = `${doluluk(w)}%`;
+  return true;
+}
+export function updateSariciAyar(el, M) {
+  if (sig(M) !== drawnAyar) return false;
+  cihazYaniti(M.winder);
+  const m = el.querySelector('#sr-serit-m'); if (m) m.textContent = seritMetre(M.winder || {}, isOnline(M.winder));
   return true;
 }

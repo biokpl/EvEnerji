@@ -6,6 +6,7 @@ import { chargeCard } from './pano.js';
 import { BAKIM_AY, BAKIM_KM, takvim, tkIkon } from '../takvim.js';
 import { HIZLAR, IL, TATIL, YEDEK, havaHazir, planla, yerKoord, yolHavasi, yolMesafesi } from '../yolculuk.js';
 
+import { openYerler } from '../gidis.js';
 import { aracDurum, aracGelis, bolumler, hizli, sahne, sahneGuncelle } from './sahne.js';
 
 let bolum = 'arac';                // Togg sekmesinin açık bölümü
@@ -34,7 +35,7 @@ function sessItem(M, s) {
   const live = !!(M.activeSession && M.activeSession.id === s.id);   // canlı veriye göre (Pi'nin bitiş kaydını beklemez)
   const cost = M.sarjTl(s);
   return `
-  <button class="sess-item ${live ? 'live' : ''}" data-sid="${esc(s.sid)}" data-dev="${esc(s.dev)}">
+  <button class="sess-item ev ${live ? 'live' : ''}" data-sid="${esc(s.sid)}" data-dev="${esc(s.dev)}">
     <div class="sess-date"><b>${d.getDate()}</b><span>${AY_K[d.getMonth()]}</span></div>
     <div class="sess-main">
       <div class="t">${live ? 'Şarj sürüyor' : `${GUN_K[d.getDay()]} ${hm(s.start)}${s.end ? ' – ' + hm(s.end) : ''}`}</div>
@@ -786,15 +787,20 @@ export function renderTogg(el, M, app) {
   el.classList.add('togg-v');
   el.innerHTML = `
     ${sahne(M)}
-    ${hizli(M)}
+    <div data-slot="hizli">${hizli(M)}</div>
     <div data-slot="charge">${chargeCard(M)}</div>
     <div data-sekme></div>
     <div class="view" data-govde></div>`;
   aracGelis(el, !el.classList.contains('no-anim'));
   const govde = el.querySelector('[data-govde]'), sekme = el.querySelector('[data-sekme]');
-  el.querySelector('[data-hizli="yol"]').addEventListener('click', () => openYolculuk(M));
+  const hz = el.querySelector('[data-slot="hizli"]');
+  hz.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-hizli]')?.dataset;
+    if (b?.hizli === 'yol') openYolculuk(M);
+    else if (b?.hizli === 'priz') app.go('cihazlar');
+    else if (b && 'kur' in b) openYerler(() => { hz.innerHTML = hizli(M); });
+  });
   yolHavasi(...yerKoord('Antalya'), yarinGun(), ...yerKoord('İstanbul'));      // plan açılmadan hava hazır olsun (3 saatte bir sorar)
-  el.querySelector('[data-hizli="priz"]').addEventListener('click', () => app.go('cihazlar'));
   sekme.addEventListener('click', (e) => {
     const b = e.target.closest('[data-bolum]');
     if (!b || b.dataset.bolum === bolum) return;
@@ -848,5 +854,7 @@ export function renderTogg(el, M, app) {
 export function updateTogg(el, M) {
   const slot = el.querySelector('[data-slot="charge"]');
   if (slot) slot.innerHTML = chargeCard(M);
+  const hz = el.querySelector('[data-slot="hizli"]'), yeni = hizli(M);
+  if (hz && hz.dataset.son !== yeni) { hz.dataset.son = yeni; hz.innerHTML = yeni; }     // saat ilerleyince İşe/Eve git değişir
   sahneGuncelle(el, M);
 }

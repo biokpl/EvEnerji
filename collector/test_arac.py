@@ -112,6 +112,18 @@ def test_uykuda_lastik_son_gecerli_kalir():
     assert lastik_sec([36, 36, 36, 36], [37, 38, 37, 38])[0] == 36
 
 
+def test_yeni_yolda_eski_yolculuk_tekrar_yazilmaz():
+    """2026-12-14 gerçek akış: dönüş yolunda araç sabahki 23,3 km'yi göndermeyi sürdürdü."""
+    y = lambda z, odo, km, dk, tuk: {**_o(z, 80, odo), "yol": {"km": km, "dk": dk, "tuk": tuk, "hiz": 26}}
+    a = yolculuk(None, y(100, 4612.5, 23.3, 51, 30))
+    for i, odo in enumerate((4612.5, 4614.7, 4620.6, 4627.0, 4629.9)):
+        assert yolculuk(a, y(1000 + i * 600, odo, 23.3, 52, 30)) is None
+    b = yolculuk(a, y(9000, 4630.1, 17.57, 40, 25))
+    assert b["id"] == "9000" and b["bas"] == 4612.53
+    c = yolculuk(b, y(9900, 4630.5, 18.0, 41, 25))
+    assert c["id"] == "9000" and c["km"] == 18.0
+
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):

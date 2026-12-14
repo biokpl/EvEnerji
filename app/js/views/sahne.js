@@ -1,4 +1,5 @@
 // Togg sekmesinin sahnesi: kırmızı T10X, büyük şarj yüzdesi, ışık çubuğu, hızlı düğmeler ve bölüm sekmeleri
+import { gidis, gidisDugme } from '../gidis.js';
 import { hm, icon, motionOK, num } from '../ui.js';
 
 const DILIM = 30;                                                    // ışık çubuğundaki LED sayısı
@@ -30,6 +31,29 @@ function menzilNot(M) {
   return `<p class="sh-not">Son ${num(o.km)} km'de ölçülen: 100 km'de <b>${num(o.c)} kWh</b>, ısıtma ve bekleme dahil.${ekran ? ` Araç ekranı ≈ ${num(ekran)} kWh sayıyor.` : ''}</p>`;
 }
 
+// Seramik zemin (120×120 cm), araç çizimlerinin kamerasıyla: ufuk y=205.6, kaçış noktası x=520, göz 0,987 m, odak 3087; duvar dibi y=256.
+// Ayna değil yer olduğu şuradan okunur: fayansların ton farkı, derzlerin ışık alan kenarı, tavandaki şerit lambaların yere vuran uzun parlaması
+const ZEMIN = (() => {
+  const U = 205.6, X = 520, GOZ = 0.987, ODAK = 3087, DIP = 256, ON = 780, T = 1.2, D = 0.005, D0 = 5.6, KAY = 0.45;
+  const y = (d) => U + (ODAK * GOZ) / d, x = (m, yy) => X + (m / GOZ) * (yy - U), n = (v) => v.toFixed(1);
+  const dortgen = (a, b, y1, y2) => `M${n(x(a, y1))} ${n(y1)}H${n(x(b, y1))}L${n(x(b, y2))} ${n(y2)}H${n(x(a, y2))}Z`;
+  let derz = '', kenar = '', acik = '', koyu = '';
+  for (let i = 0, d = D0; y(d) > DIP + 14; d += T, i++) {
+    const y1 = y(d), y2 = Math.max(DIP, y(d + T));
+    derz += `M-80 ${n(y1)}H1120V${n(y1 - Math.max(0.9, (y1 - U) * 0.006))}H-80Z`;
+    if (d < 16) kenar += `M-80 ${n(y1)}H1120V${n(y1 + (y1 - U) * 0.005)}H-80Z`;
+    for (let k = -8; k < 8; k++) {                                                           // her fayans ışığı biraz başka tutar
+      const r = Math.abs(Math.sin((k + 11) * 12.9898 + (i + 3) * 78.233) * 43758.5453) % 1, p = dortgen(k * T + KAY, (k + 1) * T + KAY, y2, y1);
+      if (r > 0.66) acik += p; else if (r < 0.34) koyu += p;
+    }
+  }
+  for (let k = -18; k < 18; k++) { const m = k * T + KAY; derz += dortgen(m - D, m + D, DIP, ON); kenar += dortgen(m + D, m + D * 2.2, DIP, ON); }
+  const lamba = [[-1.12, 0.24], [0.8, 0.24]].map(([m, e]) => dortgen(m, m + e, DIP + 6, ON)).join('');
+  return `<svg class="sh-derz" viewBox="0 0 1040 542"><defs><filter id="shL" x="-30%" y="-5%" width="160%" height="110%"><feGaussianBlur stdDeviation="13 5"/></filter><filter id="shG" x="-40%" y="-60%" width="180%" height="220%"><feGaussianBlur stdDeviation="46 16"/></filter>
+    <linearGradient id="shP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".6" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".35"/></linearGradient></defs>
+    <path class="ac" d="${acik}"/><path class="ko" d="${koyu}"/><ellipse class="go" cx="560" cy="640" rx="400" ry="30" filter="url(#shG)"/><g class="fr" filter="url(#shG)"><ellipse cx="60" cy="600" rx="120" ry="26"/><ellipse cx="400" cy="626" rx="150" ry="24"/></g><path class="la" d="${lamba}" fill="url(#shP)" filter="url(#shL)"/><path class="dz" d="${derz}"/><path class="ke" d="${kenar}"/></svg>`;
+})();
+
 export function sahne(M) {
   const A = M.aracSimdi, G = A?.gercek, d = durumYaz(M), alt = A?.alt ?? 20;
   return `
@@ -38,6 +62,8 @@ export function sahne(M) {
     <div class="sh-ust"><span class="sh-durum"><i></i>${d.ad}</span>${d.saat ? `<span class="sh-saat">${icon('clock')}${d.saat}</span>` : ''}</div>
     <div class="sh-yuzde num" aria-hidden="true" style="--id:-${(Date.now() % 3400) / 1000}s">${A ? `<small>%</small><b data-sh="soc">${num(A.soc)}</b>` : ''}</div>
     <div class="sh-araba">
+      ${A ? `<div class="sh-yansi num" aria-hidden="true"><svg width="0" height="0"><filter id="shY" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.1 3.4"/></filter></svg><div class="sh-ayna"><div class="sh-yuzde"><small>%</small><b data-sh="soc">${num(A.soc)}</b></div></div></div>` : ''}
+      <div class="sh-zemin" aria-hidden="true">${ZEMIN}</div>
       <img class="sh-img" src="img/t10x-sahne${ek()}.webp" alt="Kırmızı Togg T10X" width="1320" height="650">
       <svg class="sh-far" viewBox="0 0 520 271" aria-hidden="true">
         <defs><filter id="shB" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="7"/></filter></defs>
@@ -112,20 +138,20 @@ export async function aracGelis(el, yeni = true) {
 export function sahneGuncelle(el, M) {
   const k = el.querySelector('[data-sahne]'), A = M.aracSimdi;
   if (!k || !A) return;
-  const yaz = (ad, v) => { const x = k.querySelector(`[data-sh="${ad}"]`); if (x && x.textContent !== v) x.textContent = v; };
+  const yaz = (ad, v) => { k.querySelectorAll(`[data-sh="${ad}"]`).forEach((x) => { if (x.textContent !== v) x.textContent = v; }); };
   k.classList.toggle('az', A.soc <= (A.alt ?? 20));
   yaz('soc', num(A.soc)); yaz('menzil', num(A.menzil));
   k.querySelectorAll('.sh-cubuk i').forEach((x, i) => x.classList.toggle('y', ((i + 0.5) / DILIM) * 100 <= A.soc));
 }
 
 export function hizli(M) {
-  const acik = !!M.activeSession;
+  // Duruma göre: yola çıkış saatinde "İşe/Eve git" öne geçer; üçüncü düğme yalnız gerektiğinde çıkar
+  const simdi = gidis().simdi, yol = `<button data-hizli="yol" class="${simdi ? '' : 'one'}">${icon('trend')}<span>Yolculuk planla</span></button>`, git = gidisDugme();
+  const uc = M.activeSession ? `<button data-hizli="priz">${icon('plug')}<span>Şarjı yönet</span></button>`
+    : M.aracSimdi && M.aracSimdi.soc <= Math.max(30, M.aracSimdi.alt ?? 20)
+      ? `<a href="https://www.google.com/maps/search/?api=1&query=Trugo" target="_blank" rel="noopener">${icon('bolt')}<span>Trugo bul</span></a>` : '';
   return `
-  <div class="sh-hizli">
-    <button data-hizli="yol">${icon('trend')}<span>Yolculuk planla</span></button>
-    <a href="https://www.google.com/maps/search/?api=1&query=Trugo" target="_blank" rel="noopener">${icon('bolt')}<span>Trugo bul</span></a>
-    <button data-hizli="priz">${icon('plug')}<span>${acik ? 'Şarjı yönet' : 'Şarj prizi'}</span></button>
-  </div>`;
+  <div class="sh-hizli${uc ? ' uc' : ''}">${simdi ? git + yol : yol + git}${uc}</div>`;
 }
 
 export const BOLUM = [['arac', 'Araç'], ['yol', 'Yol'], ['sarj', 'Şarj'], ['maliyet', 'Maliyet']];

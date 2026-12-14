@@ -39,6 +39,7 @@ const P = {
   chevron: '<path d="M6 9l6 6 6-6"/>',
   wifi: '<path d="M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  nav: '<path d="M21 3 3 10.5l7.5 3L13.5 21z"/>',
   edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>',
   calc: '<rect x="4" y="2.5" width="16" height="19" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>',
   power: '<path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/>',
@@ -73,7 +74,7 @@ const _AY_EK = [['ta', 'tan'], ['ta', 'tan'], ['ta', 'tan'], ['da', 'dan'], ['ta
 export const ayDa = (i) => `${AYLAR[i]}'${_AY_EK[i][0]}`;
 export const ayDan = (i) => `${AYLAR[i]}'${_AY_EK[i][1]}`;
 // Uygulama sürümü (yayında sw.js CACHE ile aynı tutulur: 'evenerji-v10.5')
-export const SURUM = 'v17.17';
+export const SURUM = 'v17.18';
 // Hareket açık mı (adreste ?hareket=1 varsa "hareketi azalt" ayarı yok sayılır)
 export const motionOK = () => /[?&]hareket=1/.test(location.search) || !matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const AY_K =['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];

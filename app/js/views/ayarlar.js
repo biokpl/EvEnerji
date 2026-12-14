@@ -1,4 +1,5 @@
 // Ayarlar: tarife, geçmiş faturalar, uyarılar, araç, kontrol anahtarı, görünüm, dışa aktarım
+import { openYerler } from '../gidis.js';
 import { AYLAR, AY_K, SURUM, closeSheet, downloadFile, esc, icon, num, openSheet, toast } from '../ui.js';
 import { yasalLimit } from '../tariff.js';
 import { cikisYap, girisYap, oturum } from '../auth.js';
@@ -157,6 +158,7 @@ export function renderAyarlar(el, M, app) {
     <div class="card">
       <h2>Uygulama</h2>
       <div class="field"><div><label>Tema</label>${window.evTema.mod() === 'auto' ? `<small>${temaNot()}</small>` : ''}</div><div class="seg" id="th">${[['auto', 'Otomatik'], ['light', 'Açık'], ['dark', 'Koyu']].map(([k, t]) => `<button data-t="${k}" class="${window.evTema.mod() === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+      <div class="field"><div><label>Ev ve iş adresi</label><small>Togg sekmesindeki “İşe git / Eve git” için; yalnız bu telefonda saklanır.</small></div><button class="btn ghost" id="yerler" style="width:auto">Düzenle</button></div>
       <div class="field"><div><label>Demo veri</label><small>Gerçek veri yerine örnek veriyle göster.</small></div><button class="switch ${st.forcedDemo ? 'on' : ''}" id="demo"></button></div>
       <div class="field"><div><label>Sürüm</label><small>Güncelleme gelince burada yeni numara görünür.</small></div><b class="num">${SURUM}</b></div>
       <div class="field"><div><label>Araç görseli</label><small>Camlar ve ayna: “Togg T10X IAA 2025 DSC 2141”, Alexander-93, <a href="https://commons.wikimedia.org/wiki/File:Togg_T10X_IAA_2025_DSC_2141.jpg" target="_blank" rel="noopener">Wikimedia Commons</a>. Kaput: “Togg T10X IAA 2025 DSC 2259”, Alexander-93, <a href="https://commons.wikimedia.org/wiki/File:Togg_T10X_IAA_2025_DSC_2259.jpg" target="_blank" rel="noopener">Wikimedia Commons</a>. İkisi de CC BY-SA 4.0; kesildi, biçimi ve renkleri düzenlendi; araç görseli aynı lisansla paylaşılır.</small></div></div>
@@ -184,6 +186,7 @@ export function renderAyarlar(el, M, app) {
   const $ = (s) => el.querySelector(s);
   const save = async (path, val, msg = 'Kaydedildi') => { try { await st.put(path, val); toast(msg); } catch { toast('Kaydedilemedi (bağlantı?)'); } };
 
+  $('#yerler').onclick = () => openYerler();
   $('#fFoto').onclick = () => $('#fDosya').click();
   $('#fDosya').onchange = (e) => { const d = e.target.files?.[0]; e.target.value = ''; if (d) faturaEkle(d, M, st, app); };
   $('#ys').onclick = (e) => { const b = e.target.closest('[data-y]'); if (b) { yearSel = +b.dataset.y; app.refresh(); } };

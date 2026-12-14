@@ -151,9 +151,14 @@ def dis_kayit(b: dict, car: dict, var: dict) -> dict | None:
 
 def yolculuk(son_yol: dict | None, o: dict) -> dict | None:
     """Son yolculuğun kaydı {id, bas (başlangıç km'si), km, ...}. Yolculuk sürerken mesafe büyür ama başlangıç
-    km'si aynı kalır; bu yüzden aynı kayıt güncellenir. Değişiklik yoksa None."""
+    km'si aynı kalır; bu yüzden aynı kayıt güncellenir. Değişiklik yoksa None.
+    Araç, yeni yolculuk sürerken ÖNCEKİ yolculuğun bilgisini göndermeyi sürdürür (km sayacı artar, yolculuk aynı
+    kalır; 2026-12-14'te aynı 23,3 km beş kez yazıldı): bilgi değişmediyse yeni kayıt açılmaz."""
     y = o.get("yol")
     if not y or y["km"] < 0.5:
+        return None
+    if son_yol and abs(y["km"] - son_yol["km"]) < 0.05 and y.get("tuk") == son_yol.get("tuk") \
+            and abs((y.get("dk") or 0) - (son_yol.get("dk") or 0)) <= 1:
         return None
     bas = round(o["odo"] - y["km"], 2)
     if son_yol and abs(bas - son_yol["bas"]) < 0.5:

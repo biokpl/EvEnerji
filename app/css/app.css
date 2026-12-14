@@ -1102,16 +1102,23 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
    mesafeler çizimlerin kamerasından, sahne.js zemin). Karşıdan bakınca duvardaki yazı yerde bu çizgiye göre katlanır: aynı boyda, ters.
    Önümüze geldikçe zemin daha az yansıtır, yansıma söner; derzler yansımayı böler. Aracın kendi yansıması en üsttedir */
 .sh-araba { --dip: 47.3%; --on: 80px; }
-.sh-zemin { position: absolute; left: -24px; right: -24px; top: 0; bottom: calc(-1 * var(--on)); overflow: hidden; pointer-events: none; clip-path: inset(calc((100% - var(--on)) * .473) 0 0);
+.sh-zemin { position: absolute; left: -24px; right: -24px; top: 0; bottom: calc(-1 * var(--on)); overflow: hidden; pointer-events: none;
   -webkit-mask-image: linear-gradient(#000 82%, transparent 98%); mask-image: linear-gradient(#000 82%, transparent 98%); }
-.sh-zemin::before { content: ''; position: absolute; left: 0; right: 0; top: calc((100% - var(--on)) * .473); bottom: 0; background: linear-gradient(var(--zem1), var(--zem2) 45%, transparent); }
-.sh-derz { position: absolute; left: 24px; top: 0; width: calc(100% - 48px); height: calc(100% - var(--on)); overflow: visible; }
-.sh-derz .dz { fill: var(--derz); } .sh-derz .ke { fill: var(--kenar); } .sh-derz .ac { fill: var(--fa); } .sh-derz .ko { fill: var(--fk); } .sh-derz .go { fill: var(--go); } .sh-derz .la { opacity: var(--la); } .sh-derz .fr { fill: var(--fr); opacity: 0; } .online .sh-derz .fr { opacity: 1; }
-.sahne { --zem1: color-mix(in srgb, var(--yz) 15%, transparent); --zem2: rgba(170, 225, 235, .12); --derz: rgba(0, 0, 0, .72); --kenar: rgba(200, 238, 243, .17); --fa: rgba(200, 240, 245, .055); --fk: rgba(0, 0, 0, .24); --go: rgba(190, 235, 240, .2); --la: .42; --fr: rgba(215, 240, 255, .2); }
-:root[data-theme="light"] .sahne { --zem1: color-mix(in srgb, var(--yz) 16%, transparent); --zem2: rgba(95, 130, 142, .24); --derz: rgba(70, 95, 105, .34); --kenar: rgba(255, 255, 255, .42); --fa: rgba(255, 255, 255, .16); --fk: rgba(60, 95, 105, .05); --go: rgba(255, 255, 255, .6); --la: 1; --fr: rgba(255, 255, 255, .5); }
+.sh-zoom { position: absolute; inset: 0 0 var(--on); transform-origin: 49.33% 37.93%; }   /* kaçış noktası: araç gelirken kamera buradan yaklaşır */
+.sh-zemin .sh-zoom { left: 24px; right: 24px; }
+.geliyor .sh-zoom { will-change: scale; }
+.sh-yer, .sh-derz { position: absolute; left: -46.154%; top: 0; width: 192.308%; height: 184.502%; }
+.sh-yer { background: linear-gradient(transparent 25.1%, var(--zem1) 26.4%, var(--zem2) 48%, transparent 77%); }
+.sh-derz.uzak { filter: blur(2.6px); --m: linear-gradient(transparent 24.6%, #000 26.6%, #000 35%, transparent 43%); }
+.sh-derz.orta { filter: blur(1.1px); --m: linear-gradient(transparent 35%, #000 43%, #000 49%, transparent 58%); }
+.sh-derz.yakin { --m: linear-gradient(transparent 49%, #000 58%); }
+.sh-derz { -webkit-mask-image: var(--m); mask-image: var(--m); }
+.sh-derz .dz { fill: var(--derz); } .sh-derz .ke { fill: var(--kenar); } .sh-derz .ac { fill: var(--fa); } .sh-derz .ko { fill: var(--fk); } .sh-derz .go { fill: var(--go); } .sh-derz .la { opacity: var(--la); } .sh-derz .fr { fill: var(--fr); opacity: 0; transition: opacity .6s; } .online .sh-araba:not(.geliyor) .fr { opacity: 1; }   /* far ışığı araç park edince yere vurur */
+.sahne { --zem1: color-mix(in srgb, var(--yz) 15%, transparent); --zem2: rgba(170, 225, 235, .12); --derz: rgba(0, 0, 0, .72); --kenar: rgba(200, 238, 243, .17); --fa: rgba(200, 240, 245, .055); --fk: rgba(0, 0, 0, .24); --go: rgba(190, 235, 240, .2); --la: .3; --fr: rgba(215, 240, 255, .2); }
+:root[data-theme="light"] .sahne { --zem1: color-mix(in srgb, var(--yz) 16%, transparent); --zem2: rgba(95, 130, 142, .24); --derz: rgba(70, 95, 105, .34); --kenar: rgba(255, 255, 255, .42); --fa: rgba(255, 255, 255, .16); --fk: rgba(60, 95, 105, .05); --go: rgba(255, 255, 255, .6); --la: .8; --fr: rgba(255, 255, 255, .5); }
 .sh-yansi { position: absolute; inset: 0 0 calc(-1 * var(--on)); pointer-events: none;
   --m: linear-gradient(transparent calc((100% - var(--on)) * .473), #000 0, rgba(0, 0, 0, .85) 72%, rgba(0, 0, 0, .3) 88%, transparent 97%); -webkit-mask-image: var(--m); mask-image: var(--m); }
-.sh-ayna { position: absolute; inset: 0 0 var(--on); transform: scaleY(-1); transform-origin: 50% var(--dip); filter: url(#shY); opacity: .6; }
+.sh-ayna { position: absolute; inset: 0; transform: scaleY(-1); transform-origin: 50% var(--dip); filter: url(#shY); opacity: .6; }
 :root[data-theme="light"] .sh-ayna { opacity: .46; }
 .sh-ayna .sh-yuzde { position: absolute; left: 0; right: 0; margin: 0; bottom: calc(100% - clamp(40px, 11.5vw, 58px)); }
 .sh-ayna .sh-yuzde b { background-image: linear-gradient(180deg, var(--yz), var(--yz)); background-size: auto; animation: none; }
@@ -1127,7 +1134,7 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 @keyframes far-nefes { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 /* Açılış: araç sol uzaktan dönerek gelir (sahne.js aracGelis), park edince iki kez selektör yapar */
 .geliyor > :not(.sh-gelis, .sh-zemin, .sh-yansi) { visibility: hidden; }
-.sh-gelis { position: absolute; inset: 0; pointer-events: none; }
+.sh-gelis { position: absolute; inset: 0; z-index: 1; pointer-events: none; }   /* araç zeminin ve yansımanın üstünde */
 .sh-cak { opacity: 0; }
 
 .sh-cubuk { position: relative; display: grid; grid-template-columns: repeat(30, 1fr); gap: 3px; margin-top: 70px; height: 14px; }

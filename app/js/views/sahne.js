@@ -34,24 +34,28 @@ function menzilNot(M) {
 // Seramik zemin (120×120 cm), araç çizimlerinin kamerasıyla: ufuk y=205.6, kaçış noktası x=520, göz 0,987 m, odak 3087; duvar dibi y=256.
 // Ayna değil yer olduğu şuradan okunur: fayansların ton farkı, derzlerin ışık alan kenarı, tavandaki şerit lambaların yere vuran uzun parlaması
 const ZEMIN = (() => {
-  const U = 205.6, X = 520, GOZ = 0.987, ODAK = 3087, DIP = 256, ON = 780, T = 1.2, D = 0.005, D0 = 5.6, KAY = 0.45;
+  const U = 205.6, X = 520, GOZ = 0.987, ODAK = 3087, DIP = 256, ON = 1000, T = 1.2, D = 0.005, D0 = 3.2, KAY = 0.45;
   const y = (d) => U + (ODAK * GOZ) / d, x = (m, yy) => X + (m / GOZ) * (yy - U), n = (v) => v.toFixed(1);
   const dortgen = (a, b, y1, y2) => `M${n(x(a, y1))} ${n(y1)}H${n(x(b, y1))}L${n(x(b, y2))} ${n(y2)}H${n(x(a, y2))}Z`;
   let derz = '', kenar = '', acik = '', koyu = '';
   for (let i = 0, d = D0; y(d) > DIP + 14; d += T, i++) {
     const y1 = y(d), y2 = Math.max(DIP, y(d + T));
-    derz += `M-80 ${n(y1)}H1120V${n(y1 - Math.max(0.9, (y1 - U) * 0.006))}H-80Z`;
-    if (d < 16) kenar += `M-80 ${n(y1)}H1120V${n(y1 + (y1 - U) * 0.005)}H-80Z`;
-    for (let k = -8; k < 8; k++) {                                                           // her fayans ışığı biraz başka tutar
+    derz += `M-480 ${n(y1)}H1520V${n(y1 - Math.max(0.9, (y1 - U) * 0.006))}H-480Z`;
+    if (d < 16) kenar += `M-480 ${n(y1)}H1520V${n(y1 + (y1 - U) * 0.005)}H-480Z`;
+    for (let k = -14; k < 14; k++) {                                                           // her fayans ışığı biraz başka tutar
       const r = Math.abs(Math.sin((k + 11) * 12.9898 + (i + 3) * 78.233) * 43758.5453) % 1, p = dortgen(k * T + KAY, (k + 1) * T + KAY, y2, y1);
       if (r > 0.66) acik += p; else if (r < 0.34) koyu += p;
     }
   }
-  for (let k = -18; k < 18; k++) { const m = k * T + KAY; derz += dortgen(m - D, m + D, DIP, ON); kenar += dortgen(m + D, m + D * 2.2, DIP, ON); }
+  for (let k = -20; k < 20; k++) { const m = k * T + KAY; derz += dortgen(m - D, m + D, DIP, ON); kenar += dortgen(m + D, m + D * 2.2, DIP, ON); }
   const lamba = [[-1.12, 0.24], [0.8, 0.24]].map(([m, e]) => dortgen(m, m + e, DIP + 6, ON)).join('');
-  return `<svg class="sh-derz" viewBox="0 0 1040 542"><defs><filter id="shL" x="-30%" y="-5%" width="160%" height="110%"><feGaussianBlur stdDeviation="13 5"/></filter><filter id="shG" x="-40%" y="-60%" width="180%" height="220%"><feGaussianBlur stdDeviation="46 16"/></filter>
-    <linearGradient id="shP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".6" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".35"/></linearGradient></defs>
-    <path class="ac" d="${acik}"/><path class="ko" d="${koyu}"/><ellipse class="go" cx="560" cy="640" rx="400" ry="30" filter="url(#shG)"/><g class="fr" filter="url(#shG)"><ellipse cx="60" cy="600" rx="120" ry="26"/><ellipse cx="400" cy="626" rx="150" ry="24"/></g><path class="la" d="${lamba}" fill="url(#shP)" filter="url(#shL)"/><path class="dz" d="${derz}"/><path class="ke" d="${kenar}"/></svg>`;
+  const tanim = `<defs><filter id="shL" x="-30%" y="-5%" width="160%" height="110%"><feGaussianBlur stdDeviation="22 8"/></filter><filter id="shG" x="-40%" y="-60%" width="180%" height="220%"><feGaussianBlur stdDeviation="46 16"/></filter>
+    <linearGradient id="shP" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".4"/><stop offset=".45" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".35"/></linearGradient></defs>`;
+  const doku = `<path class="ac" d="${acik}"/><path class="ko" d="${koyu}"/>`, ust = `<path class="la" d="${lamba}" fill="url(#shP)" filter="url(#shL)"/><path class="dz" d="${derz}"/><path class="ke" d="${kenar}"/>`;
+  const far = '<ellipse class="go" cx="560" cy="640" rx="400" ry="30" filter="url(#shG)"/><g class="fr" filter="url(#shG)"><ellipse cx="60" cy="600" rx="120" ry="26"/><ellipse cx="400" cy="626" rx="150" ry="24"/></g>';
+  // Göz uzağı net görmez: aynı zemin üç şeritte çizilir, duvara doğru bulanıklaşır (app.css .uzak/.orta/.yakin)
+  const serit = (ad, ic) => `<svg class="sh-derz ${ad}" viewBox="-480 0 2000 1000" preserveAspectRatio="none">${ic}</svg>`;
+  return `<div class="sh-zoom"><div class="sh-yer"></div>${serit('yakin', tanim + doku + far + ust)}${serit('orta', doku + ust)}${serit('uzak', doku + ust)}</div>`;
 })();
 
 export function sahne(M) {
@@ -62,7 +66,7 @@ export function sahne(M) {
     <div class="sh-ust"><span class="sh-durum"><i></i>${d.ad}</span>${d.saat ? `<span class="sh-saat">${icon('clock')}${d.saat}</span>` : ''}</div>
     <div class="sh-yuzde num" aria-hidden="true" style="--id:-${(Date.now() % 3400) / 1000}s">${A ? `<small>%</small><b data-sh="soc">${num(A.soc)}</b>` : ''}</div>
     <div class="sh-araba">
-      ${A ? `<div class="sh-yansi num" aria-hidden="true"><svg width="0" height="0"><filter id="shY" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.1 3.4"/></filter></svg><div class="sh-ayna"><div class="sh-yuzde"><small>%</small><b data-sh="soc">${num(A.soc)}</b></div></div></div>` : ''}
+      ${A ? `<div class="sh-yansi num" aria-hidden="true"><svg width="0" height="0"><filter id="shY" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.1 3.4"/></filter></svg><div class="sh-zoom"><div class="sh-ayna"><div class="sh-yuzde"><small>%</small><b data-sh="soc">${num(A.soc)}</b></div></div></div></div>` : ''}
       <div class="sh-zemin" aria-hidden="true">${ZEMIN}</div>
       <img class="sh-img" src="img/t10x-sahne${ek()}.webp" alt="Kırmızı Togg T10X" width="1320" height="650">
       <svg class="sh-far" viewBox="0 0 520 271" aria-hidden="true">
@@ -96,6 +100,17 @@ export function gelisHazirla() {
 // Giriş tek bir katmanda (.sh-gelis) oynar. Yeni veri sayfayı yeniden çizerse katman olduğu gibi yeni sahneye taşınır:
 // animasyon, netleşme ve selektör baştan başlamaz. Netleşme tuvalde karıştırılır; karışım modları telefonda parlama yapabiliyordu.
 let oynayan = null;
+// Araç gelirken kamera yaklaşır (0,7 → 1; çizimlerin ZUM eğrisi, 4 karede bir). Duvar, zemin, sayı ve yansıması da aynı noktadan (kaçış noktası) birlikte büyür
+const ZUM = [[0, .7], [44, .7], [48, .7052], [52, .7237], [56, .7528], [60, .7894], [64, .8304], [68, .8728], [72, .9136], [76, .9497], [80, .9781], [84, .9957], [88, 1], [102, 1]]
+  .map(([k, scale]) => ({ scale, offset: k / 102 }));
+function kamera(k, durum) {                                  // durum: 'bekle' (uzakta dur) | 'oyna' | 'bitir'
+  const s = k.closest('.sahne')?.querySelector(':scope > .sh-yuzde'), L = [...k.querySelectorAll('.sh-zoom')];
+  if (s) { s.style.transformOrigin = `${k.offsetLeft - s.offsetLeft + k.offsetWidth * .4933}px ${k.offsetTop - s.offsetTop + k.offsetHeight * .3793}px`; L.push(s); }
+  for (const x of L) {
+    x.style.scale = durum === 'bekle' ? '.7' : '';
+    if (durum === 'oyna') x.animate(ZUM, { duration: GELIS_MS }).currentTime = Date.now() - sonGelis;
+  }
+}
 const resim = (src, sinif) => Object.assign(new Image(), { className: sinif, alt: '', src });
 const yuklendi = (im) => im.decode().then(() => true, () => false);
 const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -116,17 +131,17 @@ const SELEKTOR = [[0, 0], [.04, 1], [.25, 1], [.31, .22], [.39, 0], [.49, 0], [.
 export async function aracGelis(el, yeni = true) {
   const k = el.querySelector('.sh-araba');
   if (!k) return;
-  if (oynayan) { k.classList.add('geliyor'); k.prepend(oynayan); return; }
+  if (oynayan) { k.classList.add('geliyor'); k.prepend(oynayan); kamera(k, 'oyna'); return; }
   if (!yeni || !motionOK() || Date.now() - sonGelis < 15e3) return;
-  k.classList.add('geliyor');
+  k.classList.add('geliyor'); kamera(k, 'bekle');
   const e = ek(), duran = resim(`img/t10x-sahne${e}.webp`, 'sh-img'), far = resim('img/t10x-far.webp', 'sh-img sh-cak');
   const b = await Promise.race([gelisHazirla(), bekle(1200)]);
   const im = b && resim(URL.createObjectURL(b), 'sh-img');   // yeni adres: animasyon her seferinde baştan oynar
   const hazir = b && (await Promise.all([yuklendi(im), yuklendi(duran), yuklendi(far)])).every(Boolean);
   const yer = k.isConnected ? k : document.querySelector('.sh-araba');                       // beklerken yeniden çizildiyse yenisi
-  if (!hazir || !yer || oynayan) { if (!oynayan) document.querySelectorAll('.sh-araba.geliyor').forEach((x) => x.classList.remove('geliyor')); if (b) URL.revokeObjectURL(im.src); return; }
+  if (!hazir || !yer || oynayan) { if (!oynayan) document.querySelectorAll('.sh-araba.geliyor').forEach((x) => { x.classList.remove('geliyor'); kamera(x, 'bitir'); }); if (b) URL.revokeObjectURL(im.src); return; }
   sonGelis = Date.now(); oynayan = Object.assign(document.createElement('div'), { className: 'sh-gelis' });
-  oynayan.append(im, far); yer.classList.add('geliyor'); yer.prepend(oynayan);
+  oynayan.append(im, far); yer.classList.add('geliyor'); yer.prepend(oynayan); kamera(yer, 'oyna');
   await bekle(DURDU_MS + 120); far.animate(SELEKTOR, 380);                                   // park edince iki hızlı selektör
   await bekle(GELIS_MS - DURDU_MS); im.replaceWith(netles(duran, 350)); URL.revokeObjectURL(im.src);
   await bekle(450);

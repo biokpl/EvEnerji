@@ -1,5 +1,5 @@
 // Kablo çekici (ESP32-C3, Kablo Sarıcı projesi). İki ekran:
-//   #sarici        sahne, İndir / Topla / Dur, son toplamanın hız karnesi
+//   #sarici        makara (göbeğinde durum ve metre), İndir / Dur / Topla, son toplamanın hız karnesi
 //   #sarici-ayar   açılır bölümler hâlinde bütün ayarlar (üstte durum şeridi ve Dur hep durur)
 // Cihaz winder/state yazar ({online, state, d, t, mm, inis, bilinir, hata, ts, cat, dlI, dlT}); komutlar Pi'ye imzalı gider,
 // Pi şarj kilidini denetleyip winder/cmd'ye yazar.
@@ -16,71 +16,14 @@ const STATES = {
 };
 const MOVING = ['sariyor', 'aciliyor'];
 
-// Type 2 (Mennekes) şarj fişi: siyah gövde, mavi ayrıntılar. Yerel eksende kablo soldan girer,
-// ağız sağda. Fiş aşağı bakacak şekilde (rotate 90) kullanılır; ağız yüzü alttan hafif görünen bir elips,
-// pimler ekranda doğru yönde (üstte 2 sinyal, altta 5 güç pimi) dursun diye yüz eksenleri buna göre yerleşir.
-function plug(x, y, angle) {
-  // Type 2 yüzü: üstte 2 küçük sinyal pimi, altta 5 güç pimi (yüz ekseninde: u yatay, v dikey)
-  const pins = [[-4.5, -7, 1.4], [4.5, -7, 1.4], [-7.5, 0, 2.2], [0, 0, 2.2], [7.5, 0, 2.2], [-4.2, 7.2, 2.2], [4.2, 7.2, 2.2]];
-  const fx = 84, k = 0.42;          // yüz merkezi ve perspektif (yüz elipsin yatay daralması)
-  return `
-  <g transform="translate(${x} ${y}) rotate(${angle})">
-    <path d="M-2 -3.6 L12 -6.5 L12 6.5 L-2 3.6 Z" fill="#1e6fd9"/>
-    <path d="M12 -8 Q12 -11 15 -11 L50 -11 Q56 -11 58 -14 L64 -14 L64 14 L58 14 Q56 11 50 11 L33 11 Q30 19 23 19 Q17 19 16 11 L15 11 Q12 11 12 8 Z" fill="#14161b" stroke="#2a2f38" stroke-width="1"/>
-    <path d="M20 -11 L44 -11" stroke="#1e6fd9" stroke-width="3" stroke-linecap="round"/>
-    <text x="36" y="3.4" text-anchor="middle" font-family="Manrope, Arial, sans-serif" font-weight="800" font-size="6.2" fill="#3b8cf0" letter-spacing=".3">MENNEKES</text>
-    <path d="M64 -16 L${fx} -16 L${fx} 16 L64 16 Z" fill="#101216"/>
-    <path d="M64 -16 L${fx} -16" stroke="#2a2f38" stroke-width="1"/>
-    <rect x="62" y="-17.5" width="5" height="35" rx="2" fill="#1e6fd9"/>
-    <ellipse cx="${fx}" cy="0" rx="${16 * k + 1.6}" ry="17.6" fill="#1e6fd9"/>
-    <ellipse cx="${fx}" cy="0" rx="${16 * k}" ry="16" fill="#0b0d11"/>
-    <path d="M${fx - 11 * k} -12 L${fx - 11 * k} 12" stroke="#1e6fd9" stroke-width="1.2"/>
-    ${pins.map(([u, v, r]) => `<ellipse cx="${fx + (v + 1) * k}" cy="${-u}" rx="${r * k + 0.3}" ry="${r}" fill="#c9d3e0" stroke="#5b6573" stroke-width=".5"/>`).join('')}
-  </g>`;
-}
-
-// Sahne: solda balkonun içi ve makara, sağda dışarı sarkan kablo, altta araç, kenarda metre cetveli.
-// Her şey tek sayıdan (gösterilen metre) çizilir: makara açısı, sarılı halkalar, kablo boyu, fiş ve cetveldeki işaret.
-const CX = 108, CY = 122, R0 = 29, DR = 7, HALKA = 6;       // makara merkezi, en iç halka, halka aralığı, halka sayısı
-const PX = 247, PY = 46, PR = 10;                           // dış makara
-const FIS_UST = 76, FIS_ALT = 262, FK = 0.8;                // fişin kablo girişi: parkta / en altta; fiş ölçeği
-const FISX = PX + PR, CETX = 316;                           // kablonun düşey ekseni, cetvel
-const kutup = (a, rr) => [CX + rr * Math.cos((a * Math.PI) / 180), CY + rr * Math.sin((a * Math.PI) / 180)];
-function reel(inis = 5) {
-  const yer = (m) => FIS_UST + (FIS_ALT - FIS_UST) * Math.min(1, m / Math.max(inis, 0.5));
-  const cizgi = Array.from({ length: Math.floor(inis * 2 + 0.01) + 1 }, (_, i) => i / 2);
-  return `
-  <svg class="sr-svg" viewBox="0 0 360 372" aria-hidden="true">
-    <defs>
-      <linearGradient id="sr-gok" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sr-gok1)"/><stop offset="1" stop-color="var(--sr-gok2)"/></linearGradient>
-      <linearGradient id="sr-ic" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--sr-ic1)"/><stop offset="1" stop-color="var(--sr-ic2)"/></linearGradient>
-      <linearGradient id="sr-jant" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--sr-jant1)"/><stop offset="1" stop-color="var(--sr-jant2)"/></linearGradient>
-    </defs>
-    <rect width="360" height="372" fill="url(#sr-gok)"/>
-    <path d="M0 0H226V226H0Z" fill="url(#sr-ic)"/>
-    <path d="M0 240H214V372H0Z" fill="var(--sr-duvar)"/><path d="M0 226H230V240H0Z" fill="var(--sr-mermer)"/>
-    <path d="M226 67V226M226 0V34" stroke="var(--sr-cerceve)" stroke-width="5"/>
-    <rect x="206" y="60" width="52" height="7" rx="2" fill="var(--sr-mermer)"/>
-    <path d="M0 352H360V372H0Z" fill="var(--sr-yer)"/>
-    <ellipse cx="112" cy="356" rx="104" ry="6" fill="#000" opacity=".28"/>
-    <image href="img/t10x.webp" x="8" y="250" width="206" height="107"/>
-    <circle cx="${CX}" cy="${CY}" r="84" fill="var(--sr-kapak)" stroke="var(--line)" stroke-width="1.5"/>
-    <g data-k="don">
-      ${Array.from({ length: HALKA }, (_, n) => `<g data-halka="${n}"><circle cx="${CX}" cy="${CY}" r="${R0 + n * DR}" fill="none" stroke="#2f7fd6" stroke-width="6.4"/><circle cx="${CX}" cy="${CY}" r="${R0 + n * DR}" fill="none" stroke="#9cc9fa" stroke-width="1" stroke-dasharray="5 9" opacity=".6"/></g>`).join('')}
-      ${[0, 60, 120, 180, 240, 300].map((a) => { const [x, y] = kutup(a, 74); return `<line x1="${CX}" y1="${CY}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="url(#sr-jant)" stroke-width="5" stroke-linecap="round" opacity=".82"/>`; }).join('')}
-      <circle cx="${CX}" cy="${CY}" r="75" fill="none" stroke="url(#sr-jant)" stroke-width="6"/>
-      <circle cx="${CX}" cy="${CY}" r="20" fill="var(--sr-kapak)" stroke="url(#sr-jant)" stroke-width="3"/>
-      <circle cx="${CX}" cy="${CY - 12}" r="2.4" fill="var(--accent)"/><circle cx="${CX}" cy="${CY}" r="5" fill="var(--accent)"/>
-    </g>
-    <g class="sr-cet"><path d="M${CETX} ${FIS_UST}V${FIS_ALT}" stroke="var(--sr-ciz)" stroke-width="1.5"/>
-      ${cizgi.map((m) => `<path d="M${CETX} ${yer(m).toFixed(1)}h${m % 1 ? 5 : 9}" stroke="var(--sr-ciz)" stroke-width="1.5"/>${m % 1 ? '' : `<text x="${CETX + 14}" y="${(yer(m) + 4).toFixed(1)}">${m}</text>`}`).join('')}</g>
-    <path data-k="kablo" fill="none" stroke="#2f7fd6" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/>
-    <path data-k="iz" fill="none" stroke="#b9dafc" stroke-width="1.5" stroke-dasharray="7 13" stroke-linecap="round" opacity=".7"/>
-    <g data-k="kmak"><circle cx="${PX}" cy="${PY}" r="${PR - 2.5}" fill="var(--sr-kapak)" stroke="url(#sr-jant)" stroke-width="3"/><line x1="${PX - 4.5}" y1="${PY}" x2="${PX + 4.5}" y2="${PY}" stroke="var(--accent)" stroke-width="1.8"/></g>
-    <g data-k="fis"><g transform="scale(${FK})">${plug(0, 0, 90)}</g></g>
-    <path data-k="isaret" d="M${CETX - 3} 0l-8 -5v10z" fill="var(--accent)"/>
-  </svg>`;
-}
+// Makara: cad/baski_*.scad ölçüleriyle Blender'da alınmış iki katman (368 mm'lik kare). Gövde gerçek devriyle döner;
+// mavi kablo halkası sarılı kalan boyu gösterir (parkta tam tur, iniş boyunda boş).
+const CEVRE = 2 * Math.PI * 173.2, DEV_M = 4.93 / 5 * 360;       // halka çevresi; bir metre kabloda makaranın dönüşü (derece)
+const makara = (gobek) => `<div class="sr-makara">
+    <img src="img/sarici-makara.webp" alt="" data-k="don" width="800" height="800">
+    <svg viewBox="0 0 368 368" aria-hidden="true"><defs><mask id="sr-m" maskUnits="userSpaceOnUse" x="0" y="0" width="368" height="368"><circle data-k="yay" cx="184" cy="184" r="173.2" fill="none" stroke="#fff" stroke-width="17" stroke-linecap="round" transform="rotate(-90 184 184)"/></mask></defs>
+      <image href="img/sarici-kablo.webp" width="368" height="368" mask="url(#sr-m)"/></svg>
+    <i class="sr-isik"></i><div class="sr-gobek" id="kc-bilgi">${gobek}</div></div>`;
 
 // Gösterilen metre cihazdan gelen değere yumuşakça yaklaşır; hareket sürerken iki haber arası (0,7 sn) tahminle
 // doldurulur, geri sıçramaz. Ekran yeniden çizilse de kaldığı yerden sürer.
@@ -88,25 +31,13 @@ const G = { mm: null, hedef: 0, yon: 0, t: 0, inis: 5000, kare: 0, son: 0, el: n
 const azHareket = () => matchMedia('(prefers-reduced-motion: reduce)').matches && document.documentElement.dataset.motion !== 'force';
 
 function sahneCiz() {
-  const q = (k) => G.el.querySelector(`[data-k="${k}"]`);
-  const don = q('don');
+  const q = (k) => G.el.querySelector(`[data-k="${k}"]`), don = q('don'), yay = q('yay'), m = q('m');
   if (!don) return;
-  const f = Math.max(0, Math.min(1, G.mm / Math.max(G.inis, 1)));
-  const dolu = 1 + (HALKA - 1) * (1 - f);                       // görünen halka (kesirli: en dıştaki solarak çıkar)
-  G.el.querySelectorAll('[data-halka]').forEach((h, n) => h.setAttribute('opacity', Math.max(0, Math.min(1, dolu - n)).toFixed(2)));
-  const rr = R0 + (dolu - 1) * DR;
-  don.setAttribute('transform', `rotate(${((G.mm / 1050) * 540 % 360).toFixed(2)} ${CX} ${CY})`);
-  q('kmak').setAttribute('transform', `rotate(${((G.mm / 69) * 90 % 360).toFixed(2)} ${PX} ${PY})`);
-  // iki dairenin üst ortak dış teğeti
-  const dx = PX - CX, dy = PY - CY, L = Math.hypot(dx, dy), a = Math.atan2(dy, dx) - Math.acos((rr - PR) / L);
-  const n = [Math.cos(a), Math.sin(a)];
-  const x1 = CX + rr * n[0], y1 = CY + rr * n[1], x2 = PX + PR * n[0], y2 = PY + PR * n[1];
-  const fy = FIS_UST + (FIS_ALT - FIS_UST) * f;
-  const d = `M${x1.toFixed(1)} ${y1.toFixed(1)} L${x2.toFixed(1)} ${y2.toFixed(1)} A${PR} ${PR} 0 0 1 ${FISX} ${PY} L${FISX} ${fy.toFixed(1)}`;
-  q('kablo').setAttribute('d', d); q('iz').setAttribute('d', d);
-  q('iz').setAttribute('stroke-dashoffset', (-(G.mm * 0.17) % 20).toFixed(2));
-  q('fis').setAttribute('transform', `translate(${FISX} ${fy.toFixed(1)})`);
-  q('isaret').setAttribute('transform', `translate(0 ${fy.toFixed(1)})`);
+  const dolu = 1 - Math.max(0, Math.min(1, G.mm / Math.max(G.inis, 1)));
+  don.style.transform = `rotate(${((G.mm / 1000) * DEV_M % 360).toFixed(2)}deg)`;
+  yay.style.display = dolu < 0.004 ? 'none' : '';
+  yay.setAttribute('stroke-dasharray', dolu > 0.996 ? 'none' : `${(dolu * CEVRE).toFixed(1)} ${CEVRE.toFixed(1)}`);
+  if (m) m.textContent = num(G.mm / 1000, 2);                    // rakam da makarayla birlikte akar
 }
 
 function kareAt(t) {
@@ -129,7 +60,7 @@ function sahneGuncelle(el, w, online) {
   const yon = online && w.state === 'aciliyor' ? 1 : online && w.state === 'sariyor' ? -1 : 0;
   const mm = Math.max(0, w.mm || 0);
   if (mm !== G.hedef || yon !== G.yon) G.t = performance.now();
-  G.el = el.querySelector('.sr-sahne'); G.hedef = mm; G.yon = yon; G.inis = w.inis || 5000;
+  G.el = el.querySelector('.sr-makara'); G.hedef = mm; G.yon = yon; G.inis = w.inis || 5000;
   if (G.mm === null || azHareket() || document.hidden) G.mm = mm;
   if (!G.el) return;
   sahneCiz();
@@ -139,7 +70,6 @@ function sahneGuncelle(el, w, online) {
 const isOnline = (w) => !!(w?.online && w.ts > 1.7e9 && Date.now() / 1000 - w.ts < 100);
 const metre = (w) => Math.max(0, w?.mm || 0) / 1000;
 const inisM = (w) => (w?.inis || 0) / 1000;
-const doluluk = (w) => (w.bilinir && inisM(w) ? Math.min(100, (metre(w) / inisM(w)) * 100) : 0);
 const sarimDizi = (w) => (Array.isArray(w?.cat) ? w.cat : null);   // [açık, elle tur (0 otomatik), tur, Y, orta µs, yön, kenar, parkta tur, 4. tur payı, kol, 1. tur payı, kaydırma]
 // Bu imza değişmedikçe ekran yeniden çizilmez; yalnız metre/çubuk/zaman güncellenir (cat[2], cat[3] harekette sürekli değişir)
 const sig = (M) => {
@@ -194,11 +124,20 @@ function sonSatir(w) {
   const n = w.son;
   return !n || n[4] === '-' || !(n[7] > 0) ? '' : `${num(n[0] / 10, 0)} cm · ${num(n[7] / 1000, 1)} sn · ${SONUC[n[4]] || esc(n[4])}`;
 }
-function infoLine(w) {
-  const eski = Date.now() / 1000 - w.ts > 60 ? ` · ${ago(w.ts)}` : '';
-  if (!w.bilinir) return `<b>–</b><span>konum bilinmiyor${eski}</span>`;
-  if (w.mm < -24) return `<b>${num(-w.mm / 10, 0)}<small>cm</small></b><span>park noktasının üstünde${eski}</span>`;
-  return `<b>${num(metre(w), 2)}<small>m</small></b><span>iniş boyu ${num(inisM(w), 2)} m${eski}</span>`;
+// Makaranın göbeğindeki yazı; metre sahneCiz ile akar
+function gobek(w, online, st) {
+  if (!online) return '<b class="y">Kapalı</b><span>bağlantı yok</span>';
+  if (!w.bilinir) return `<span class="${st.cls}">${st.t}</span><b class="y">Konum yok</b><span>Burası park'a bas</span>`;
+  if (w.state === 'sarili') return `<b class="y">Parkta</b><span>${w.mm < -24 ? `${num(-w.mm / 10, 0)} cm yukarıda` : 'kablo toplu'}</span>`;
+  return `<span class="${st.cls}">${st.t}</span><b><i data-k="m">${num(metre(w), 2)}</i><small>m</small></b><span>${MOVING.includes(w.state) ? 'dışarıda' : 'kablo dışarıda'}</span>`;
+}
+// Makaranın altındaki üç kısa bilgi
+function bilgiler(w) {
+  const wf = wifi(w), iner = w.state === 'aciliyor', n = w.son;
+  const sn = MOVING.includes(w.state) ? Math.max(0, iner ? (w.inis - w.mm) / 78 : w.mm / 64) : 0;      // ölçülen ortalama hızlar, mm/sn
+  const orta = sn ? ['Kalan süre', `≈ ${num(Math.ceil(sn / 5) * 5, 0)}`, 'sn', iner ? 'inişin bitmesine' : 'parka'] : n?.[7] > 0 ? ['Son hareket', num(n[7] / 1000, 0), 'sn', SONUC[n[4]] || ''] : ['Son hareket', '–', '', ''];
+  return [['İniş boyu', num(inisM(w), 2), 'm', 'ayarlı uzunluk'], orta, ['Wi-Fi', wf.t, '', w.rssi ? `${num(w.rssi, 0)} dBm` : '']]
+    .map(([a, b, c, d]) => `<div><span>${a}</span><b>${b}${c ? `<small>${c}</small>` : ''}</b><em>${esc(d)}</em></div>`).join('');
 }
 
 const SORU = {
@@ -243,22 +182,13 @@ export function renderSarici(el, M, app) {
     online && wf.n === 1 ? alertBox('warn', 'wifi', 'Wi-Fi zayıf', `${num(w.rssi, 0)} dBm: komut gecikebilir ya da kaybolabilir. 5 saniyede hareket yoksa yeniden bas.`) : '',
     charging ? alertBox('warn', 'bolt', 'Şarj sürüyor', 'Şarj bitmeden kablo hareket etmez. Dur her zaman çalışır.') : '',
   ].join('');
+  const inemez = offMove || !w.bilinir || boyunda(w), toplanmaz = offMove || !w.bilinir || (w.state === 'sarili' && w.mm <= 0);
+  const dugme = (a, ic, ad, kapali, cls) => `<button class="sr-kum ${cls}" data-a="${a}" ${kapali ? 'disabled' : ''}><i>${icon(ic)}</i><span>${ad}</span></button>`;
   el.innerHTML = `
-    <div class="card sr-ana">
-      <div class="sr-sahne${online ? '' : ' bagsiz'}">${reel(inisM(w) || 5)}
-        <div class="sr-ust"><span class="badge ${online ? st.cls : 'bad'}">${icon(online ? st.ic : 'power')}${online ? st.t : 'Kapalı'}</span>
-          ${online ? `<span class="sr-wifi n${wf.n}" role="img" aria-label="Wi-Fi ${wf.t}"><i></i><i></i><i></i></span>` : ''}</div>
-      </div>
-      <div class="sr-pano">
-        ${online ? `<div class="sr-metre" id="kc-bilgi">${infoLine(w)}</div>
-          <div class="progress"><i id="kc-cubuk" style="width:${doluluk(w)}%"></i></div>
-          <div class="sr-dugme">
-            <button class="sr-btn" data-a="indir" ${offMove || !w.bilinir || boyunda(w) ? 'disabled' : ''}>${icon('downArrow')}<span>İndir</span></button>
-            <button class="sr-btn ana" data-a="topla" ${offMove || !w.bilinir || (w.state === 'sarili' && w.mm <= 0) ? 'disabled' : ''}>${icon('up')}<span>Topla</span></button>
-            <button class="sr-btn dur ${moving ? 'aktif' : ''}" data-a="dur">${icon('stop')}<span>Dur</span></button>
-          </div>`
-    : `<b class="kc-kapali">Kablo çekici kapalı</b><p class="cumle" style="margin-top:4px">Kart açılıp Wi-Fi'ye bağlanınca düğmeler burada belirir. ${w.ts > 1.7e9 ? `Son haber ${ago(w.ts)}.` : 'Henüz haber gelmedi.'}</p>`}
-      </div>
+    <div class="sr-ana${online ? '' : ' bagsiz'}">${makara(gobek(w, online, st))}
+      ${online ? `<div class="sr-bilgi" id="kc-bilgiler">${bilgiler(w)}</div>
+      <div class="sr-kumanda">${dugme('indir', 'downArrow', 'İndir', inemez, inemez || w.mm > 48 ? '' : 'ana')}${dugme('dur', 'stop', 'Dur', false, moving ? 'dur aktif' : 'dur')}${dugme('topla', 'up', 'Topla', toplanmaz, toplanmaz ? '' : 'ana')}</div>`
+    : `<p class="sr-yok">Kart açılıp Wi-Fi'ye bağlanınca düğmeler burada belirir. ${w.ts > 1.7e9 ? `Son haber ${ago(w.ts)}.` : 'Henüz haber gelmedi.'}</p>`}
     </div>
     ${uyari ? `<div class="alerts sr-uyari">${uyari}</div>` : ''}
     ${online ? karneKart(w) : ''}
@@ -361,15 +291,14 @@ export function renderSariciAyar(el, M, app) {
   bagla(el, app);
 }
 
-// Canlı veri: durum aynıysa yalnız metre, çubuk ve "kaç sn önce" güncellenir
+// Canlı veri: durum aynıysa yalnız makara, metre ve kalan süre güncellenir
 export function updateSarici(el, M) {
   if (sig(M) !== drawn) return false;
   const w = M.winder;
   if (!isOnline(w)) return true;
   cihazYaniti(w);
   sahneGuncelle(el, w, true);
-  const b = el.querySelector('#kc-bilgi'); if (b) b.innerHTML = infoLine(w);
-  const c = el.querySelector('#kc-cubuk'); if (c) c.style.width = `${doluluk(w)}%`;
+  const b = el.querySelector('#kc-bilgiler'); if (b) b.innerHTML = bilgiler(w);
   return true;
 }
 export function updateSariciAyar(el, M) {

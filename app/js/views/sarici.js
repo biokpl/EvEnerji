@@ -254,7 +254,7 @@ export function renderSarici(el, M, app) {
 
 // 72 sarım yardımcısı (servolu çatal) ayarı
 function catKart(w, moving) {
-  const [acik, elle, , , orta, yon, oda, tur0, son = 3, kol = 40, ilk] = w.cat;
+  const [acik, elle, , , orta, yon, oda, tur0, son = 3, kol = 40, ilk, kay] = w.cat;
   const t = (k) => `<button class="btn ghost ${elle === k ? 'aktif' : ''}" data-a="catal_tur:${k}" ${moving ? 'disabled' : ''}>${k}. tur</button>`;
   return `<div class="card"><h2>Sarım yardımcısı</h2>
     <p class="hint">Servolu çatal kabloyu makarada sıradaki tura yönlendirir. Ayar: kolu 1–4. tura götür, çatal o yivin tam karşısında mı bak. Kaymışsa ortayı 10 µs adımlarla düzelt. Bitince "Otomatik"e bas.</p>
@@ -266,6 +266,8 @@ function catKart(w, moving) {
       <span style="display:flex;gap:8px"><button class="btn sm ghost" data-a="catal_orta:${orta - 10}">−10</button><button class="btn sm ghost" data-a="catal_orta:${orta + 10}">+10</button></span></div>
     ${ilk == null ? '' : `<div class="field"><label>1. turda geri dur<small>Çatal ilk turda kabloyu sıkıştırıyorsa artır; kablo 2. yive kaçıyorsa azalt (şimdi ${num(Number(ilk), 0)} mm)</small></label>
       <span style="display:flex;gap:8px"><button class="btn sm ghost" data-a="catal_ilk:${Math.max(0, Number(ilk) - 1)}">−1</button><button class="btn sm ghost" data-a="catal_ilk:${Math.min(12, Number(ilk) + 1)}">+1</button></span></div>`}
+    ${kay == null ? '' : `<div class="field"><label>Turları pencereye kaydır<small>2–4. turda kablo önceki turun üstüne biniyorsa artır; arada boşluk kalıyorsa azalt (şimdi ${num(Number(kay), 0)} mm)</small></label>
+      <span style="display:flex;gap:8px"><button class="btn sm ghost" data-a="catal_kay:${Math.max(0, Number(kay) - 1)}">−1</button><button class="btn sm ghost" data-a="catal_kay:${Math.min(4, Number(kay) + 1)}">+1</button></span></div>`}
     <div class="field"><label>4. turda geri dur<small>Servo 4. turda zorlanıyorsa artır (şimdi ${num(Number(son), 0)} mm)</small></label>
       <span style="display:flex;gap:8px"><button class="btn sm ghost" data-a="catal_son:${Math.max(0, Number(son) - 1)}">−1</button><button class="btn sm ghost" data-a="catal_son:${Math.min(10, Number(son) + 1)}">+1</button></span></div>
     <div class="field"><label>Çatal kolu<small>${kol < 37 ? 'Makaralı yeni çatal (32 mm)' : 'İlk çatal (40 mm)'}. Çatalı değiştirince buradan seç</small></label>

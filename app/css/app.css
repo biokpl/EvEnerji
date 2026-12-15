@@ -1043,7 +1043,13 @@ input.num, input[data-m] { caret-color: transparent; cursor: pointer; }
 .yc-sat { position: relative; display: flex; justify-content: space-between; gap: 12px; padding: 9px 0 13px; font-variant-numeric: tabular-nums; }
 .yc-sat i { position: absolute; left: 0; bottom: 4px; height: 2px; border-radius: 2px; background: var(--ev); opacity: .38; }   /* yolun uzunluğu: ince, soluk çizgi */
 .yc-sat b { display: block; font-size: 14.5px; font-weight: 650; letter-spacing: -.01em; } .yc-sat span { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--muted); } .yc-sat > div:nth-child(2) { text-align: right; white-space: nowrap; }
-.yc-hafta { display: flex; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; } .yc-hafta span { font-weight: 500; color: var(--muted); } .yc-hafta b { font-weight: 700; }
+.yc-onc { border-top: 0; }
+/* Gün başlığı: sade, küçük büyük harf; günler boşlukla ayrılır */
+.yc-gun { margin: 24px 0 4px; font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.yc-gun span { font-weight: 600; letter-spacing: .02em; text-transform: none; }
+.yc-g:first-child .yc-gun { margin-top: 16px; }
+.yc-sat em { margin-left: 7px; padding: 1px 6px; border-radius: 6px; font-size: 10.5px; font-style: normal; font-weight: 700; vertical-align: 2px; color: var(--ev); background: color-mix(in srgb, var(--ev) 15%, transparent); }
+.yc-hafta { display: flex; justify-content: space-between; margin-top: 4px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--muted) 35%, transparent); font-size: 13px; } .yc-hafta span { font-weight: 500; color: var(--muted); } .yc-hafta b { font-weight: 700; }
 .dc-eksik { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0 0 8px; padding: 10px 12px; border: 0; border-radius: 12px; font: inherit; font-size: 13px; font-weight: 700; color: var(--text); background: color-mix(in srgb, var(--mid) 16%, transparent); text-align: left; }
 .dc-eksik span { flex: 1; } .dc-eksik b { color: var(--mid); } .dc-eksik svg { width: 16px; height: 16px; color: var(--mid); }
 .yp-harita { display: flex; margin-top: 12px; text-decoration: none; }

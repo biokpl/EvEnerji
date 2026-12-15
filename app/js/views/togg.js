@@ -199,22 +199,23 @@ export function yollarCard(M) {
   const ort = onKm >= 30 ? on.reduce((t, y) => t + y.tuk * y.km, 0) / onKm : null;
   const fark = ort && s.tuk ? Math.round((s.tuk / ort - 1) * 100) : null;
   const soz = fark == null ? '' : Math.abs(fark) < 5 ? '<em>her zamanki gibi</em>' : `<em class="${fark < 0 ? 'iyi' : 'cok'}">her zamankinden %${Math.abs(fark)} ${fark < 0 ? 'az' : 'fazla'}</em>`;
-  const liste = Y.slice(1, yolHepsi ? 40 : 5), enUzun = Math.max(...liste.map((y) => y.km));
+  // Liste o günün bütün yolculuklarını gösterir (en sondaki dahil); gün başlığındaki toplam görünen satırların toplamıdır
+  const liste = Y.slice(0, yolHepsi ? 40 : 5), enUzun = Math.max(...liste.map((y) => y.km));
   const gunler = [...new Set(liste.map(gunId))];
   return `
   <div class="card yc">
     <div class="yc-ust"><span>Son yolculuk</span><span>${gun(s.zaman)}</span></div>
-    <div class="yc-ana"><b class="num">${num(s.km, 1)}<small>km</small></b>${bedel(s) != null ? `<b class="num tl">≈ ${num(bedel(s))}<small>₺</small></b>` : ''}</div>
+    <div class="yc-ana"><b class="num">${num(s.km, 1)}<small>km</small></b>${bedel(s) != null ? `<b class="num tl">${num(bedel(s))}<small>₺</small></b>` : ''}</div>
     <div class="yc-yol" aria-hidden="true"><i></i><span class="yc-oto"><img src="img/t10x-ust.webp" alt="" width="26" height="55"></span></div>
-    <div class="yc-uc"><div><b>≈ ${hm(s.zaman - s.dk * 60)}</b><span>çıkış</span></div>
+    <div class="yc-uc"><div><b>${hm(s.zaman - s.dk * 60)}</b><span>çıkış</span></div>
       <div><b>${dur(s.dk)}</b><span>${s.hiz ? `ortalama ${num(s.hiz)} km/sa` : 'sürdü'}</span></div>
       <div><b>${hm(s.zaman)}</b><span>varış</span></div></div>
     ${s.tuk ? `<p class="yc-tuk">${icon('bolt')}<span>100 km'de <b>${num(s.tuk)} kWh</b></span>${soz}</p>` : ''}
-    ${gunler.length ? `<div class="yc-onc">${gunler.map((g) => { const t = topla(Y.filter((y) => gunId(y) === g)), L = liste.filter((y) => gunId(y) === g); return `
-      <div class="yc-gun"><b>${gun(L[0].zaman)}</b><span>toplam ${num(t.km)} km · ${num(t.tl)} ₺</span></div>
-${L.map((y) => `<div class="yc-sat"><div><b>${hm(y.zaman - y.dk * 60)} – ${hm(y.zaman)}</b><span>${dur(y.dk)}${y.tuk ? ` · ${num(y.tuk)} kWh/100 km` : ''}</span></div>
-        <div><b>${num(y.km, 1)} km</b><span>${para(bedel(y))}</span></div><i style="width:${((y.km / enUzun) * 100).toFixed(1)}%"></i></div>`).join('')}`; }).join('')}</div>
-    <div class="yc-hafta"><span>Son 7 gün</span><b>${num(h.km)} km · ≈ ${num(h.tl)} ₺</b></div>` : '<p class="kr-not">Yolculuklar bundan sonra burada birikir</p>'}
+    ${Y.length > 1 ? `<div class="yc-onc">${gunler.map((g) => { const L = liste.filter((y) => gunId(y) === g), t = topla(L); return `
+      <section class="yc-g"><div class="yc-gun"><b>${gun(L[0].zaman)}</b><span>${num(t.km)} km · ${num(t.tl)} ₺</span></div>
+${L.map((y) => `<div class="yc-sat"><div><b>${hm(y.zaman - y.dk * 60)} – ${hm(y.zaman)}${y === s ? '<em>son</em>' : ''}</b><span>${dur(y.dk)}${y.tuk ? ` · ${num(y.tuk)} kWh/100 km` : ''}</span></div>
+        <div><b>${num(y.km, 1)} km</b><span>${para(bedel(y))}</span></div><i style="width:${((y.km / enUzun) * 100).toFixed(1)}%"></i></div>`).join('')}</section>`; }).join('')}</div>
+    <div class="yc-hafta"><span>Son 7 gün</span><b>${num(h.km)} km · ${num(h.tl)} ₺</b></div>` : '<p class="kr-not">Yolculuklar bundan sonra burada birikir</p>'}
     ${Y.length > 5 ? `<button class="btn ghost" id="yl-more" style="margin-top:12px">${yolHepsi ? 'Daha az göster' : 'Tümünü göster'}</button>` : ''}
   </div>`;
 }

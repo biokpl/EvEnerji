@@ -82,7 +82,14 @@ const wifi = (w) => { const r = w?.rssi || 0; return !r ? { n: 0, t: '–' } : r
 let drawn = '', drawnAyar = '';
 let cvNo = null;            // cihazın son yanıt numarası: yenisi gelince sonuç ekranda gösterilir
 const OLAGAN = ['tamam', 'iniyor', 'toplanıyor'];
-const SONUC = { tamam: 'tamamlandı', durdu: 'kablo akmadı, durdu', akim: 'motor zorlandı', dur: 'elle durduruldu', makara: 'kablo makarada boşaldı', sure: 'süre aşımı', geri: 'takıldı, gevşeklik geri sarıldı' };
+const SONUC = { tamam: 'tamamlandı', durdu: 'kablo gelmedi', akim: 'motor zorlandı', dur: 'elle durduruldu', makara: 'kablo makarada boşaldı', sure: 'süre aşımı', geri: 'kablo inmedi, gevşeklik geri sarıldı' };
+// Son hareketin sonucu, yöne ve vardığı yere göre: Topla parkta bittiyse (soket oturunca motor durur) "parkta"
+function sonuc(w, o) {
+  const yon = String(w?.kay || '').split(' | ').pop().charAt(0);   // I = İndir, T = Topla/ince ayar, S = sarım bakımı
+  if (w?.state === 'sarili' && ['tamam', 'durdu', 'akim'].includes(o)) return 'parkta';
+  if (o === 'durdu') return yon === 'I' ? 'kablo inmedi' : 'kablo gelmedi';
+  return SONUC[o] || esc(o || '');
+}
 
 // Pi yalnız "iletildi" der; komutu cihazın kabul edip etmediği winder/state.cv = [no, komut, sonuç] ile gelir
 function cihazYaniti(w) {
@@ -119,7 +126,7 @@ function yavasUyari(w) {
 // Firebase diziyi parça parça da gönderebilir; son = [mm, h1, h2, tepe, sonuç, ort, taban, ms, %]
 function sonSatir(w) {
   const n = w.son;
-  return !n || n[4] === '-' || !(n[7] > 0) ? '' : `${num(n[0] / 10, 0)} cm · ${num(n[7] / 1000, 1)} sn · ${SONUC[n[4]] || esc(n[4])}`;
+  return !n || n[4] === '-' || !(n[7] > 0) ? '' : `${num(n[0] / 10, 0)} cm · ${num(n[7] / 1000, 1)} sn · ${sonuc(w, n[4])}`;
 }
 // Makaranın göbeğindeki yazı; metre sahneCiz ile akar
 function gobek(w, online, st) {
@@ -132,7 +139,7 @@ function gobek(w, online, st) {
 function bilgiler(w) {
   const wf = wifi(w), iner = w.state === 'aciliyor', n = w.son;
   const sn = MOVING.includes(w.state) ? Math.max(0, iner ? (w.inis - w.mm) / 78 : w.mm / 64) : 0;      // ölçülen ortalama hızlar, mm/sn
-  const orta = sn ? ['Kalan süre', `≈ ${num(Math.ceil(sn / 5) * 5, 0)}`, 'sn', iner ? 'inişin bitmesine' : 'parka'] : n?.[7] > 0 ? ['Son hareket', num(n[7] / 1000, 0), 'sn', SONUC[n[4]] || ''] : ['Son hareket', '–', '', ''];
+  const orta = sn ? ['Kalan süre', `≈ ${num(Math.ceil(sn / 5) * 5, 0)}`, 'sn', iner ? 'inişin bitmesine' : 'parka'] : n?.[7] > 0 ? ['Son hareket', num(n[7] / 1000, 0), 'sn', sonuc(w, n[4])] : ['Son hareket', '–', '', ''];
   return [['İniş boyu', num(inisM(w), 2), 'm', 'ayarlı uzunluk'], orta, ['Wi-Fi', wf.t, '', w.rssi ? `${num(w.rssi, 0)} dBm` : '']]
     .map(([a, b, c, d]) => `<div><span>${a}</span><b>${b}${c ? `<small>${c}</small>` : ''}</b><em>${esc(d)}</em></div>`).join('');
 }

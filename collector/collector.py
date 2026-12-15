@@ -159,7 +159,6 @@ class Collector:
         self.arac = AracTakip(FB(self.cfg["firebase_url"], self.cfg.get("base_path", ""), self.cfg.get("firebase_secret", "")),
                               self.ntfy)
         self.t_flush = self.t_meta = self.t_cmd = self.t_disc = 0.0
-        self.priz_ac_bekle = 0.0               # İndir gönderildi: kablo inince şarj prizi açılacak (2026-12-16)
         self.running = True
 
     def restore_meter(self, did: str):
@@ -696,10 +695,11 @@ class Collector:
                     lv = self.live.get(cid)
                     if m.get("type") == "ev_sarj" and lv and (lv.w or 0) > 50:
                         return {"msg": "Şarj sürüyor; önce şarjı bitir."}
-            # şarj prizi: Topla'dan önce kapanır, İndir bitince (kablo aşağıda) açılır. Motor dönerken priz açılmaz.
-            if ad in WINDER_MOVES or ad == "dur":
-                self.priz_ac_bekle = time.time() if ad == "indir" else 0.0
-            if ad == "topla":
+            # şarj prizi (kullanıcı isteği 2026-12-16): İndir'e basınca hemen açılır (kontrol kutusu kablo inerken
+            # açılıp hazır olsun), Topla'ya basınca motor dönmeden önce kapanır
+            if ad == "indir":
+                self.sarj_prizi(True, "İndir")
+            elif ad == "topla":
                 self.sarj_prizi(False, "Topla")
             (fb or self.fb).put("winder/cmd", {"c": ad, "v": float(deger or 0), "ts": int(time.time() * 1000)})
             return {"ok": True, "msg": "Kablo çekiciye iletildi"}
@@ -738,26 +738,6 @@ class Collector:
             else:
                 ok = False
         return ok
-
-    def priz_ac_kontrol(self):
-        """İndir'den sonra kablo aşağıya varınca (state "acik") şarj prizini açar. 4 dk içinde inmezse vazgeçer."""
-        if not self.priz_ac_bekle:
-            return
-        gecen = time.time() - self.priz_ac_bekle
-        if gecen > 240:
-            self.priz_ac_bekle = 0.0
-            log.info("Kablo 4 dk içinde inmedi; şarj prizi açılmadı")
-            return
-        w = self.fb.safe(self.fb.get, "winder/state") or {}
-        if not w.get("online"):
-            return
-        self.winder = w
-        st = w.get("state")
-        if st == "acik":
-            self.priz_ac_bekle = 0.0
-            self.sarj_prizi(True, "kablo indi")
-        elif st in ("hata", "durdu") and gecen > 8:          # durdurulan ya da hatalı inişte açılmaz
-            self.priz_ac_bekle = 0.0
 
     # ------------------------------------------------------------ keşif
     def discover(self):
@@ -805,7 +785,6 @@ class Collector:
             while self.running and time.time() - t0 < self.poll:
                 if time.time() - self.t_cmd >= 3:
                     self.run_commands()
-                    self.priz_ac_kontrol()
                     self.t_cmd = time.time()
                 self.lan_isle()
                 time.sleep(0.5)

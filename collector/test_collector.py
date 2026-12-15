@@ -163,7 +163,7 @@ def test_sarj_surerken_dur_calisir():
     assert c.fb.data["winder"]["cmd"]["c"] == "dur"
 
 
-def test_topla_sarj_prizini_kapatir_indir_inince_acar():
+def test_topla_sarj_prizini_kapatir_indir_acar():
     c, plug = make()
     plug.on, plug.w = True, 3.0                                       # priz açık, araç bağlı değil
     c.live["togg"] = Reading(ok=True, on=True, w=3.0)
@@ -173,25 +173,15 @@ def test_topla_sarj_prizini_kapatir_indir_inince_acar():
     c.live["togg"] = Reading(ok=True, on=False, w=0.0)
     c.fb.data["commands"] = {"k2": sign("sarici", "indir")}
     c.run_commands()
-    assert c.priz_ac_bekle and plug.on is False                      # motor dönerken açılmaz
-    c.fb.data["winder"]["state"] = {"online": True, "state": "aciliyor"}
-    c.priz_ac_kontrol()
-    assert plug.on is False
-    c.fb.data["winder"]["state"] = {"online": True, "state": "acik"}
-    c.priz_ac_kontrol()
-    assert plug.on is True and not c.priz_ac_bekle
+    assert plug.on is True and c.fb.data["winder"]["cmd"]["c"] == "indir"
 
 
-def test_durdurulan_iniste_priz_acilmaz():
+def test_ince_ayar_prize_dokunmaz():
     c, plug = make()
     plug.on = False
     c.live["togg"] = Reading(ok=True, on=False, w=0.0)
-    c.fb.data["commands"] = {"k": sign("sarici", "indir")}
+    c.fb.data["commands"] = {"k": sign("sarici", "asagi:50")}
     c.run_commands()
-    c.fb.data["commands"] = {"k2": sign("sarici", "dur")}
-    c.run_commands()
-    c.fb.data["winder"]["state"] = {"online": True, "state": "acik"}
-    c.priz_ac_kontrol()
     assert plug.on is False
 
 

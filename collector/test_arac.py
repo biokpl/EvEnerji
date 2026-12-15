@@ -129,3 +129,12 @@ if __name__ == "__main__":
         if ad.startswith("test_"):
             f()
             print("geçti", ad)
+
+
+def test_eski_yolculuk_suresi_degisip_gelirse_yazilmaz():
+    """15.12: sabahki 21,1 km (36 dk) öğlen yeni yolculuk başlarken 40 dk olarak yeniden geldi, ikinci kayıt açıldı."""
+    y = lambda z, odo, km, dk, tuk: {**_o(z, 80, odo), "yol": {"km": km, "dk": dk, "tuk": tuk, "hiz": 34}}
+    a = yolculuk(None, y(100, 4651.6, 21.1, 36, 26))
+    assert yolculuk(a, y(5000, 4656.4, 21.1, 40, 26)) is None
+    b = yolculuk(a, y(9000, 4687.9, 36.27, 57, 21))
+    assert b and b["id"] != a["id"] and abs(b["bas"] - 4651.63) < 0.01

@@ -165,6 +165,10 @@ def yolculuk(son_yol: dict | None, o: dict) -> dict | None:
         if y["km"] <= son_yol["km"]:
             return None
         return {**y, "bas": son_yol["bas"], "id": son_yol["id"], "zaman": o["zaman"]}
+    # Önceki yolculuk bittiğinde araç zaten daha ilerideydi: bu kayıt yeni değil, eskinin geç gelen kopyası
+    # (2026-12-15: sabahki 21,1 km öğlen yeni yolculuk başlarken süresi 36 → 40 dk olarak yeniden geldi)
+    if son_yol and bas < son_yol["bas"] + son_yol["km"] - 0.5:
+        return None
     return {**y, "bas": bas, "id": str(o["zaman"]), "zaman": o["zaman"]}
 
 

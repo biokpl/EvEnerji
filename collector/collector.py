@@ -159,6 +159,7 @@ class Collector:
         self.arac = AracTakip(FB(self.cfg["firebase_url"], self.cfg.get("base_path", ""), self.cfg.get("firebase_secret", "")),
                               self.ntfy)
         self.t_flush = self.t_meta = self.t_cmd = self.t_disc = 0.0
+        self.priz_ac_bekle = 0.0               # İndir gönderildi: kablo inince şarj prizi açılacak (2026-12-16)
         self.running = True
 
     def restore_meter(self, did: str):
@@ -695,6 +696,11 @@ class Collector:
                     lv = self.live.get(cid)
                     if m.get("type") == "ev_sarj" and lv and (lv.w or 0) > 50:
                         return {"msg": "Şarj sürüyor; önce şarjı bitir."}
+            # şarj prizi: Topla'dan önce kapanır, İndir bitince (kablo aşağıda) açılır. Motor dönerken priz açılmaz.
+            if ad in WINDER_MOVES or ad == "dur":
+                self.priz_ac_bekle = time.time() if ad == "indir" else 0.0
+            if ad == "topla":
+                self.sarj_prizi(False, "Topla")
             (fb or self.fb).put("winder/cmd", {"c": ad, "v": float(deger or 0), "ts": int(time.time() * 1000)})
             return {"ok": True, "msg": "Kablo çekiciye iletildi"}
         m = self.meta.get(did)
@@ -710,6 +716,48 @@ class Collector:
             return {"msg": "Kablo sarılı/hareket halinde; önce kabloyu aç."}
         prov.set_switch(action == "on")
         return {"ok": True, "msg": "Açıldı" if action == "on" else "Kapatıldı"}
+
+    def sarj_prizi(self, ac: bool, neden: str) -> bool:
+        """Araç şarj prizini (ev_sarj) açar/kapatır; zaten o konumdaysa dokunmaz. Ağ hatasında 3 kez dener."""
+        ok = True
+        for did, m in self.meta.items():
+            prov = self.providers.get(did)
+            if m.get("type") != "ev_sarj" or not m.get("enabled") or not getattr(prov, "can_switch", False):
+                continue
+            lv = self.live.get(did)
+            if lv and lv.ok and lv.on == ac:
+                continue
+            for i in range(3):
+                try:
+                    prov.set_switch(ac)
+                    log.info("Şarj prizi %s: %s", "açıldı" if ac else "kapatıldı", neden)
+                    break
+                except Exception as e:
+                    log.warning("Şarj prizi %s denemesi %d başarısız: %s", "açma" if ac else "kapatma", i + 1, e)
+                    time.sleep(0.7)
+            else:
+                ok = False
+        return ok
+
+    def priz_ac_kontrol(self):
+        """İndir'den sonra kablo aşağıya varınca (state "acik") şarj prizini açar. 4 dk içinde inmezse vazgeçer."""
+        if not self.priz_ac_bekle:
+            return
+        gecen = time.time() - self.priz_ac_bekle
+        if gecen > 240:
+            self.priz_ac_bekle = 0.0
+            log.info("Kablo 4 dk içinde inmedi; şarj prizi açılmadı")
+            return
+        w = self.fb.safe(self.fb.get, "winder/state") or {}
+        if not w.get("online"):
+            return
+        self.winder = w
+        st = w.get("state")
+        if st == "acik":
+            self.priz_ac_bekle = 0.0
+            self.sarj_prizi(True, "kablo indi")
+        elif st in ("hata", "durdu") and gecen > 8:          # durdurulan ya da hatalı inişte açılmaz
+            self.priz_ac_bekle = 0.0
 
     # ------------------------------------------------------------ keşif
     def discover(self):
@@ -757,6 +805,7 @@ class Collector:
             while self.running and time.time() - t0 < self.poll:
                 if time.time() - self.t_cmd >= 3:
                     self.run_commands()
+                    self.priz_ac_kontrol()
                     self.t_cmd = time.time()
                 self.lan_isle()
                 time.sleep(0.5)

@@ -94,7 +94,8 @@ function cihazYaniti(w) {
 
 
 // Son toplamanın karnesi: cihaz her 0,5 m'de geçen süreyi (ms) verir. Sensör 47,5 mm'de bir saydığı için dilimdeki gerçek yol nabızdan bulunur.
-const T_REF = 82, T_YAVAS = 95;                  // sağlıklı toplama 75–82 sn (2026-12-14 ölçümü); 95'i geçerse bakılmalı
+// sağlıklı toplama metre başına ~16 sn (2026-12-14: 5,0 m 75–82 sn; 2026-12-16: 5,5 m 87–89 sn); 19 sn/m'yi geçerse bakılmalı
+const tRef = (w) => Math.round(16.4 * (w?.inis || 5000) / 1000), tYavas = (w) => Math.round(19 * (w?.inis || 5000) / 1000);
 function karne(w) {
   const D = w?.dlT;
   if (!Array.isArray(D) || MOVING.includes(w.state) || w.mm > 60) return null;
@@ -108,10 +109,10 @@ function karneKart(w) {
   const k = karne(w);
   if (!k) return '';
   const tepe = Math.max(...k.hiz, 8), orta = k.hiz.reduce((a, b) => a + b, 0) / k.hiz.length;
-  const yavas = k.sn > T_YAVAS, zor = k.hiz.findIndex((h, i) => i > 0 && h < orta * 0.6);
+  const T_REF = tRef(w), T_YAVAS = tYavas(w), yavas = k.sn > T_YAVAS, zor = k.hiz.findIndex((h, i) => i > 0 && h < orta * 0.6);
   const [cls, yazi] = yavas ? ['bad', 'Yavaşladı'] : zor > 0 ? ['mid', 'Zorlandı'] : ['good', 'Düzgün'];
   const not = yavas ? `Sağlıklı toplama ${T_REF} saniye civarında. Kablo kirlenmiş, soğuktan sertleşmiş ya da üst üste binmiş olabilir.`
-    : zor > 0 ? `${num(zor * 0.5, 1)} m sarıldığında belirgin yavaşladı; kabloya orada bak.` : `Sağlıklı toplama 75–${T_REF} saniye sürer. ${T_YAVAS} saniyeyi geçerse burası uyarır.`;
+    : zor > 0 ? `${num(zor * 0.5, 1)} m sarıldığında belirgin yavaşladı; kabloya orada bak.` : `Sağlıklı toplama ${T_REF} saniye civarında sürer. ${T_YAVAS} saniyeyi geçerse burası uyarır.`;
   return `<div class="card sr-karne"><div class="card-head"><h2>Son toplama</h2><span class="badge ${cls}">${yazi}</span></div>
     <div class="sr-sure"><b>${num(k.sn, 0)}</b><span>saniye · ortalama ${num(orta, 1)} cm/sn</span></div>
     <div class="sr-cub" role="img" aria-label="Sarım boyunca hız, saniyede cm">${k.hiz.map((h, i) => `<i class="${i === zor ? 'z' : ''}" style="height:${((h / tepe) * 100).toFixed(0)}%"><em>${num(h, 1)}</em></i>`).join('')}</div>
@@ -141,8 +142,6 @@ function bilgiler(w) {
 }
 
 const SORU = {
-  indir: 'Kablo inecek. Altında kimse yok, araç üstü boş mu?',
-  topla: 'Soket araçtan çıkarıldı mı? Kablo toplanacak.',
   burasi_park: 'Soket şu an yukarıda, yuvanın ağzında mı? Konum 0 sayılacak; yanlışsa Topla kabloyu yarıda bırakır ya da yuvayı zorlar.',
   makara_bos: 'Kablonun tamamı dışarıda mı? Makara boş sayılacak; yanlışsa çatal kabloyu yanlış tura sarar.',
 };

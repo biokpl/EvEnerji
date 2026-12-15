@@ -695,12 +695,11 @@ class Collector:
                     lv = self.live.get(cid)
                     if m.get("type") == "ev_sarj" and lv and (lv.w or 0) > 50:
                         return {"msg": "Şarj sürüyor; önce şarjı bitir."}
-            # şarj prizi (kullanıcı isteği 2026-12-16): İndir'e basınca hemen açılır (kontrol kutusu kablo inerken
-            # açılıp hazır olsun), Topla'ya basınca motor dönmeden önce kapanır
-            if ad == "indir":
-                self.sarj_prizi(True, "İndir")
-            elif ad == "topla":
-                self.sarj_prizi(False, "Topla")
+            # şarj prizi (kullanıcı isteği 2026-12-16): İndir'de açılır, Topla'da kapanır. Makara komutuyla AYNI ANDA:
+            # priz ayrı iş parçacığında anahtarlanır, makara komutu beklemeden gider
+            if ad in ("indir", "topla"):
+                threading.Thread(target=self.sarj_prizi, args=(ad == "indir", "İndir" if ad == "indir" else "Topla"),
+                                 daemon=True, name="sarj_prizi").start()
             (fb or self.fb).put("winder/cmd", {"c": ad, "v": float(deger or 0), "ts": int(time.time() * 1000)})
             return {"ok": True, "msg": "Kablo çekiciye iletildi"}
         m = self.meta.get(did)

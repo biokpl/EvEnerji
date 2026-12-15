@@ -169,10 +169,12 @@ def test_topla_sarj_prizini_kapatir_indir_acar():
     c.live["togg"] = Reading(ok=True, on=True, w=3.0)
     c.fb.data["commands"] = {"k": sign("sarici", "topla")}
     c.run_commands()
+    time.sleep(0.2)                                                   # priz ayrı iş parçacığında anahtarlanır
     assert plug.on is False and c.fb.data["winder"]["cmd"]["c"] == "topla"
     c.live["togg"] = Reading(ok=True, on=False, w=0.0)
     c.fb.data["commands"] = {"k2": sign("sarici", "indir")}
     c.run_commands()
+    time.sleep(0.2)
     assert plug.on is True and c.fb.data["winder"]["cmd"]["c"] == "indir"
 
 

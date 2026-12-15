@@ -82,12 +82,12 @@ const wifi = (w) => { const r = w?.rssi || 0; return !r ? { n: 0, t: '–' } : r
 let drawn = '', drawnAyar = '';
 let cvNo = null;            // cihazın son yanıt numarası: yenisi gelince sonuç ekranda gösterilir
 const OLAGAN = ['tamam', 'iniyor', 'toplanıyor'];
-const SONUC = { tamam: 'tamamlandı', durdu: 'kablo gelmedi', akim: 'motor zorlandı', dur: 'elle durduruldu', makara: 'kablo makarada boşaldı', sure: 'süre aşımı', geri: 'kablo inmedi, gevşeklik geri sarıldı' };
+const SONUC = { tamam: 'tamamlandı', durdu: 'kablo sarılamadı', akim: 'motor zorlandı', dur: 'elle durduruldu', makara: 'kablo makarada boşaldı', sure: 'süre aşımı', geri: 'kablo inemedi, gevşeklik geri sarıldı' };
 // Son hareketin sonucu, yöne ve vardığı yere göre: Topla parkta bittiyse (soket oturunca motor durur) "parkta"
 function sonuc(w, o) {
   const yon = String(w?.kay || '').split(' | ').pop().charAt(0);   // I = İndir, T = Topla/ince ayar, S = sarım bakımı
   if (w?.state === 'sarili' && ['tamam', 'durdu', 'akim'].includes(o)) return 'parkta';
-  if (o === 'durdu') return yon === 'I' ? 'kablo inmedi' : 'kablo gelmedi';
+  if (o === 'durdu') return yon === 'I' ? 'kablo inemedi' : 'kablo sarılamadı';
   return SONUC[o] || esc(o || '');
 }
 

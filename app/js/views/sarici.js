@@ -105,19 +105,15 @@ function karne(w) {
   if (!hiz.length || hiz.some((h) => !h)) return null;                       // yarım toplama: karne çıkmaz
   return { sn: D.reduce((a, b) => a + b, 0) / 1000, hiz: hiz.reverse() };   // sarım sırası: aşağıdan yukarı
 }
-function karneKart(w) {
+// Son toplama yalnız yavaşsa ya da bir yerde belirgin zorlandıysa uyarı olarak görünür (2026-12-16: kart kaldırıldı)
+function yavasUyari(w) {
   const k = karne(w);
   if (!k) return '';
-  const tepe = Math.max(...k.hiz, 8), orta = k.hiz.reduce((a, b) => a + b, 0) / k.hiz.length;
-  const T_REF = tRef(w), T_YAVAS = tYavas(w), yavas = k.sn > T_YAVAS, zor = k.hiz.findIndex((h, i) => i > 0 && h < orta * 0.6);
-  const [cls, yazi] = yavas ? ['bad', 'Yavaşladı'] : zor > 0 ? ['mid', 'Zorlandı'] : ['good', 'Düzgün'];
-  const not = yavas ? `Sağlıklı toplama ${T_REF} saniye civarında. Kablo kirlenmiş, soğuktan sertleşmiş ya da üst üste binmiş olabilir.`
-    : zor > 0 ? `${num(zor * 0.5, 1)} m sarıldığında belirgin yavaşladı; kabloya orada bak.` : `Sağlıklı toplama ${T_REF} saniye civarında sürer. ${T_YAVAS} saniyeyi geçerse burası uyarır.`;
-  return `<div class="card sr-karne"><div class="card-head"><h2>Son toplama</h2><span class="badge ${cls}">${yazi}</span></div>
-    <div class="sr-sure"><b>${num(k.sn, 0)}</b><span>saniye · ortalama ${num(orta, 1)} cm/sn</span></div>
-    <div class="sr-cub" role="img" aria-label="Sarım boyunca hız, saniyede cm">${k.hiz.map((h, i) => `<i class="${i === zor ? 'z' : ''}" style="height:${((h / tepe) * 100).toFixed(0)}%"><em>${num(h, 1)}</em></i>`).join('')}</div>
-    <div class="sr-cub-alt"><span>Kalkış, en ağır yük</span><span>Park</span></div>
-    <p class="cumle">${not}</p></div>`;
+  const orta = k.hiz.reduce((a, b) => a + b, 0) / k.hiz.length, T = tRef(w);
+  const zor = k.hiz.findIndex((h, i) => i > 0 && h < orta * 0.6);
+  if (k.sn > tYavas(w)) return alertBox('warn', 'alert', 'Son toplama yavaştı', `${num(k.sn, 0)} saniye sürdü, normali ${T} saniye civarı. Kablo kirlenmiş, soğuktan sertleşmiş ya da üst üste binmiş olabilir.`);
+  if (zor > 0) return alertBox('warn', 'alert', 'Toplamada zorlandı', `${num(zor * 0.5, 1)} m sarıldığında belirgin yavaşladı; kabloya orada bak.`);
+  return '';
 }
 
 // Firebase diziyi parça parça da gönderebilir; son = [mm, h1, h2, tepe, sonuç, ort, taban, ms, %]
@@ -179,18 +175,24 @@ export function renderSarici(el, M, app) {
     online && w.hata ? alertBox('warn', 'alert', 'Hata', esc(w.hata)) : '',
     online && !w.bilinir ? alertBox('warn', 'alert', 'Konum bilinmiyor', 'Sarıcı ayarları › İnce ayar ile yukarı al; soket yuvaya yanaşınca Konum ve boy › Burası park\'a bas.') : '',
     online && wf.n === 1 ? alertBox('warn', 'wifi', 'Wi-Fi zayıf', `${num(w.rssi, 0)} dBm: komut gecikebilir ya da kaybolabilir. 5 saniyede hareket yoksa yeniden bas.`) : '',
+    online ? yavasUyari(w) : '',
     charging ? alertBox('warn', 'bolt', 'Şarj sürüyor', 'Şarj bitmeden kablo hareket etmez. Dur her zaman çalışır.') : '',
   ].join('');
   const inemez = offMove || !w.bilinir || boyunda(w), toplanmaz = offMove || !w.bilinir || (w.state === 'sarili' && w.mm <= 0);
-  const dugme = (a, ic, ad, kapali, cls) => `<button class="sr-kum ${cls}" data-a="${a}" ${kapali ? 'disabled' : ''}><i>${icon(ic)}</i><span>${ad}</span></button>`;
+  // İndir mavi (kablo araca, şarja), Topla yeşil (kablo eve, parka), Dur kırmızı ve hep görünür
+  const iner = online && w.state === 'aciliyor', topl = online && w.state === 'sariyor';
+  const dugme = (a, ic, ad, alt, kapali, aktif) => `<button class="sr-tus ${a}${aktif ? ' aktif' : ''}" data-a="${a}" ${kapali ? 'disabled' : ''}>
+      <i>${icon(ic)}</i><b>${ad}</b><span>${alt}</span></button>`;
+  const altI = iner ? 'kablo iniyor…' : boyunda(w) ? 'kablo aşağıda' : `araca · ${num(inisM(w), 2)} m`;
+  const altT = topl ? 'kablo sarılıyor…' : w.state === 'sarili' && w.mm <= 0 ? 'kablo parkta' : 'eve · parka';
   el.innerHTML = `
     <div class="sr-ana${online ? '' : ' bagsiz'}">${makara(gobek(w, online, st))}
       ${online ? `<div class="sr-bilgi" id="kc-bilgiler">${bilgiler(w)}</div>
-      <div class="sr-kumanda">${dugme('indir', 'downArrow', 'İndir', inemez, inemez || w.mm > 48 ? '' : 'ana')}${dugme('dur', 'stop', 'Dur', false, moving ? 'dur aktif' : 'dur')}${dugme('topla', 'up', 'Topla', toplanmaz, toplanmaz ? '' : 'ana')}</div>`
+      <div class="sr-tuslar">${dugme('indir', 'downArrow', 'İndir', altI, inemez && !iner, iner)}${dugme('topla', 'up', 'Topla', altT, toplanmaz && !topl, topl)}
+        <button class="sr-durt${moving ? ' aktif' : ''}" data-a="dur">${icon('stop')}<b>Dur</b></button></div>`
     : `<p class="sr-yok">Kart açılıp Wi-Fi'ye bağlanınca düğmeler burada belirir. ${w.ts > 1.7e9 ? `Son haber ${ago(w.ts)}.` : 'Henüz haber gelmedi.'}</p>`}
     </div>
     ${uyari ? `<div class="alerts sr-uyari">${uyari}</div>` : ''}
-    ${online ? karneKart(w) : ''}
     <button class="card sr-git" data-git>${icon('settings')}<div><b>Sarıcı ayarları</b><span>İnce ayar, iniş boyu, çatal, bakım, güvenlik</span></div>${icon('chevron')}</button>`;
   sahneGuncelle(el, w, online);
   el.querySelector('[data-git]').onclick = () => { location.hash = 'sarici-ayar'; };

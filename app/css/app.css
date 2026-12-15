@@ -1441,27 +1441,35 @@ details[open] > summary > svg:last-child { transform: rotate(180deg); }
 .sr-ana.bagsiz .sr-makara { opacity: .55; filter: grayscale(1); }
 .sr-yok { max-width: 300px; margin: 22px auto 0; text-align: center; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .sr-bilgi { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 26px; }
-.sr-bilgi > div { padding: 0 6px 0 16px; border-left: 1px solid var(--line); min-width: 0; } .sr-bilgi > div:first-child { border-left: 0; padding-left: 2px; }
+.sr-bilgi > div { padding: 0 6px; border-left: 1px solid var(--line); min-width: 0; text-align: center; } .sr-bilgi > div:first-child { border-left: 0; }
 .sr-bilgi span, .sr-bilgi em { display: block; font-size: 12.5px; font-weight: 550; font-style: normal; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sr-bilgi b { display: block; margin: 2px 0; font-size: 22px; font-weight: 700; letter-spacing: -.025em; font-variant-numeric: tabular-nums; white-space: nowrap; } .sr-bilgi b small { margin-left: 3px; font-size: 13px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
-.sr-kumanda { display: grid; grid-template-columns: repeat(3, 1fr); max-width: 340px; margin: 26px auto 0; }
-.sr-kum { display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; touch-action: manipulation; }
-.sr-kum i { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; border: 1px solid var(--line); background: var(--card-solid); box-shadow: 0 6px 18px rgba(0, 0, 0, .14); transition: transform .12s, background .2s, color .2s; }
-.sr-kum svg { width: 27px; height: 27px; stroke-width: 2.2; }
-.sr-kum:active:not(:disabled) i { transform: scale(.94); }
-.sr-kum:disabled { cursor: not-allowed; color: var(--faint); } .sr-kum:disabled i { box-shadow: none; background: none; }
-.sr-kum.ana i { background: var(--accent); border-color: transparent; color: #fff; }
-.sr-kum.dur i { color: var(--bad); } .sr-kum.dur.aktif i { background: var(--bad); border-color: transparent; color: #fff; }
 .sr-sdur.aktif { background: var(--bad); border-color: transparent; color: #fff; }
 .sr-uyari { margin-bottom: 12px; }
 
-/* Son toplama: hız çubukları */
-.sr-sure { display: flex; align-items: baseline; gap: 8px; }
-.sr-sure b { font-size: 28px; font-weight: 750; letter-spacing: -.03em; font-variant-numeric: tabular-nums; } .sr-sure span { font-size: 13px; font-weight: 550; color: var(--muted); }
-.sr-cub { display: flex; align-items: flex-end; gap: 5px; height: 84px; margin-top: 26px; }
-.sr-cub i { flex: 1; position: relative; border-radius: 4px 4px 1px 1px; background: color-mix(in srgb, var(--accent2) 78%, var(--card)); } .sr-cub i.z { background: var(--mid); }
-.sr-cub em { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding-bottom: 3px; font: 600 10.5px Manrope, system-ui, sans-serif; color: var(--muted); font-variant-numeric: tabular-nums; }
-.sr-cub-alt { display: flex; justify-content: space-between; margin-top: 7px; font-size: 11.5px; font-weight: 600; color: var(--faint); }
+/* Kumanda (2026-12-16): İndir mavi = kablo araca, Topla yeşil = kablo eve, Dur kırmızı ve geniş */
+.sr-tuslar { --ind: #2f7cf6; --top: #1fae6a; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+:root[data-theme="light"] .sr-tuslar { --ind: #2563eb; --top: #12985a; }
+.sr-tus { position: relative; display: grid; justify-items: start; gap: 2px; padding: 16px 16px 15px; min-height: 128px; border: 0; border-radius: 22px; color: #fff; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; overflow: hidden;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--c) 88%, #fff) 0%, var(--c) 55%, color-mix(in srgb, var(--c) 70%, #000) 100%);
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--c) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, .25); transition: transform .12s, filter .2s, box-shadow .2s; }
+.sr-tus.indir { --c: var(--ind); } .sr-tus.topla { --c: var(--top); }
+.sr-tus::after { content: ""; position: absolute; right: -26px; top: -26px; width: 104px; height: 104px; border-radius: 50%; border: 14px solid rgba(255, 255, 255, .09); }
+.sr-tus i { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 14px; border-radius: 50%; background: rgba(255, 255, 255, .2); }
+.sr-tus i svg { width: 23px; height: 23px; stroke-width: 2.4; }
+.sr-tus b { font-size: 19px; font-weight: 750; letter-spacing: -.02em; } .sr-tus span { font-size: 12.5px; font-weight: 600; opacity: .85; }
+.sr-tus:active:not(:disabled) { transform: scale(.97); }
+.sr-tus.aktif i { animation: sr-nabiz 1.2s ease-in-out infinite; } .sr-tus.indir.aktif i svg { animation: sr-asagi 1.2s ease-in-out infinite; } .sr-tus.topla.aktif i svg { animation: sr-yukari 1.2s ease-in-out infinite; }
+.sr-tus:disabled { cursor: default; color: var(--muted); background: var(--card-solid); box-shadow: none; border: 1px solid var(--line); }
+.sr-tus:disabled i { background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); } .sr-tus:disabled::after { border-color: color-mix(in srgb, var(--c) 7%, transparent); }
+.sr-tus.aktif:disabled, .sr-tus.aktif { color: #fff; }
+.sr-durt { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 9px; height: 54px; border-radius: 18px; border: 1.5px solid color-mix(in srgb, var(--bad) 55%, transparent); background: color-mix(in srgb, var(--bad) 9%, transparent);
+  color: var(--bad); font: inherit; font-size: 16px; font-weight: 750; cursor: pointer; touch-action: manipulation; transition: transform .12s, background .2s; }
+.sr-durt svg { width: 19px; height: 19px; fill: currentColor; } .sr-durt:active { transform: scale(.98); }
+.sr-durt.aktif { background: var(--bad); border-color: transparent; color: #fff; box-shadow: 0 10px 26px color-mix(in srgb, var(--bad) 40%, transparent); }
+@keyframes sr-nabiz { 50% { box-shadow: 0 0 0 7px rgba(255, 255, 255, .14); } }
+@keyframes sr-asagi { 50% { transform: translateY(3px); } } @keyframes sr-yukari { 50% { transform: translateY(-3px); } }
+
 
 /* Ayarlara geçiş satırı */
 .card.sr-git, :root[data-theme="light"] .card.sr-git { width: 100%; display: grid; grid-template-columns: 22px 1fr 17px; gap: 13px; align-items: center; padding: 16px; text-align: left; cursor: pointer; }

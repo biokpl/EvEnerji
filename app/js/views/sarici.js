@@ -198,9 +198,9 @@ export function renderSarici(el, M, app) {
 }
 
 // ---------------------------------------------------------------- Ayarlar ekranı
-// Denenip onaylanan değerler (2026-12-14). Bir şey değişip sarım bozulursa buraya dönülür: [ad, oku, iyi değer, yaz, geri alma komutu]
+// Denenip onaylanan değerler (2026-12-14; iniş boyu 2026-12-16: 5,55 m). Bir şey değişip sarım bozulursa buraya dönülür: [ad, oku, iyi değer, yaz, geri alma komutu]
 const CALISAN = [
-  ['İniş boyu', (w) => inisM(w), 5, (v) => `${num(v, 2)} m`, 'inis:5.00'],
+  ['İniş boyu', (w) => inisM(w), 5.55, (v) => `${num(v, 2)} m`, 'inis:5.55'],
   ['Çatal', (w) => (w.cat[0] && !w.cat[1] ? 1 : 0), 1, (v) => (v ? 'Otomatik' : 'Otomatik değil'), 'catal_tur:0'],
   ['Turları pencereye kaydır', (w) => w.cat[11], 1, (v) => `${num(v, 0)} mm`, 'catal_kay:1'],
   ['1. turda geri dur', (w) => w.cat[10], 4, (v) => `${num(v, 0)} mm`, 'catal_ilk:4'],
@@ -244,7 +244,7 @@ export function renderSariciAyar(el, M, app) {
     const durum = !ac ? 'Kapalı, servo boşta' : elle === 5 ? 'Servo tam ortada' : elle ? `Kol elle ${elle}. turda` : 'Otomatik, yivi izliyor';
     const t = (k, ad) => `<button class="btn ghost ${ac && elle === k ? 'aktif' : ''}" data-a="catal_tur:${k}" ${bekle}>${ad}</button>`;
     B.sarim = bolum('iyi', fark.length ? 'alert' : 'check', 'Çalışan ayarlar', fark.length ? `${fark.length} ayar değişmiş` : 'Hepsi denenmiş değerinde',
-      `<p class="hint">14 Aralık 2026'da yarım ağırlıkla denenip onaylanan değerler. Sarım bozulursa önce buraya bak, değişeni geri al.</p>
+      `<p class="hint">16 Aralık 2026'da eski ağırlıkla, kablonun tamamı salınarak denenip onaylanan değerler (iniş boyu 5,55 m). Sarım bozulursa önce buraya bak, değişeni geri al.</p>
       <div class="sr-liste">${CALISAN.map((c) => { const v = c.oku(w), f = fark.includes(c); return `<div class="${f ? 'f' : ''}"><span>${c.ad}</span><b>${v == null ? '–' : c.yaz(v)}</b>${f ? `<button class="btn sm ghost" data-a="${c.komut}" ${bekle}>Geri al: ${c.yaz(c.iyi)}</button>` : icon('check')}</div>`; }).join('')}</div>`)
       + bolum('catal', 'reel', 'Çatal ince ayarı', durum,
         `<p class="hint">Çatal, kabloyu makaradaki yive yönlendirir. Kablo düzgün sarılıyorsa dokunma.</p>

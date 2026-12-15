@@ -50,6 +50,14 @@
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, select, [contenteditable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 html, body { margin: 0; padding: 0; }
+/* Tarayıcının kenar esnemesi ve çek-yenile efekti alt menüyü de oynatıyordu: kapalı; yerine app.js'teki halka */
+html, body { overscroll-behavior-y: none; }
+.ptr { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) - 36px); z-index: 40; box-sizing: border-box; width: 34px; height: 34px; border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--muted) 40%, transparent); border-top-color: var(--ev); background: var(--card-solid); box-shadow: var(--shadow);
+  opacity: 0; transform: translate(-50%, 0); transition: transform .25s, opacity .25s; pointer-events: none; }
+.ptr.hazir { border-color: var(--ev); border-top-color: transparent; }
+.ptr.donuyor { animation: ptr-don .7s linear infinite; }
+@keyframes ptr-don { from { transform: translate(-50%, 90px) rotate(0); } to { transform: translate(-50%, 90px) rotate(360deg); } }
 body {
   font-family: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden;

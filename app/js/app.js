@@ -208,6 +208,31 @@ store.subscribe((kind) => {
 applyTheme();
 const kaydir = () => document.documentElement.classList.toggle('kaydi', window.scrollY > 12);   // üst şerit buzlanması
 window.addEventListener('scroll', kaydir, { passive: true });
+// Aşağı çekip yenileme: tarayıcınınki bütün sayfayı alt menüyle birlikte esnetiyordu (CSS'te kapatıldı).
+// Bunda sayfa yerinde durur, yalnız üstteki halka iner; eşiği geçip bırakınca sayfa yenilenir.
+(() => {
+  const ptr = document.createElement('div'); ptr.className = 'ptr'; ptr.setAttribute('aria-hidden', 'true'); document.body.append(ptr);
+  const ESIK = 70; let y0 = null;
+  const sifirla = () => { ptr.style.transition = ''; ptr.style.transform = ''; ptr.style.opacity = ''; ptr.classList.remove('hazir'); };
+  window.addEventListener('touchstart', (e) => {
+    y0 = window.scrollY <= 0 && e.touches.length === 1 && !sheetOpen() && !e.target.closest('.sheet, input, textarea, select') ? e.touches[0].clientY : null;
+  }, { passive: true });
+  window.addEventListener('touchmove', (e) => {
+    if (y0 == null) return;
+    const d = e.touches[0].clientY - y0;
+    if (d <= 0 || window.scrollY > 0) return sifirla();
+    const g = Math.min(d * 0.5, ESIK + 20);
+    ptr.style.transition = 'none'; ptr.style.opacity = Math.min(1, g / 35);
+    ptr.style.transform = `translate(-50%, ${g}px) rotate(${g * 4}deg)`;
+    ptr.classList.toggle('hazir', g >= ESIK);
+  }, { passive: true });
+  const bitir = () => {
+    if (y0 == null) return; y0 = null;
+    if (ptr.classList.contains('hazir')) { ptr.classList.add('donuyor'); setTimeout(() => location.reload(), 300); } else sifirla();
+  };
+  window.addEventListener('touchend', bitir, { passive: true });
+  window.addEventListener('touchcancel', () => { y0 = null; sifirla(); }, { passive: true });
+})();
 initKeypad();
 // Test seçeneği: adres ?hareket=1 ile açılırsa "hareketi azalt" ayarı yok sayılır (önizlemede animasyonları görmek için)
 if (/[?&]hareket=1/.test(location.search)) document.documentElement.dataset.motion = 'force';

@@ -1287,7 +1287,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 .oz span { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .oz b { font-size: 23px; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; white-space: nowrap; }
 .oz b i { font-style: normal; } .oz b small { font-size: 12px; font-weight: 600; letter-spacing: 0; margin-left: 3px; color: var(--muted); }
-.oz em { font-style: normal; font-size: 11.5px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.oz em { font-style: normal; font-size: 11.5px; font-weight: 500; line-height: 1.3; color: var(--muted); }
+/* Taşan yazı sayfayı ekrandan genişletiyordu; telefonda alt menü kaydırırken ~9 px oynuyordu. Sütun dışına taşan hiçbir şey görünmesin */
+.oz button, .oz > div { overflow: hidden; }
 @media (max-width: 375px) { .oz b { font-size: 20px; } .oz em { font-size: 11px; } .oz button, .oz > div { padding-left: 10px; padding-right: 4px; } }
 
 

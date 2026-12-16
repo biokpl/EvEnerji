@@ -21,20 +21,25 @@ const MOVING = ['sariyor', 'aciliyor'];
 const CEVRE = 2 * Math.PI * 173.2, DEV_M = 4.93 / 5 * 360;       // halka çevresi; bir metre kabloda makaranın dönüşü (derece)
 const makara = (gobek) => `<div class="sr-makara">
     <img src="img/sarici-makara.webp" alt="" data-k="don" width="800" height="800">
-    <svg viewBox="0 0 368 368" aria-hidden="true"><defs><mask id="sr-m" maskUnits="userSpaceOnUse" x="0" y="0" width="368" height="368"><circle data-k="yay" cx="184" cy="184" r="173.2" fill="none" stroke="#fff" stroke-width="17" stroke-linecap="round" transform="rotate(-90 184 184)"/></mask></defs>
+    <svg data-k="kab" viewBox="0 0 368 368" aria-hidden="true"><defs><mask id="sr-m" maskUnits="userSpaceOnUse" x="0" y="0" width="368" height="368"><circle data-k="yay" cx="184" cy="184" r="173.2" fill="none" stroke="#fff" stroke-width="17" stroke-linecap="round" transform="rotate(-90 184 184)"/></mask></defs>
       <image href="img/sarici-kablo.webp" width="368" height="368" mask="url(#sr-m)"/></svg>
     <i class="sr-isik"></i><div class="sr-gobek" id="kc-bilgi">${gobek}</div></div>`;
 
 // Gösterilen metre cihazdan gelen değere yumuşakça yaklaşır; hareket sürerken iki haber arası (0,7 sn) tahminle
 // doldurulur, geri sıçramaz. Ekran yeniden çizilse de kaldığı yerden sürer.
-const G = { mm: null, hedef: 0, yon: 0, t: 0, inis: 5000, kare: 0, son: 0, el: null };
-const azHareket = () => matchMedia('(prefers-reduced-motion: reduce)').matches && document.documentElement.dataset.motion !== 'force';
+const G = { mm: null, hedef: 0, yon: 0, t: 0, inis: 5000, kare: 0, son: 0, el: null, v: 0, h0: null, t0: 0 };
+// makaranın dönüşü süs değil, durum göstergesi: cihazda 'animasyonları azalt' açık olsa da akıcı döner
+const azHareket = () => false;
 
 function sahneCiz() {
-  const q = (k) => G.el.querySelector(`[data-k="${k}"]`), don = q('don'), yay = q('yay'), m = q('m');
+  const q = (k) => G.el.querySelector(`[data-k="${k}"]`), don = q('don'), yay = q('yay'), m = q('m'), kab = q('kab');
   if (!don) return;
   const dolu = 1 - Math.max(0, Math.min(1, G.mm / Math.max(G.inis, 1)));
-  don.style.transform = `rotate(${((G.mm / 1000) * DEV_M % 360).toFixed(2)}deg)`;
+  const aci = ((G.mm / 1000) * DEV_M % 360).toFixed(2);
+  don.style.transform = `rotate(${aci}deg)`;
+  if (kab) kab.style.transform = `rotate(${aci}deg)`;            // kablo halkası da makarayla döner (GPU'da, akıcı)
+  const ilr = G.el.closest('.sr-ana')?.querySelector('.sr-tus.aktif [data-k="ilr"]');   // etkin düğmedeki ilerleme
+  if (ilr) ilr.style.transform = `scaleX(${(G.yon > 0 ? 1 - dolu : dolu).toFixed(3)})`;
   yay.style.display = dolu < 0.004 ? 'none' : '';
   yay.setAttribute('stroke-dasharray', dolu > 0.996 ? 'none' : `${(dolu * CEVRE).toFixed(1)} ${CEVRE.toFixed(1)}`);
   if (m) m.textContent = num(G.mm / 1000, 2);                    // rakam da makarayla birlikte akar
@@ -47,11 +52,17 @@ function kareAt(t) {
   G.son = t;
   let h = G.hedef;
   if (G.yon) {
-    h += G.yon * Math.min((performance.now() - G.t) / 1000, 1.5) * (G.yon > 0 ? 90 : 65);
-    h = G.yon > 0 ? Math.min(Math.max(h, G.mm), Math.max(G.inis, G.hedef)) : Math.max(Math.min(h, G.mm), 0);
+    // hareket: ölçülen hızla sabit akış + küçük yumuşak düzeltme (sıçrama/duraklama yok)
+    const tahmin = G.hedef + G.yon * G.v * Math.min((performance.now() - G.t) / 1000, 1.2);
+    let hiz = G.yon * G.v + (tahmin - G.mm) * 1.2;
+    if (G.yon * hiz < 0) hiz = 0;                                  // hareket yönünün tersine asla gitme
+    G.mm += hiz * dt;
+    G.mm = G.yon > 0 ? Math.min(G.mm, Math.max(G.inis, G.hedef)) : Math.max(G.mm, 0);
+    h = G.mm;
+  } else {
+    G.mm += (h - G.mm) * (1 - Math.exp(-dt * 5));
+    if (Math.abs(h - G.mm) < 1) G.mm = h;
   }
-  G.mm += (h - G.mm) * (1 - Math.exp(-dt * 4));
-  if (!G.yon && Math.abs(h - G.mm) < 1) G.mm = h;
   sahneCiz();
   if (G.yon || G.mm !== h) G.kare = requestAnimationFrame(kareAt);
 }
@@ -59,8 +70,16 @@ function kareAt(t) {
 function sahneGuncelle(el, w, online) {
   const yon = online && w.state === 'aciliyor' ? 1 : online && w.state === 'sariyor' ? -1 : 0;
   const mm = Math.max(0, w.mm || 0);
-  if (mm !== G.hedef || yon !== G.yon) G.t = performance.now();
+  const simdi = performance.now();
+  if (yon !== G.yon) { G.v = yon > 0 ? 77 : yon < 0 ? 62 : 0; G.h0 = mm; G.t0 = simdi; }   // tipik hız (mm/sn) ile başla
+  else if (yon && mm !== G.hedef && simdi - G.t0 > 300) {                  // ölçülen hıza yavaşça uy
+    const v = Math.abs(mm - G.h0) / ((simdi - G.t0) / 1000);
+    if (v > 10 && v < 250) G.v += (v - G.v) * 0.35;
+    G.h0 = mm; G.t0 = simdi;
+  }
+  if (mm !== G.hedef || yon !== G.yon) G.t = simdi;
   G.el = el.querySelector('.sr-makara'); G.hedef = mm; G.yon = yon; G.inis = w.inis || 5000;
+  if (G.el) { G.el.classList.toggle('iner', yon > 0); G.el.classList.toggle('topl', yon < 0); }
   if (G.mm === null || azHareket() || document.hidden) G.mm = mm;
   if (!G.el) return;
   sahneCiz();
@@ -133,7 +152,8 @@ function gobek(w, online, st) {
   if (!online) return '<b class="y">Kapalı</b><span>bağlantı yok</span>';
   if (!w.bilinir) return `<span class="${st.cls}">${st.t}</span><b class="y">Konum yok</b><span>Burası park'a bas</span>`;
   if (w.state === 'sarili') return `<b class="y">Parkta</b><span>${w.mm < -24 ? `${num(-w.mm / 10, 0)} cm yukarıda` : 'kablo toplu'}</span>`;
-  return `<span class="${st.cls}">${st.t}</span><b><i data-k="m">${num(metre(w), 2)}</i><small>m</small></b><span>${MOVING.includes(w.state) ? 'dışarıda' : 'kablo dışarıda'}</span>`;
+  const renk = w.state === 'aciliyor' ? 'ind' : w.state === 'sariyor' ? 'top' : st.cls;
+  return `<span class="${renk}">${st.t}</span><b><i data-k="m">${num(metre(w), 2)}</i><small>m</small></b><span>${MOVING.includes(w.state) ? 'dışarıda' : 'kablo dışarıda'}</span>`;
 }
 // Makaranın altındaki üç kısa bilgi
 function bilgiler(w) {
@@ -186,10 +206,10 @@ export function renderSarici(el, M, app) {
     charging ? alertBox('warn', 'bolt', 'Şarj sürüyor', 'Şarj bitmeden kablo hareket etmez. Dur her zaman çalışır.') : '',
   ].join('');
   const inemez = offMove || !w.bilinir || boyunda(w), toplanmaz = offMove || !w.bilinir || (w.state === 'sarili' && w.mm <= 0);
-  // İndir mavi (kablo araca, şarja), Topla yeşil (kablo eve, parka), Dur kırmızı ve hep görünür
-  const iner = online && w.state === 'aciliyor', topl = online && w.state === 'sariyor';
+  // İndir mavi (kablo araca, şarja), Topla açık turuncu (kablo eve, parka), Dur kırmızı ve hep görünür
+    const iner = online && w.state === 'aciliyor', topl = online && w.state === 'sariyor';
   const dugme = (a, ic, ad, alt, kapali, aktif) => `<button class="sr-tus ${a}${aktif ? ' aktif' : ''}" data-a="${a}" ${kapali ? 'disabled' : ''}>
-      <i>${icon(ic)}</i><b>${ad}</b><span>${alt}</span></button>`;
+      <i>${icon(ic)}</i><b>${ad}</b><span>${alt}</span>${aktif ? '<u data-k="ilr"></u>' : ''}</button>`;
   const altI = iner ? 'kablo iniyor…' : boyunda(w) ? 'kablo aşağıda' : `araca · ${num(inisM(w), 2)} m`;
   const altT = topl ? 'kablo sarılıyor…' : w.state === 'sarili' && w.mm <= 0 ? 'kablo parkta' : 'eve · parka';
   el.innerHTML = `

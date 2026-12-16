@@ -1453,8 +1453,8 @@ details[open] > summary > svg:last-child { transform: rotate(180deg); }
 .sr-uyari { margin-bottom: 12px; }
 
 /* Kumanda (2026-12-16): İndir mavi = kablo araca, Topla yeşil = kablo eve, Dur kırmızı ve geniş */
-.sr-tuslar { --ind: #2f7cf6; --top: #1fae6a; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
-:root[data-theme="light"] .sr-tuslar { --ind: #2563eb; --top: #12985a; }
+.sr-tuslar { --ind: #2f7cf6; --top: #f7a648; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+:root[data-theme="light"] .sr-tuslar { --ind: #2563eb; --top: #f59c38; }
 .sr-tus { position: relative; display: grid; justify-items: start; gap: 2px; padding: 16px 16px 15px; min-height: 128px; border: 0; border-radius: 22px; color: #fff; font: inherit; text-align: left; cursor: pointer; touch-action: manipulation; overflow: hidden;
   background: linear-gradient(150deg, color-mix(in srgb, var(--c) 88%, #fff) 0%, var(--c) 55%, color-mix(in srgb, var(--c) 70%, #000) 100%);
   box-shadow: 0 10px 26px color-mix(in srgb, var(--c) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, .25); transition: transform .12s, filter .2s, box-shadow .2s; }
@@ -1464,7 +1464,11 @@ details[open] > summary > svg:last-child { transform: rotate(180deg); }
 .sr-tus i svg { width: 23px; height: 23px; stroke-width: 2.4; }
 .sr-tus b { font-size: 19px; font-weight: 750; letter-spacing: -.02em; } .sr-tus span { font-size: 12.5px; font-weight: 600; opacity: .85; }
 .sr-tus:active:not(:disabled) { transform: scale(.97); }
-.sr-tus.aktif i { animation: sr-nabiz 1.2s ease-in-out infinite; } .sr-tus.indir.aktif i svg { animation: sr-asagi 1.2s ease-in-out infinite; } .sr-tus.topla.aktif i svg { animation: sr-yukari 1.2s ease-in-out infinite; }
+/* hareket sürerken ok kendi yönüne kayar, kenarda kaybolup karşı kenardan yeniden girer (borsa okları gibi) */
+.sr-tus.aktif i { overflow: hidden; }
+.sr-tus.indir.aktif i svg { animation: sr-asagi 1.1s cubic-bezier(.4, 0, .6, 1) infinite !important; }
+.sr-tus.topla.aktif i svg { animation: sr-yukari 1.1s cubic-bezier(.4, 0, .6, 1) infinite !important; }
+.sr-tus u { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255, 255, 255, .75); transform-origin: left; transform: scaleX(0); text-decoration: none; }
 .sr-tus:disabled { cursor: default; color: var(--muted); background: var(--card-solid); box-shadow: none; border: 1px solid var(--line); }
 .sr-tus:disabled i { background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); } .sr-tus:disabled::after { border-color: color-mix(in srgb, var(--c) 7%, transparent); }
 .sr-tus.aktif:disabled, .sr-tus.aktif { color: #fff; }
@@ -1473,7 +1477,11 @@ details[open] > summary > svg:last-child { transform: rotate(180deg); }
 .sr-durt svg { width: 19px; height: 19px; fill: currentColor; } .sr-durt:active { transform: scale(.98); }
 .sr-durt.aktif { background: var(--bad); border-color: transparent; color: #fff; box-shadow: 0 10px 26px color-mix(in srgb, var(--bad) 40%, transparent); }
 @keyframes sr-nabiz { 50% { box-shadow: 0 0 0 7px rgba(255, 255, 255, .14); } }
-@keyframes sr-asagi { 50% { transform: translateY(3px); } } @keyframes sr-yukari { 50% { transform: translateY(-3px); } }
+@keyframes sr-asagi { 0% { transform: translateY(-16px); opacity: 0; } 25% { opacity: 1; } 50% { transform: translateY(0); } 75% { opacity: 1; } 100% { transform: translateY(16px); opacity: 0; } }
+@keyframes sr-yukari { 0% { transform: translateY(16px); opacity: 0; } 25% { opacity: 1; } 50% { transform: translateY(0); } 75% { opacity: 1; } 100% { transform: translateY(-16px); opacity: 0; } }
+/* makaradaki kablo halkası makarayla birlikte döner */
+.sr-makara svg[data-k="kab"] { will-change: transform; }
+.sr-gobek span.ind { color: #6ea8ff; } .sr-gobek span.top { color: #ffbb6e; }
 
 
 /* Ayarlara geçiş satırı */

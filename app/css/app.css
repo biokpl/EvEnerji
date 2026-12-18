@@ -1517,15 +1517,15 @@ details[open] > summary > svg:last-child { transform: rotate(180deg); }
 .kx-ust b { font-size: 26px; font-weight: 700; letter-spacing: -.03em; white-space: nowrap; }
 .kx-ust span { font-size: 12.5px; line-height: 1.35; color: var(--muted); }
 .kx-olcek { position: relative; height: 64px; margin: 6px 4px 0; }
-.kx-serit { position: absolute; left: 0; right: 0; top: 30px; display: flex; height: 10px; border-radius: 6px; overflow: hidden; gap: 2px; }
+.kx-serit { position: absolute; left: 0; right: 0; top: 32px; display: flex; height: 6px; border-radius: 3px; overflow: hidden; gap: 2px; }
 .kx-serit i { display: block; height: 100%; }
 .kx-serit .ev { width: var(--e); background: color-mix(in srgb, var(--ev) 70%, transparent); }
 .kx-serit .dc { flex: 1; background: color-mix(in srgb, var(--mid) 70%, transparent); }
-.kx-esik { position: absolute; left: var(--e); top: 24px; width: 0; height: 22px; border-left: 2px solid var(--text); }
-.kx-esik span { position: absolute; top: 24px; left: 0; transform: translateX(-50%); font-size: 11px; font-weight: 700; white-space: nowrap; }
-.kx-simdi { position: absolute; left: var(--s); top: 26px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%;
+.kx-esik { position: absolute; left: var(--e); top: 27px; width: 0; height: 16px; border-left: 2px solid var(--text); }
+.kx-esik span { position: absolute; top: 20px; left: 0; transform: translateX(-50%); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.kx-simdi { position: absolute; left: var(--s); top: 29px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%;
   background: var(--text); box-shadow: 0 0 0 3px var(--card-solid); }
-.kx-simdi span { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); padding: 3px 8px; border-radius: 8px; white-space: nowrap;
+.kx-simdi span { position: absolute; bottom: 19px; left: 50%; transform: translateX(-50%); padding: 3px 8px; border-radius: 8px; white-space: nowrap;
   font-size: 11.5px; font-weight: 700; color: var(--bg, #0b0c0f); background: var(--text); }
 .kx-simdi span::after { content: ''; position: absolute; left: 50%; bottom: -4px; margin-left: -4px; border: 4px solid transparent; border-bottom: 0; border-top-color: var(--text); }
 .kx-alt { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); }

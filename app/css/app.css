@@ -1510,3 +1510,32 @@ details[open] > summary > svg:last-child { transform: rotate(180deg); }
 .sr-liste > div { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); font-size: 14px; } .sr-liste > div:first-child { border-top: 0; }
 .sr-liste span { flex: 1; color: var(--muted); font-weight: 550; } .sr-liste b { font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; } .sr-liste svg { flex: none; width: 16px; height: 16px; color: var(--good); }
 .sr-liste .f { flex-wrap: wrap; } .sr-liste .f b { color: var(--mid); }
+
+/* Şarj kararı: eşik ölçeği (ke) ve limit yolu grafiği (ly) — 2026-12-18 */
+.kr-cam .kr-lbl svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px; }
+.kx-ust { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.kx-ust b { font-size: 26px; font-weight: 700; letter-spacing: -.03em; white-space: nowrap; }
+.kx-ust span { font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+.kx-olcek { position: relative; height: 64px; margin: 6px 4px 0; }
+.kx-serit { position: absolute; left: 0; right: 0; top: 30px; display: flex; height: 10px; border-radius: 6px; overflow: hidden; gap: 2px; }
+.kx-serit i { display: block; height: 100%; }
+.kx-serit .ev { width: var(--e); background: color-mix(in srgb, var(--ev) 70%, transparent); }
+.kx-serit .dc { flex: 1; background: color-mix(in srgb, var(--mid) 70%, transparent); }
+.kx-esik { position: absolute; left: var(--e); top: 24px; width: 0; height: 22px; border-left: 2px solid var(--text); }
+.kx-esik span { position: absolute; top: 24px; left: 0; transform: translateX(-50%); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.kx-simdi { position: absolute; left: var(--s); top: 26px; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%;
+  background: var(--text); box-shadow: 0 0 0 3px var(--card-solid); }
+.kx-simdi span { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); padding: 3px 8px; border-radius: 8px; white-space: nowrap;
+  font-size: 11.5px; font-weight: 700; color: var(--bg, #0b0c0f); background: var(--text); }
+.kx-simdi span::after { content: ''; position: absolute; left: 50%; bottom: -4px; margin-left: -4px; border: 4px solid transparent; border-bottom: 0; border-top-color: var(--text); }
+.kx-alt { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.kx-alt span { display: inline-flex; align-items: center; gap: 4px; } .kx-alt svg { width: 13px; height: 13px; }
+.kx-alt span:first-child svg { color: var(--ev); } .kx-alt span:last-child svg { color: var(--mid); }
+.ly-sag { font-size: 12.5px; font-weight: 700; color: var(--text); }
+.ly-cizgi { position: relative; display: flex; height: 6px; margin: 30px 0 0; border-radius: 3px; overflow: visible; background: color-mix(in srgb, var(--muted) 18%, transparent); }
+.ly-cizgi .ic { width: var(--f); max-width: 100%; height: 100%; border-radius: 3px; background: var(--ev); }
+.ly-cizgi .dis { flex: 1; height: 100%; margin-left: 4px; border-radius: 3px; background: var(--bad); }
+.ly-isaret { position: absolute; left: var(--l); bottom: 13px; transform: translateX(-50%); }
+.ly-isaret span { display: block; font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.ly-isaret::after { content: ''; display: block; width: 0; height: 0; margin: 2px auto 0; border: 4px solid transparent; border-bottom: 0; border-top-color: var(--muted); }
+.ly-uc { display: flex; justify-content: space-between; margin-top: 9px; font-size: 11px; font-weight: 600; color: var(--muted); }

@@ -623,6 +623,52 @@ export function ogrenmeCard(M) {
 const EK = (n) => (n % 10 ? ['', 'i', 'si', 'ü', 'ü', 'i', 'sı', 'si', 'i', 'u'][n % 10]
   : ['ı', 'u', 'si', 'u', 'ı', 'si', 'ı', 'i', 'i', 'ı'][Math.floor(n / 10) % 10]);
 
+// Karar eşiği: son kaynak fiyatı ölçeği; solu evde kârlı, sağı DC kârlı; "şu an" ve "eşik" işaretli
+function esikBolum(k, evde) {
+  const lo = Math.min(k.sktt, k.esikSktt), hi = Math.max(k.sktt, k.esikSktt);
+  const pay = Math.max(0.8, (hi - lo) * 1.6);
+  const a = Math.floor((lo - pay) * 2) / 2, b = Math.ceil((hi + pay) * 2) / 2;
+  const x = (v) => Math.min(100, Math.max(0, ((v - a) / (b - a)) * 100)).toFixed(1);
+  const fark = Math.abs(k.sktt - k.esikSktt), oran = (fark / k.sktt) * 100;
+  const yon = evde ? 'artarsa' : 'düşerse';
+  return `
+    <div class="kr-cam kx">
+      <div class="kr-row" style="margin-top:0"><span class="kr-lbl">${icon('trend')} Karar ne zaman değişir?</span><span class="kr-not" style="margin:0">son kaynak ₺/kWh</span></div>
+      <div class="kx-ust"><b class="num">${num(fark, 2)} ₺</b><span>(%${num(oran)}) ${yon}<br>${evde ? "DC'ye geçmek kârlı olur" : 'evde şarj yeniden kârlı'}</span></div>
+      <div class="kx-olcek" style="--e:${x(k.esikSktt)}%;--s:${x(k.sktt)}%">
+        <div class="kx-serit"><i class="ev"></i><i class="dc"></i></div>
+        <div class="kx-esik"><span>eşik ${num(k.esikSktt, 2)}</span></div>
+        <div class="kx-simdi"><span>şu an ${num(k.sktt, 2)}</span></div>
+      </div>
+      <div class="kx-alt"><span>${icon('home')}Evde kârlı</span><span>DC kârlı${icon('bolt')}</span></div>
+      <p class="kr-not">Son kaynak fiyatı her ay güncellenir; eşik, ${k.yil} için evde ve indirimli DC'nin eşit tuttuğu fiyattır.</p>
+    </div>`;
+}
+
+// Limit yolu (sade): yılın tüketimi tek ince çizgi; limite kadar turkuaz, sonrası kırmızı; limit ayı işaretli
+function limitBolum(k) {
+  const gun = Array.from({ length: 12 }, (_, i) => new Date(k.yil, i + 1, 0).getDate());
+  const yil = gun.reduce((t, g) => t + g, 0);
+  let top = 0;
+  const kum = gun.map((g) => (top += (k.top * g) / yil));
+  const ust = Math.max(kum[11], k.L);
+  const lp = ((k.L / ust) * 100).toFixed(1);
+  const asim = kum.findIndex((v) => v > k.L);
+  const sag = asim < 0 ? 'Limit aşılmıyor' : `${AYLAR[asim]} ayında dolar`;
+  const not = k.hepsiSktt ? `${k.yil - 1} limiti aşıldı; ${k.yil} boyunca son kaynak fiyatı geçerli.`
+    : k.asimAyi ? `${AYLAR[k.asimAyi - 1]} ayında aşılır${k.skttBas ? `; ${AYLAR[k.skttBas - 1]} ayından son kaynak` : ''}.` : '';
+  return `
+    <div class="kr-cam ly">
+      <div class="kr-row" style="margin-top:0"><span class="kr-lbl">${k.yil} limit yolu</span><span class="ly-sag">${sag}</span></div>
+      <div class="ly-cizgi" style="--l:${lp}%;--f:${((Math.min(kum[11], k.L) / ust) * 100).toFixed(1)}%">
+        <i class="ic"></i>${asim >= 0 ? '<i class="dis"></i>' : ''}
+        <b class="ly-isaret"><span>limit ${num(k.L)} kWh</span></b>
+      </div>
+      <div class="ly-uc"><span>Ocak</span><span>yıl sonu ≈ ${num(kum[11])} kWh</span></div>
+      ${not ? `<p class="kr-not">${not}</p>` : ''}
+    </div>`;
+}
+
 function kararCard(M) {
   const k = M.karar;
   if (!k) return '';
@@ -634,12 +680,6 @@ function kararCard(M) {
   const satir = (ad, top, parcalar, soluk) => `
     <div class="kr-row${soluk ? ' soluk' : ''}"><span>${ad}</span><b>≈ ${num(top)} ₺</b></div>
     <div class="kr-bar${soluk ? ' soluk' : ''}">${parcalar.map(([x, c]) => `<i style="width:${w(x)};background:${c}"></i>`).join('')}</div>`;
-  const pos = (v) => `${Math.min(97, Math.max(3, ((v - 6) / 10) * 100)).toFixed(1)}%`;   // 6–16 ₺ ölçeği
-  const ayRenk = (i) => (k.hepsiSktt || (k.skttBas && i + 1 >= k.skttBas) ? 'var(--bad)' : k.asimAyi && i + 1 >= k.asimAyi ? 'var(--mid)' : 'var(--good)');
-  const yolNot = k.hepsiSktt ? `${k.yil} tamamen son kaynak fiyatıyla`
-    : k.asimAyi ? `${AYLAR[k.asimAyi - 1]} ayında aşılır${k.skttBas ? ` · ${AYLAR[k.skttBas - 1]} ayından son kaynak` : ''} · ${k.yil + 1} tamamen son kaynak`
-    : 'Bu tempoyla limit aşılmıyor';
-  const ilerleme = Math.min(100, (k.sktt / k.esikSktt) * 100);
   const dcYaz = (v) => num(v, v % 1 ? 2 : 0);
   // 1 kWh fiyatları (ev: prizden, kayıp dahil → 100 km için duvar tüketimi; DC: kWh doğrudan bataryaya ≈ araç tüketimi)
   const suan = M.toggAyBirim(M.mi);
@@ -679,17 +719,9 @@ function kararCard(M) {
           <div class="bf-deg"><b>${num(r.b, 2)} ₺</b><small>${num(r.km)} ₺</small></div>
         </div>`).join('')}</div>
       <p class="kr-not">Ev fiyatı prizden ölçülür, şarj kaybı dahil${asildi ? '' : '; "limit aşılırsa" evin zamlı faturasını da Togg\'a yükler'}. 100 km: araç ${num(M.maliyetTuk, 1)} kWh/100 km.</p>
-      <div class="kr-ayrac"></div>
-      <div class="kr-row"><span>${icon('trend')} Karar değişir</span><span class="kr-not" style="margin:0">son kaynak fiyatı</span></div>
-      <div class="kr-esik"><b>${num(k.sktt, 2)} ₺</b><span>→</span><b class="hedef">${num(k.esikSktt, 2)} ₺</b></div>
-      <div class="kr-bar ince"><i style="width:${ilerleme.toFixed(1)}%;background:${ilerleme > 95 ? 'var(--mid)' : 'var(--good)'}"></i></div>
-      <p class="kr-not">${evde ? 'Bunu geçerse DC daha ucuz olur' : 'Bunun altına inerse evde şarj yeniden kârlı'} · fiyat her ay güncellenir</p>
     </div>
-    <div class="kr-cam">
-      <div class="kr-lbl">${k.yil} limit yolu · ${num(k.L)} kWh</div>
-      <div class="kr-aylar">${AY_K.map((a, i) => `<div><i style="--c:${ayRenk(i)}"></i><span>${a[0]}</span></div>`).join('')}</div>
-      <p class="kr-not">${yolNot}${evde ? '' : ` · limit içinde Togg'a evde ≈ ${num(k.hak)} kWh hak`}</p>
-    </div>
+    ${esikBolum(k, evde)}
+    ${limitBolum(k)}
   </div>`;
 }
 

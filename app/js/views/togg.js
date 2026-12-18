@@ -400,7 +400,7 @@ function karneCard(M) {
         <div class="kr-title">${son ? (son.puan >= 100 ? `Beklenenden %${num(son.puan - 100)} verimli` : `Beklenenden %${num(100 - son.puan)} fazla`) : 'Sürüş bekleniyor'}</div></div>
       ${son ? `<span class="kr-pill" style="--pc:${son.puan >= 100 ? 'var(--good)' : 'var(--mid)'}">${son.tl >= 0 ? '+' : '−'}${num(Math.abs(son.tl))} ₺</span>` : ''}
     </div>
-    ${son ? `<p class="kr-not">Son sürüş ${num(son.p.km)} km · ${num(son.p.T, 0)} °C'de beklenen ${num(O.model.tahmin(son.p.T), 1)}, gerçekleşen ${num(O.model.yolC(son.p), 1)} kWh/100 km</p>
+    ${son ? `<p class="kr-not">Son sürüş: ${num(son.p.km)} km · ${num(son.p.T, 0)} °C<br>Beklenen ${num(O.model.tahmin(son.p.T), 1)} · gerçekleşen ${num(O.model.yolC(son.p), 1)} kWh/100 km</p>
     ${(() => {
       const fark = kart.map((k) => k.puan - 100), ort = fark.reduce((t, x) => t + x, 0) / fark.length;
       const iyi = fark.filter((x) => x >= 0).length, enIyi = Math.max(...fark), enKotu = Math.min(...fark);

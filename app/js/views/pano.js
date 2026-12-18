@@ -47,7 +47,7 @@ function ozet(M) {
   return `
   <div class="oz">
     <button data-go="ev"><span>Bugün</span><b class="num"><i data-live="todayHome">${num(M.home ? M.todayHome : M.rate, 1)}</i><small>kWh</small></b><em class="num" data-live="todayTl">${tl((M.home ? M.todayHome : M.rate) * M.priceNow, 0)}</em></button>
-    <button data-go="ev"><span>${AYLAR[M.mi]} faturası</span><b class="num">${num(M.monthTl)}<small>₺</small></b><em>ay sonu tahmini</em></button>
+    <button data-go="ev"><span>${AYLAR[M.mi]} faturası</span><b class="num">${num(M.monthTl)}<small>₺</small></b><em>ay sonu tahmini</em><em class="oz-simdi">şu ana kadar <i data-live="ayTl">${num(M.monthTlNow)}</i> ₺</em></button>
     <button data-go="togg"><span>Bu şarjla</span><b class="num">${A ? (A.altinda ? A.isGunu : '10+') : '–'}<small>iş günü</small></b><em>${A?.altinda ? `${A.altinNot} %${A.alt}` : A ? 'şarj gerekmiyor' : 'araç verisi yok'}</em></button>
   </div>`;
 }
@@ -239,6 +239,7 @@ export function updatePano(el, M) {
   set('toggSoc', f.soc);
   set('togg', f.togg);
   if (M.home) { set('todayHome', num(M.todayHome, 1)); set('todayTl', tl(M.todayHome * M.priceNow, 0)); }
+  set('ayTl', num(M.monthTlNow));
   el.querySelector('[data-ps]')?.classList.toggle('sarj', f.sarj);
   const slot = el.querySelector('[data-slot="charge"]');
   if (slot) slot.innerHTML = chargeCard(M);

@@ -422,7 +422,7 @@ export function build(raw, opts = {}) {
     exceedDate, level, levelText, scenarios, nextYear, kademeAylari, sessions, per100, per100Km, per100Bat, aracTuketim, cap, maliyetTuk, t30, aracTaze, yollar, dcEksik, disSarj, ogrenme, aracSimdi, hava, carEff: car.eff, per100Duvar, per100Tahmini, menzilOf, histSarj: histSarjlar(y, cap / car.eff), karar, activeSession, covEnd, start, holeStart, holeEnd, estTotal, estMonths, nowDurum,
     priceNow: birimFiyat(t, projDurum, mi + 1), toggAyBirim,
     sarjTl: (sx) => (sx.kwh || 0) * toggAyBirim(new Date(sx.start * 1000).getMonth()),
-    monthTl: projDurum.aylikTl[mi], monthKwh: projMonths[mi],
+    monthTl: projDurum.aylikTl[mi], monthKwh: projMonths[mi], monthTlNow: nowDurum.aylikTl[mi], monthKwhNow: nowDurum.aylik[mi],   // ay başından bugüne ölçülen
     homeW: home?.live?.w ?? null,
     evW: evs.reduce((a, d) => a + (d.live?.w || 0), 0), evKopuk,
     todayHome: home ? Math.max(Number(days(home.id)[today] || 0), Number(home.live?.today || 0)) : 0,

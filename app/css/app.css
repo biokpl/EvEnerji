@@ -1291,6 +1291,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 /* Taşan yazı sayfayı ekrandan genişletiyordu; telefonda alt menü kaydırırken ~9 px oynuyordu. Sütun dışına taşan hiçbir şey görünmesin */
 .oz button, .oz > div { overflow: hidden; }
 @media (max-width: 375px) { .oz b { font-size: 20px; } .oz em { font-size: 11px; } .oz button, .oz > div { padding-left: 10px; padding-right: 4px; } }
+/* Fatura sütununda ay başından bugüne tutar: tahminin altında, biraz daha belirgin */
+.oz .oz-simdi { margin-top: 1px; color: var(--text); font-weight: 600; } .oz .oz-simdi i { font-style: normal; }
 /* Üç rakam sütunlarında ortalı (2026-12-16) */
 .oz { grid-template-columns: repeat(3, 1fr); }
 .oz button, .oz > div, .oz > :first-child { justify-items: center; text-align: center; padding-left: 6px; padding-right: 6px; }

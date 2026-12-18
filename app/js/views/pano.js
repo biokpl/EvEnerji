@@ -41,13 +41,16 @@ function sahne(M) {
   </section>`;
 }
 
+// Ay sonu tahmininin ne kadarına ulaşıldı (fatura sütunundaki çubuk)
+const ayOran = (M) => (M.monthTl > 0 ? Math.min(100, Math.max(0, (M.monthTlNow / M.monthTl) * 100)) : 0).toFixed(1);
+
 // Sahnenin altındaki üç rakam: bugün · bu ay · Togg kaç iş günü gider
 function ozet(M) {
   const A = M.aracSimdi;
   return `
   <div class="oz">
     <button data-go="ev"><span>Bugün</span><b class="num"><i data-live="todayHome">${num(M.home ? M.todayHome : M.rate, 1)}</i><small>kWh</small></b><em class="num" data-live="todayTl">${tl((M.home ? M.todayHome : M.rate) * M.priceNow, 0)}</em></button>
-    <button data-go="ev"><span>${AYLAR[M.mi]} faturası</span><b class="num">${num(M.monthTl)}<small>₺</small></b><em>ay sonu tahmini</em><em class="oz-simdi">şu ana kadar <i data-live="ayTl">${num(M.monthTlNow)}</i> ₺</em></button>
+    <button data-go="ev"><span>${AYLAR[M.mi]} faturası</span><b class="num">${num(M.monthTl)}<small>₺</small></b><em>ay sonu tahmini</em><i class="oz-bar" aria-hidden="true"><i data-live-bar="ay" style="width:${ayOran(M)}%"></i></i><em>şimdiye kadar <i data-live="ayTl">${num(M.monthTlNow)}</i> ₺</em></button>
     <button data-go="togg"><span>Bu şarjla</span><b class="num">${A ? (A.altinda ? A.isGunu : '10+') : '–'}<small>iş günü</small></b><em>${A?.altinda ? `${A.altinNot} %${A.alt}` : A ? 'şarj gerekmiyor' : 'araç verisi yok'}</em></button>
   </div>`;
 }
@@ -240,6 +243,7 @@ export function updatePano(el, M) {
   set('togg', f.togg);
   if (M.home) { set('todayHome', num(M.todayHome, 1)); set('todayTl', tl(M.todayHome * M.priceNow, 0)); }
   set('ayTl', num(M.monthTlNow));
+  const bar = el.querySelector('[data-live-bar="ay"]'); if (bar) bar.style.width = `${ayOran(M)}%`;
   el.querySelector('[data-ps]')?.classList.toggle('sarj', f.sarj);
   const slot = el.querySelector('[data-slot="charge"]');
   if (slot) slot.innerHTML = chargeCard(M);

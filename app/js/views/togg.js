@@ -401,7 +401,15 @@ function karneCard(M) {
       ${son ? `<span class="kr-pill" style="--pc:${son.puan >= 100 ? 'var(--good)' : 'var(--mid)'}">${son.tl >= 0 ? '+' : '−'}${num(Math.abs(son.tl))} ₺</span>` : ''}
     </div>
     ${son ? `<p class="kr-not">Son sürüş ${num(son.p.km)} km · ${num(son.p.T, 0)} °C'de beklenen ${num(O.model.tahmin(son.p.T), 1)}, gerçekleşen ${num(O.model.yolC(son.p), 1)} kWh/100 km</p>
-    <div class="kn-cubuk">${kart.map((k) => `<div title="${num(k.p.km)} km"><i style="height:${Math.max(8, Math.min(100, 50 + (k.puan - 100) * 2.5)).toFixed(0)}%;--c:${k.puan >= 100 ? 'var(--good)' : 'var(--mid)'}"></i><span>${num(k.puan)}</span></div>`).join('')}</div>` : ''}
+    ${(() => {
+      const fark = kart.map((k) => k.puan - 100), ort = fark.reduce((t, x) => t + x, 0) / fark.length;
+      const iyi = fark.filter((x) => x >= 0).length, enIyi = Math.max(...fark), enKotu = Math.min(...fark);
+      const yz = (x) => (Math.abs(x) < 0.05 ? '%0' : `${x > 0 ? '+' : '−'}%${num(Math.abs(x), Math.abs(x) < 1 ? 1 : 0)}`);
+      return `<div class="kn-ozet">
+        <div><b style="color:${ort >= 0 ? 'var(--good)' : 'var(--mid)'}">${yz(ort)}</b><span>son ${kart.length} sürüş ortalaması</span></div>
+        <div><span style="color:var(--good)">${iyi} verimli</span><br><span style="color:var(--mid)">${kart.length - iyi} fazla</span><br><small>en iyi ${yz(enIyi)} · en kötü ${yz(enKotu)}</small></div>
+      </div>`;
+    })()}` : ''}
     ${biriken != null ? `<div class="kr-cam">
       <div class="kr-row" style="margin-top:0"><span class="kr-lbl">Tasarruf kumbarası · ${M.y}</span><button class="kn-hedef" id="kn-hedef">${icon('edit')}</button></div>
       <div class="kn-tutar"><b>≈ ${num(biriken)} ₺</b><span>LPG'li araca göre cebinde kaldı</span></div>

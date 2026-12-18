@@ -101,6 +101,9 @@ export function build(raw, opts = {}) {
   const homeDays30 = home ? lastN(home.id, 30) : [];
   const covered = homeDays30.filter(([, v]) => v > 0).length;
   const son30 = covered >= 20 ? sum(homeDays30.map(([, v]) => v)) * (30 / covered) : 0;
+  // Hız için son 30 TAM gün (dünden geriye): bugünün yarım günü ortalamayı aşağı çekmesin
+  const tam30 = home ? lastN(home.id, 31).slice(0, 30) : [];
+  const tamOrt = (() => { const c = tam30.filter(([, v]) => v > 0).length; return c >= 20 ? sum(tam30.map(([, v]) => v)) / c : 0; })();
 
   // Ölçüm kapsamı: abonelik başlangıcından (taşınma) son ölçülen güne kadar.
   // Sayaç yoksa son fatura okuma tarihine kadar; aradaki günler tahminle doldurulur.
@@ -121,7 +124,7 @@ export function build(raw, opts = {}) {
   // Günlük hız: sayaçtan son 30 gün, yoksa son faturanın günlük ortalaması; dönem ortalamasıyla harmanlanır
   const avgAll = measured / measuredDays;
   const lastBillMi = [...homeMonths.keys()].filter((i) => Number(bills[String(i + 1).padStart(2, '0')] || 0) > 0).pop();
-  const recent = son30 > 0 ? son30 / 30 : lastBillMi != null ? homeMonths[lastBillMi] / new Date(y, lastBillMi + 1, 0).getDate() : avgAll;
+  const recent = tamOrt > 0 ? tamOrt : lastBillMi != null ? homeMonths[lastBillMi] / new Date(y, lastBillMi + 1, 0).getDate() : avgAll;
   const rate = measured > 0 ? 0.6 * recent + 0.4 * avgAll : 0;
   // Ay ay tahmin: boşluk (geçmiş) ve yarından yıl sonuna (gelecek)
   const daysIn = (i, a, b) => {   // i. ayın [a, b) aralığına düşen gün sayısı
@@ -134,11 +137,13 @@ export function build(raw, opts = {}) {
   const ytdEst = estTotal > 0.5;
   const ytd = measured + estTotal;
   const remain = kalanGun(now) - 1;
-  const proj = ytd + rate * remain;
+  // Bugünün henüz yaşanmamış kısmı: ölçülen yarım güne ortalamanın kalan saat payı eklenir (tahmin sabah düşüp akşam yükselmesin)
+  const bugunKalan = rate * Math.max(0, (tomorrow0 - now) / DAY);
+  const proj = ytd + rate * remain + bugunKalan;
   const butce = gunlukButce(t.limit_kwh, ytd, now);
 
   const yearEnd = new Date(y + 1, 0, 1);
-  const projMonths = homeMonths.map((v, i) => v + estMonths[i] + rate * daysIn(i, tomorrow0, yearEnd));
+  const projMonths = homeMonths.map((v, i) => v + estMonths[i] + rate * daysIn(i, tomorrow0, yearEnd) + (i === mi ? bugunKalan : 0));
   const durum = yilDurumu(t, homeMonths);
   // Bugüne kadar: ölçüm + fatura + tahmini boşluk (tablolarda ₺ için)
   const nowDurum = yilDurumu(t, homeMonths.map((v, i) => v + estMonths[i]));

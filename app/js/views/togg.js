@@ -397,7 +397,7 @@ function karneCard(M) {
   <div class="card karar karne evde">
     <div class="kr-head">
       <div><div class="kr-lbl">Sürüş karnesi</div>
-        <div class="kr-title">${son ? (son.puan >= 100 ? `Beklenenden %${num(son.puan - 100)} verimli` : `Beklenenden %${num(100 - son.puan)} fazla`) : 'Sürüş bekleniyor'}</div></div>
+        <div class="kr-title">${son ? (son.puan >= 100 ? `Beklenenden <span style="color:var(--good)">%${num(son.puan - 100)}</span> verimli` : `Beklenenden <span style="color:var(--mid)">%${num(100 - son.puan)}</span> fazla`) : 'Sürüş bekleniyor'}</div></div>
       ${son ? `<span class="kr-pill" style="--pc:${son.puan >= 100 ? 'var(--good)' : 'var(--mid)'}">${son.tl >= 0 ? '+' : '−'}${num(Math.abs(son.tl))} ₺</span>` : ''}
     </div>
     ${son ? `<p class="kr-not">Son sürüş: ${num(son.p.km)} km · ${num(son.p.T, 0)} °C<br>Beklenen ${num(O.model.tahmin(son.p.T), 1)} · gerçekleşen ${num(O.model.yolC(son.p), 1)} kWh/100 km</p>

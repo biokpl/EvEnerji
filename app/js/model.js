@@ -409,7 +409,10 @@ export function build(raw, opts = {}) {
   if (aracSimdi && activeSession?.socNow != null) activeSession.menzil = aracSimdi.menzil;   // tek menzil: her yerde aynı
   if (aracSimdi) aracSimdi.ayKm = ayKm(ogrSira, aracSimdi.odo, ogrenme.kmM);
   // Yolculuklar (Pi, araçtan): yeniden eskiye; tl: o yolun evde şarjla bedeli uygulamada hesaplanır
-  const yollar = Object.values(raw.arac_yol || {}).filter((v) => v?.km > 0).sort((a, b) => b.zaman - a.zaman);
+  // var/cik/sur_tuk: Pi'nin okumalardan ayırdığı gerçek varış, yola çıkış ve yalnız yolda tüketim (araç uzun süre park hâlinde açık kaldıysa)
+  const yolDuz = (v) => { const z = v.var ?? v.zaman, dk = v.cik ? (z - v.cik) / 60 : v.dk;
+    return { ...v, zaman: z, dk, hiz: v.cik && dk > 0 ? v.km / (dk / 60) : v.hiz, tuk: v.sur_tuk ?? v.tuk, tukTop: v.tuk }; };
+  const yollar = Object.values(raw.arac_yol || {}).filter((v) => v?.km > 0).map(yolDuz).sort((a, b) => b.zaman - a.zaman);
   // Dışarıda şarjı Pi kendisi kaydeder (arac.py). Yalnız ev prizi kadar yavaşsa emin olamaz (sor) ve burada sorulur
   const dcEksik = Object.values(S.okuma || {}).filter((o) => o.sor && !S.dis_yok?.[o.ts]
     && !disSarj.some((d) => Math.abs(d.start - o.ts / 1000) < 12 * 3600))

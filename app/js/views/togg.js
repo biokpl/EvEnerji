@@ -189,7 +189,7 @@ export function yollarCard(M) {
   const Y = M.yollar || [];
   if (!Y.length) return '';
   const birim = M.toggAyBirim(M.mi);
-  const bedel = (y) => (y.tuk ? ((y.km * y.tuk) / 100 / M.carEff) * birim : null);
+  const bedel = (y) => (y.tukTop ? ((y.km * y.tukTop) / 100 / M.carEff) * birim : null);
   const para = (v) => (v != null ? `${num(v)} ₺` : '–');
   const gunId = (y) => new Date(y.zaman * 1000).toDateString();
   const gun = (t) => { const d = new Date(t * 1000), b = new Date(), dun = new Date(b); dun.setDate(b.getDate() - 1); return d.toDateString() === b.toDateString() ? 'Bugün' : d.toDateString() === dun.toDateString() ? 'Dün' : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'long' }); };
@@ -212,6 +212,7 @@ export function yollarCard(M) {
       <div><b>${dur(s.dk)}</b><span>${s.hiz ? `ortalama ${num(s.hiz)} km/sa` : 'sürdü'}</span></div>
       <div><b>${hm(s.zaman)}</b><span>varış</span></div></div>
     ${s.tuk ? `<p class="yc-tuk">${icon('bolt')}<span>100 km'de <b>${num(s.tuk)} kWh</b></span>${soz}</p>` : ''}
+    ${s.sur_tuk ? `<p class="kr-not">Araç ayrıca ${dur(s.dur_dk).replace(' 0 dk', '')} park hâlinde açık kaldı ve ≈ ${num(((s.tukTop - s.tuk) * s.km) / 100)} kWh harcadı. Tutara bu da dahil.</p>` : ''}
     ${Y.length > 1 ? `<div class="yc-onc">${gunler.map((g) => { const L = liste.filter((y) => gunId(y) === g), t = topla(L); return `
       <section class="yc-g"><div class="yc-gun"><b>${gun(L[0].zaman)}</b><span>${num(t.km)} km · ${num(t.tl)} ₺</span></div>
 ${L.map((y) => `<div class="yc-sat"><div><b>${hm(y.zaman - y.dk * 60)} – ${hm(y.zaman)}${y === s ? '<em>son</em>' : ''}</b><span>${dur(y.dk)}${y.tuk ? ` · ${num(y.tuk)} kWh/100 km` : ''}</span></div>

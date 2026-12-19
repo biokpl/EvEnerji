@@ -1,5 +1,5 @@
 """Çalıştır: python test_arac.py (ya da pytest)"""
-from arac import dis_kayit, lastik_sec, oturum_doldur, surus_noktasi, temizle, yolculuk
+from arac import dis_kayit, lastik_sec, oturum_doldur, surus_noktasi, temizle, yol_ayrinti, yolculuk
 
 CAR = {"battery_kwh": 89.6, "efficiency": 0.87, "hedef_yuzde": 100}
 
@@ -122,6 +122,26 @@ def test_yeni_yolda_eski_yolculuk_tekrar_yazilmaz():
     assert b["id"] == "9000" and b["bas"] == 4612.53
     c = yolculuk(b, y(9900, 4630.5, 18.0, 41, 25))
     assert c["id"] == "9000" and c["km"] == 18.0
+
+
+IZ_1912 = [[t * 60, km, soc] for t, km, soc in (
+    (484, 4688.1, 64), (494, 4688.1, 64), (504, 4688.1, 63), (514, 4688.1, 62), (524, 4688.1, 62), (534, 4688.1, 62), (544, 4688.3, 61),
+    (554, 4688.3, 60), (564, 4688.3, 58), (574, 4688.3, 58), (584, 4688.3, 56), (594, 4688.3, 56), (604, 4688.3, 55), (613, 4688.5, 54),
+    (624, 4688.5, 54), (634, 4690.6, 53), (644, 4705.3, 50), (654, 4719.7, 48), (664, 4728.2, 46), (672, 4729.6, 46), (682, 4729.6, 46), (1023, 4729.6, 56))]
+
+
+def test_yola_cikmadan_acik_kalan_arac():
+    """19.12: araç park hâlinde 2 saat açık kaldı, yolculuk 161 dk ve 40 kWh/100 km geldi; kayıt varıştan 6 saat sonraydı."""
+    a = yol_ayrinti({"km": 41.53, "dk": 161, "tuk": 40}, 4688.07, IZ_1912)
+    assert 664 * 60 <= a["var"] <= 672 * 60 and a["cik"] == 624 * 60
+    assert 110 <= a["dur_dk"] <= 130 and 16 < a["sur_tuk"] < 20
+
+
+def test_olagan_yolda_yalniz_varis():
+    iz = [[0, 100.0, 80], [600, 100.0, 80], [1200, 106.0, 78], [1800, 112.0, 76], [2400, 118.0, 74], [3000, 118.0, 74]]
+    a = yol_ayrinti({"km": 18.0, "dk": 30, "tuk": 25}, 100.0, iz)
+    assert a == {"var": 2400}
+    assert yol_ayrinti({"km": 18.0, "dk": 30, "tuk": 25}, 100.0, []) == {}
 
 
 if __name__ == "__main__":

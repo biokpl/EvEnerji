@@ -5,11 +5,12 @@
   sessions/.../odo    = şarj başındaki km (boşsa)
   settings/okuma/{ms} = sürüş noktaları (tüketimi öğrenmek için); dc: arada dışarıda şarj var (sor: emin olunamadı)
   settings/dis_sarj/{ms} = dışarıda şarj; kWh araçtan, fiyat settings/car/public_tl'den (Trugo, her gün güncellenir)
-  arac_yol/{id}       = yolculuklar {km, dk, tuk, hiz, zaman}
+  arac_yol/{id}       = yolculuklar {km, dk, tuk, hiz, zaman; var, cik, dur_dk, sur_tuk} (yol_ayrinti)
 Konum hiçbir yere yazılmaz.
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
@@ -172,6 +173,40 @@ def yolculuk(son_yol: dict | None, o: dict) -> dict | None:
     return {**y, "bas": bas, "id": str(o["zaman"]), "zaman": o["zaman"]}
 
 
+def yol_ayrinti(y: dict, bas: float, iz: list) -> dict:
+    """Yolculuğun gerçek saatleri ve durarak harcanan pay, okumalardan (iz: [[zaman, odo, soc], ...]).
+    Araç yolculuğu açıldığı an başlatır ve bilgisini geç gönderebilir: 2026-12-19'da park hâlinde 2 saat açık kaldı
+    (%10 gitti), 41,5 km "161 dk, 40 kWh/100 km" oldu ve kayıt varıştan 6 saat sonra geldi.
+      var: varış · cik: yola çıkış · dur_dk: durarak geçen süre · sur_tuk: yalnız yolda 100 km'de kWh (son ikisi uzun beklemede)"""
+    son = bas + y["km"]
+    i = next((k for k, o in enumerate(iz) if o[1] >= son - 0.3), None)
+    if not i:                                                       # yok ya da öncesi bilinmiyor
+        return {}
+    a, b = iz[i - 1], iz[i]
+    # İki okuma arasında vardı: kalan yolu önceki hızla, hız bilinmiyorsa 40 km/sa ile gitmiş say
+    h = 40 / 3600
+    if i > 1 and a[1] - iz[i - 2][1] > 1 and a[0] > iz[i - 2][0]:
+        h = (a[1] - iz[i - 2][1]) / (a[0] - iz[i - 2][0])
+    var = int(min(b[0], a[0] + max(0.0, son - a[1]) / h)) if b[0] - a[0] > 60 else b[0]
+    out = {"var": var}
+    ilk = var - (y.get("dk") or 0) * 60 - 300
+    P = [o for o in iz[:i + 1] if o[0] >= ilk]
+    if len(P) < 3 or P[0][1] > bas + 1 or P[0][0] > ilk + 1200:     # yolculuğun başı okunmamış
+        return out
+    dur = sur = dur_s = 0
+    for p, q in zip(P, P[1:]):
+        d = max(0, p[2] - q[2])
+        if q[1] - p[1] < 0.5:
+            dur += d
+            dur_s += q[0] - p[0]
+        else:
+            sur += d
+    if dur_s < 30 * 60 or dur < 2 or sur < 2 or not y.get("tuk"):   # kısa duruş: aracın kendi rakamı yeterli
+        return out
+    cik = [p[0] for p in P if p[1] < bas + 1][-1]
+    return {**out, "cik": cik, "dur_dk": round(dur_s / 60), "sur_tuk": round(y["tuk"] * sur / (dur + sur), 1)}
+
+
 class AracTakip:
     def __init__(self, fb, ntfy, istemci=None):
         self.fb, self.ntfy = fb, ntfy
@@ -179,6 +214,12 @@ class AracTakip:
         self.son: dict | None = None
         self.okundu = 0.0
         self.uyan = threading.Event()
+        self.iz_dosya = os.path.join(os.path.dirname(os.path.abspath(__file__)), "arac_iz.json")
+        try:
+            with open(self.iz_dosya, encoding="utf-8") as f:
+                self.iz = json.load(f)      # son okumalar [zaman, odo, soc]; yalnız Pi'de durur
+        except (OSError, ValueError):
+            self.iz = []
         self.giris_bekle = None         # oturum düştü: dosya değişene (yeniden giriş) kadar denenmez
 
     def taze(self) -> bool:
@@ -268,10 +309,17 @@ class AracTakip:
         if o["zaman"] != eski.get("zaman"):                         # araç kaç dakikada bir veri gönderiyor (sıklık ayarı için)
             log.info("Araç verisi yeni: %s · %s km · %%%s", datetime.fromtimestamp(o["zaman"]).strftime("%d.%m %H:%M:%S"),
                      o["odo"], o["soc"])
+            self.iz = [p for p in self.iz if p[0] > o["zaman"] - 36 * 3600 and p[0] < o["zaman"]] + [[o["zaman"], o["odo"], o["soc"]]]
+            try:
+                with open(self.iz_dosya, "w", encoding="utf-8") as f:
+                    json.dump(self.iz, f)
+            except OSError as e:
+                log.warning("Araç okumaları saklanamadı: %s", e)
         son_yol = eski.get("son_yol")
         yeni = yolculuk(son_yol, o)
         if yeni:
-            self.fb.put(f"arac_yol/{yeni['id']}", {k: yeni[k] for k in ("km", "dk", "tuk", "hiz", "zaman")})
+            self.fb.put(f"arac_yol/{yeni['id']}", {**{k: yeni[k] for k in ("km", "dk", "tuk", "hiz", "zaman")},
+                                                   **yol_ayrinti(yeni, yeni["bas"], self.iz)})
             if not son_yol or yeni["id"] != son_yol["id"]:
                 hepsi = sorted(self.fb.get("arac_yol", shallow="true") or {})
                 if len(hepsi) > YOL_SAKLA:

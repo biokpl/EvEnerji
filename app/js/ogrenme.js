@@ -102,6 +102,24 @@ export function parcalar(sessions, { cap, eff, hedef, hava }) {
   return out;
 }
 
+// Karne için sürüş günleri: aynı gün biten parçalar birleşir (Pi ~20 km'de bir nokta yazar; tek parça karne için
+// kısadır, %1'lik yuvarlama hatası büyük). Gün enAz km'yi bulmazsa sonraki güne eklenir; son gün kısaysa beklenir.
+export function surusGunleri(pr, enAz = 30) {
+  const out = [];
+  let g = null;
+  for (const p of pr) {
+    if (p.T == null) continue;
+    if (g && g.km >= enAz && gunKey(g.t2) !== gunKey(p.t2)) { out.push(g); g = null; }
+    if (!g) g = { ...p };
+    else {
+      const km = g.km + p.km, kwh = g.kwh + p.kwh;
+      g = { ...g, t2: p.t2, km, kwh, dus: g.dus + p.dus, gun: g.gun + p.gun, T: (g.T * g.km + p.T * p.km) / km, c: (kwh / km) * 100 };
+    }
+  }
+  if (g && g.km >= enAz) out.push(g);
+  return out;
+}
+
 // Km tahmini: kullanıcının düzeni — hafta içi 08:00 işe ~20 km, 17:00 dönüş ~20 km. İki şarj arasında kaç iş
 // yolu kaldığı sayılır; km = yol × (yol başı km) + hafta içi gün × ek + hafta sonu gün × gezme. Üçü de veriden
 // öğrenilir; az veride kullanıcının verdiği değerlere çekilir.

@@ -100,6 +100,11 @@ function kazanc(M) {
   </section>`;
 }
 
+// Kartın kenarında dönen ışın: iç içe kısalan soluk çizgiler (kuyruk söner), en önde beyaz uç
+const KENAR = [...Array.from({ length: 10 }, (_, i) => [34 - i * 3, 0, '']), [5, 0, 'u'], [3.4, 0, 'u'], [1.8, 0, 'u']];
+const kenar = () => (motionOK() ? `<svg class="sk-isin" aria-hidden="true" style="--id:-${(Date.now() % 3000) / 1000}s">${KENAR.map(([l, g, c]) =>
+  `<rect pathLength="100" class="${c}" style="--l:${l}px;--g:${g}px"/>`).join('')}</svg>` : '');
+
 const FLOW_MS = 2200;   // akan ışığın bir turu (CSS'teki süreyle aynı)
 
 export function chargeCard(M) {
@@ -120,7 +125,7 @@ export function chargeCard(M) {
         <span class="tgt" style="left:${Math.min(100, s.target)}%"></span></div>`
     : `<div class="progress"><i${flow || ' style="'}width:${Math.min(100, s.added)}%"></i></div>`;
   return `
-  <div class="card sarj-k no-anim" style="--id:-${(Date.now() % 3000) / 1000}s">
+  <div class="card sarj-k no-anim">${kenar()}
     <div class="charge">
       <div class="car-wrap"><img class="car-img" src="img/t10x.webp" alt="Togg T10X" width="120" height="63"></div>
       <div>

@@ -18,6 +18,7 @@ function durumYaz(M) {
     saat: `${bugun ? '' : `${d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} `}${hm(G.zaman)}` };
 }
 
+const ledEvre = () => `-${(Date.now() % 2100) / 1000}s`;               // ışık dalgasının evresi saate bağlı: yeniden çizimde baştan başlamaz
 const ledler = (soc, alt) => Array.from({ length: DILIM }, (_, i) => {
   const p = ((i + 0.5) / DILIM) * 100;
   return `<i class="${p <= soc ? 'y' : ''}${p <= alt ? ' a' : ''}" style="--i:${i}"></i>`;
@@ -75,7 +76,7 @@ export function sahne(M) {
         <g class="c"><path d="M179 159 200 157.2 212.5 156.8 218.5 158.8 221.5 162.5 231 183.5 240 203.5"/><path class="u" d="M15 154 4 152 4 193"/></g>
       </svg>
     </div>
-    ${A ? `<div class="sh-cubuk" data-sh="led">${ledler(A.soc, alt)}</div>
+    ${A ? `<div class="sh-cubuk" data-sh="led" style="--id:${ledEvre()}">${ledler(A.soc, alt)}</div>
     <div class="sh-alt">
       <div><b><span data-sh="menzil">${num(A.menzil)}</span><small> km</small></b><span>gerçekçi menzil</span></div>
       <div><b>${G?.menzil && (!A.sarjda || aracOnline(G)) ? `${num(G.menzil)}<small> km</small>` : '–'}</b><span>araç ekranı</span></div>
@@ -155,8 +156,16 @@ export function sahneGuncelle(el, M) {
   if (!k || !A) return;
   const yaz = (ad, v) => { k.querySelectorAll(`[data-sh="${ad}"]`).forEach((x) => { if (x.textContent !== v) x.textContent = v; }); };
   k.classList.toggle('az', A.soc <= (A.alt ?? 20));
+  const d = durumYaz(M);                                             // sekme açıkken şarj başlar ya da biterse görünüm de geçsin
+  if (!k.classList.contains(d.sinif)) {
+    k.classList.remove('sarj', 'online', 'uyku'); k.classList.add(d.sinif);
+    k.querySelector('.sh-durum').innerHTML = `<i></i>${d.ad}`;
+    const st = k.querySelector('.sh-saat'); if (d.saat) { if (st) st.lastChild.textContent = d.saat; } else st?.remove();
+  }
   yaz('soc', num(A.soc)); yaz('menzil', num(A.menzil));
-  k.querySelectorAll('.sh-cubuk i').forEach((x, i) => x.classList.toggle('y', ((i + 0.5) / DILIM) * 100 <= A.soc));
+  // Yeni LED yanınca hepsi birlikte yenilenir; tek tek eklenen LED dalganın evresinden kopuyordu
+  const c = k.querySelector('.sh-cubuk'), n = Array.from({ length: DILIM }, (_, i) => ((i + 0.5) / DILIM) * 100 <= A.soc).filter(Boolean).length;
+  if (c && c.querySelectorAll('i.y').length !== n) { c.style.setProperty('--id', ledEvre()); c.innerHTML = ledler(A.soc, A.alt ?? 20); }
 }
 
 export function hizli(M) {

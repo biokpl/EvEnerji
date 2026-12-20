@@ -180,9 +180,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .kpi.charging { border-color: color-mix(in srgb, var(--ev) 45%, transparent); }
 /* Şarj kartının kenarında dönen ışın (kablodakinin eşi): kenar boyunca sabit hız, beyaz uç hep en önde. Yol 100 birim, --l boy, --g uçtan gerilik; evre saate bağlı */
 .sk-isin { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); overflow: visible; pointer-events: none; filter: drop-shadow(0 0 4px color-mix(in srgb, var(--ev) 70%, transparent)); }
-.sk-isin rect { x: 1px; y: 1px; width: calc(100% - 2px); height: calc(100% - 2px); rx: calc(var(--radius) - 1px); fill: none; stroke: var(--ev); stroke-width: 2; stroke-opacity: .2;
+.sk-isin rect { x: 1px; y: 1px; width: calc(100% - 2px); height: calc(100% - 2px); rx: calc(var(--radius) - 1px); fill: none; stroke: var(--ev); stroke-width: 2; stroke-opacity: .13;
   stroke-dasharray: var(--l) calc(100px - var(--l)); stroke-dashoffset: calc(var(--l) + var(--g)); animation: sk-don 3s linear infinite; animation-delay: var(--id, 0s); }
-.sk-isin .u { stroke: #fff; stroke-opacity: .55; }
+.sk-isin .u { stroke: #7df3f4; stroke-opacity: .16; }
+:root[data-theme="light"] .sk-isin .u { stroke: #10c9d8; stroke-opacity: .2; }
 @keyframes sk-don { to { stroke-dashoffset: calc(var(--l) + var(--g) - 100px); } }
 @keyframes akis { from { background-position: -50% 0; } to { background-position: 150% 0; } }
 .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--ev); box-shadow: 0 0 0 0 var(--ev); animation: pulse 1.6s infinite; }

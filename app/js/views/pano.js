@@ -100,8 +100,8 @@ function kazanc(M) {
   </section>`;
 }
 
-// Kartın kenarında dönen ışın: iç içe kısalan soluk çizgiler (kuyruk söner), en önde beyaz uç
-const KENAR = [...Array.from({ length: 10 }, (_, i) => [34 - i * 3, 0, '']), [5, 0, 'u'], [3.4, 0, 'u'], [1.8, 0, 'u']];
+// Kartın kenarında dönen ışın: iç içe kısalan soluk çizgiler (kuyruk söner); uca doğru aynı rengin parlak tonuna yumuşak geçer
+const KENAR = [...Array.from({ length: 16 }, (_, i) => [34 - i * 2, 0, '']), ...Array.from({ length: 10 }, (_, i) => [12 - i * 1.15, i * .08, 'u'])];
 const kenar = () => (motionOK() ? `<svg class="sk-isin" aria-hidden="true" style="--id:-${(Date.now() % 3000) / 1000}s">${KENAR.map(([l, g, c]) =>
   `<rect pathLength="100" class="${c}" style="--l:${l}px;--g:${g}px"/>`).join('')}</svg>` : '');
 

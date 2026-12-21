@@ -7,7 +7,7 @@ import { BAKIM_AY, BAKIM_KM, takvim, tkIkon } from '../takvim.js';
 import { HIZLAR, IL, TATIL, YEDEK, havaHazir, planla, yerKoord, yolHavasi, yolMesafesi } from '../yolculuk.js';
 
 import { openYerler } from '../gidis.js';
-import { surusGunleri } from '../ogrenme.js';
+import { karneGunleri } from '../ogrenme.js';
 import { aracDurum, aracGelis, bolumler, hizli, sahne, sahneGuncelle } from './sahne.js';
 
 let bolum = 'arac';                // Togg sekmesinin açık bölümü
@@ -378,13 +378,11 @@ function openYolculuk(M) {
 
 // Sürüş karnesi (gün gün sürüş, havaya göre beklenenle kıyas) + LPG'ye göre tasarruf kumbarası
 function karneCard(M) {
-  const O = M.ogrenme;
   const c = M.car, lpgTl = Number(c.lpg_tl) || 50.7, lpgL = Number(c.lpg_l100) || 10;
-  const parca = (O?.model ? surusGunleri(O.pr) : []).slice(-6);
+  const parca = karneGunleri(M.yollar, M.hava).slice(-6);
   const birim = M.toggAyBirim(M.mi) / (M.carEff || 0.87);                       // bataryaya giren 1 kWh'in ₺'si
   const kart = parca.map((p) => {
-    const bek = O.model.tahmin(p.T), ger = O.model.yolC(p);
-    return { p, puan: (bek / ger) * 100, tl: ((bek - ger) / 100) * p.km * birim };
+    return { p, puan: (p.bek / p.ger) * 100, tl: ((p.bek - p.ger) / 100) * p.km * birim };
   });
   const son = kart[kart.length - 1];
   // Kumbara: bu yıl LPG'li araca göre biriken (km kartıyla aynı hesap)
@@ -402,7 +400,7 @@ function karneCard(M) {
         <div class="kr-title">${son ? (son.puan >= 100 ? `Beklenenden <span style="color:var(--good)">%${num(son.puan - 100)}</span> verimli` : `Beklenenden <span style="color:var(--mid)">%${num(100 - son.puan)}</span> fazla`) : 'Sürüş bekleniyor'}</div></div>
       ${son ? `<span class="kr-pill" style="--pc:${son.puan >= 100 ? 'var(--good)' : 'var(--mid)'}">${son.tl >= 0 ? '+' : '−'}${num(Math.abs(son.tl))} ₺</span>` : ''}
     </div>
-    ${son ? `<p class="kr-not">Son sürüş: ${new Date(son.p.t2 * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })} · ${num(son.p.km)} km · ${num(son.p.T, 0)} °C<br>Beklenen ${num(O.model.tahmin(son.p.T), 1)} · gerçekleşen ${num(O.model.yolC(son.p), 1)} kWh/100 km</p>
+    ${son ? `<p class="kr-not">Son sürüş: ${new Date(son.p.t2 * 1000).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })} · ${num(son.p.km)} km · ${num(son.p.T, 0)} °C · ortalama ${num(son.p.hiz, 0)} km/s<br>Bu hava ve trafikte beklenen ${num(son.p.bek, 1)} · aracın ölçtüğü ${num(son.p.ger, 1)} kWh/100 km</p>
     ${(() => {
       const fark = kart.map((k) => k.puan - 100), ort = fark.reduce((t, x) => t + x, 0) / fark.length;
       const iyi = fark.filter((x) => x >= 0).length, enIyi = Math.max(...fark), enKotu = Math.min(...fark);

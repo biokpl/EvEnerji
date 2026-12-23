@@ -107,12 +107,14 @@ export function parcalar(sessions, { cap, eff, hedef, hava }) {
 // Beklenen = temel + sabit yük (ısıtma + elektronik, kW) × 100 / hız. Yük havaya, km başına payı trafik hızına bağlıdır:
 // 20 km/s'te 1 kW, 100 km'de 5 kWh eder. Temel, karnesi çıkarılan yolculuk DIŞINDAKİLERİN ortalamasıdır.
 // Her yolculuk tek başına değerlendirilir. Eskiden 30 km dolması beklenirdi: pil yüzdesinin yuvarlaması içindi, artık gerekmiyor.
+// EN_AZ_KM'den kısa yol hiç sayılmaz: soğuk araç ilk kilometrelerde kabini ve pili ısıtır, iyi sürülse de kötü görünür.
+const EN_AZ_KM = 5;
 const YUK0 = 0.5, YUK_C = 0.15;    // kW; kW/°C (KONFOR altındaki her derece)
 export function karneYollari(yollar, hava) {
   const y = [];
   for (const v of [...yollar].sort((a, b) => a.zaman - b.zaman)) {
     const h = hava[gunKey(v.zaman)], T = h ? ((new Date(v.zaman * 1000).getHours() < 13 ? h.sabah : h.aksam) ?? h.ort) : null;
-    if (!(v.km > 0 && v.dk > 0 && v.tuk > 0) || T == null) continue;
+    if (!(v.km >= EN_AZ_KM && v.dk > 0 && v.tuk > 0) || T == null) continue;
     y.push({ t: v.zaman, km: v.km, dk: v.dk, c: v.tuk, T, yuk: (YUK0 + YUK_C * Math.max(0, KONFOR - T)) * (100 / (v.km / (v.dk / 60))) });
   }
   const kmOf = (l) => l.reduce((t, o) => t + o.km, 0), ort = (l, f) => l.reduce((t, o) => t + o.km * f(o), 0) / kmOf(l);

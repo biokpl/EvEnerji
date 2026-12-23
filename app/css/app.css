@@ -1542,3 +1542,11 @@ details[open] > summary > svg:last-child { transform: rotate(180deg); }
 .kn-ozet > div:first-child span { font-size: 11.5px; color: var(--muted); }
 .kn-ozet > div + div { padding-left: 16px; border-left: 1px solid var(--line); font-size: 12.5px; font-weight: 600; line-height: 1.7; }
 .kn-ozet small { font-size: 11.5px; font-weight: 500; color: var(--muted); }
+
+/* Şarj kesintileri (şarj kaydı penceresi) */
+:root { --kes: #ffb454; } :root[data-theme="light"] { --kes: #a85507; }
+.kes { margin: 10px 0 12px; padding: 11px 13px; border-radius: 14px; background: color-mix(in srgb, var(--kes) 11%, transparent); border: 1px solid color-mix(in srgb, var(--kes) 32%, transparent); }
+.kes-b { display: flex; justify-content: space-between; align-items: baseline; color: var(--kes); font-size: 14px; } .kes-b span { font-size: 12.5px; font-weight: 700; }
+.kes-s { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 9px; font-variant-numeric: tabular-nums; } .kes-s b { font-size: 13.5px; }
+.kes-s small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; } .kes-s > span { font-weight: 800; font-size: 13.5px; white-space: nowrap; }
+.kes-n { color: var(--kes); font-weight: 700; }

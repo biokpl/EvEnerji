@@ -43,6 +43,7 @@ import requests
 
 from arac import AracTakip
 from fb import FB
+from kesinti import NEDEN, KesintiTakip, acilis, sure_yaz
 from meter import JOB_END_S, JOB_RUN_W, DeviceMeter, JobTracker, SessionTracker, day_key, dolu_mu, merge_months, next_wait
 from notify import Notifier
 from providers import Reading, make_provider
@@ -140,6 +141,8 @@ class Collector:
         self.state.setdefault("alerts", {})
         self.state.setdefault("hi_amp_since", {})
         self.state.setdefault("oto_kapat", {})      # cihaz -> {"zaman": ts}: iş bitince bu zamanda kapat
+        self.state.setdefault("kesinti", {})        # araç şarjında akım kesintileri (kesinti.py)
+        self.kesinti: dict[str, KesintiTakip] = {}
         self.lan_q: queue.Queue = queue.Queue()
         self.meta: dict = {}
         self.providers: dict = {}
@@ -337,6 +340,10 @@ class Collector:
                     self.fb.safe(self.fb.put, f"sessions/{did}/{sess['id']}", None)
                 elif ev == "bitti":
                     self.on_session_end(did, m, sess)
+                try:
+                    self.kesinti_bak(did, m, r, now)
+                except Exception as e:      # ölçümü asla durdurmasın
+                    log.warning("Kesinti kontrolü: %s", e)
             if did in self.jobs:
                 end_s = float(m.get("bitti_dk") or JOB_END_S / 60) * 60
                 ev, data = self.jobs[did].update(now, w, added, end_s)
@@ -348,6 +355,31 @@ class Collector:
             self.check_safety(did, m, r, now)
         if live_out:
             self.fb.safe(self.fb.patch, "live", live_out)
+
+    def kesinti_bak(self, did, m, r: Reading, now):
+        """Şarj sürerken akım kesildiyse kaydeder (sessions/{did}/{sid}/kesinti/{baş}) ve haber verir."""
+        k = self.kesinti.setdefault(did, KesintiTakip(self.state["kesinti"].setdefault(did, {})))
+        t = self.sessions[did]
+        ad = m.get("name", "Araç")
+        for ev, d in k.update(now, r.ok, r.on, r.w, r.v, t.active or t.st.get("son"), *acilis()):
+            if ev == "okunamiyor":
+                log.info("Şarj sürerken priz okunamıyor")
+                self.pool.submit(self.ntfy.send, f"{ad}: şarj prizine ulaşılamıyor",
+                                 f"{datetime.fromtimestamp(d['bas']):%H:%M}'den beri okunamıyor. Elektrik ya da Wi-Fi kesilmiş olabilir.",
+                                 tags="warning", priority=4, open_tab="togg", etiket=f"togg-kes-{did}")
+                continue
+            log.info("Şarj kesintisi: %s %s, %d sn, %s V", d["sid"], d["tur"], d["sn"], d["v"])
+            self.fb.safe(self.fb.patch, f"sessions/{did}/{d['sid']}/kesinti",
+                         {str(d["bas"]): {"sn": d["sn"], "tur": d["tur"], "v": d["v"]}})
+            # art arda kesintide en sık 5 dk'da bir bildirim; kayıt hepsine düşer
+            if now - (k.st.get("bildirim") or 0) < 300:
+                continue
+            k.st["bildirim"] = now
+            n = k.ozet(d["sid"])["n"]
+            self.pool.submit(self.ntfy.send, f"{ad}: şarj kesildi, yeniden başladı",
+                             f"{datetime.fromtimestamp(d['bas']):%H:%M:%S} – {datetime.fromtimestamp(d['bit']):%H:%M:%S} · "
+                             f"{sure_yaz(d['sn'])} akım gelmedi.\n{NEDEN[d['tur']]}" + (f"\nBu şarjda {n}. kesinti." if n > 1 else ""),
+                             tags="warning", priority=4, open_tab="togg", etiket=f"togg-kes-{did}")
 
     def on_session_start(self, did, m, s):
         log.info("Şarj başladı: %s", s["id"])
@@ -378,6 +410,13 @@ class Collector:
         self.arac.uyandir()
         h, mi = divmod(int(dur), 60)
         msg = f"{fmt_kwh(s['kwh'])} · {fmt_tl(s['tl'])} · {h} sa {mi} dk"
+        k = self.kesinti.get(did)
+        o = k.ozet(s["id"]) if k else {"n": 0}
+        if o["n"]:
+            msg += f"\nŞarj sırasında {o['n']} kesinti oldu, toplam {sure_yaz(o['sn'])}."
+        if not s.get("full"):
+            canli = self.live.get(did)
+            msg += "\nPriz kapalı." if canli and canli.on is False else "\nAraç dolmadı. Fişi sen çekmediysen şarj kesilmiş."
         if self.winder.get("online") and self.winder.get("state") == "acik":
             msg += "\nKablo açıkta: uygulamadan sarabilirsin."
         if m.get("bitti_bildirim", True):

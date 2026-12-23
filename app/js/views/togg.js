@@ -31,7 +31,20 @@ function yilModeli(M, yil) {
   return Y;
 }
 
+// Şarj sürerken akımın kesildiği anlar (Pi yazar): sessions/{cihaz}/{sid}/kesinti/{başlangıç} = {sn, tur, v}
+const KES_NEDEN = { akim: 'Araca akım gitmedi', priz: 'Priz kapanmıştı', okunamadi: 'Prize ulaşılamadı (elektrik ya da Wi-Fi)', elektrik: 'Evde elektrik kesintisi' };
+const kesintiler = (s) => Object.entries(s.kesinti || {}).map(([k, v]) => ({ t: Number(k), ...v })).filter((k) => k.sn > 0).sort((a, b) => a.t - b.t);
+const kesSure = (sn) => (sn < 90 ? `${Math.round(sn)} sn` : dur(sn / 60));
+const hms = (t) => new Date(t * 1000).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+function kesintiHtml(s) {
+  const L = kesintiler(s);
+  if (!L.length) return '';
+  return `<div class="kes"><div class="kes-b"><b>${L.length} kesinti</b><span>toplam ${kesSure(L.reduce((t, k) => t + k.sn, 0))}</span></div>
+    ${L.map((k) => `<div class="kes-s"><div><b>${hms(k.t)} – ${hms(k.t + k.sn)}</b><small>${KES_NEDEN[k.tur] || 'Akım gelmedi'}${k.v ? ` · priz ${num(k.v)} V` : ''}</small></div><span>${kesSure(k.sn)}</span></div>`).join('')}</div>`;
+}
+
 function sessItem(M, s) {
+  const kes = kesintiler(s).length;
   const d = new Date(s.start * 1000);
   const live = !!(M.activeSession && M.activeSession.id === s.id);   // canlı veriye göre (Pi'nin bitiş kaydını beklemez)
   const cost = M.sarjTl(s);
@@ -40,7 +53,7 @@ function sessItem(M, s) {
     <div class="sess-date"><b>${d.getDate()}</b><span>${AY_K[d.getMonth()]}</span></div>
     <div class="sess-main">
       <div class="t">${live ? 'Şarj sürüyor' : `${GUN_K[d.getDay()]} ${hm(s.start)}${s.end ? ' – ' + hm(s.end) : ''}`}</div>
-      <div class="s">${live ? `Başlangıç ${hm(s.start)}` : s.end || s.minutes ? dur(s.minutes ?? ((s.end - s.start) / 60)) : 'Bitti · kaydediliyor'}${s.socStart != null ? ` · ${s.socAuto ? '≈' : ''}%${num(s.socStart)}→${s.socEnd != null || s.full ? '' : '≈'}%${num(s.socEnd ?? s.socEst)}` : ''}${s.per100 ? ` · ${num(s.per100, 1)} kWh/100 km` : ''}${s.odo ? ` · ${num(s.odo)} km` : ''}</div>
+      <div class="s">${live ? `Başlangıç ${hm(s.start)}` : s.end || s.minutes ? dur(s.minutes ?? ((s.end - s.start) / 60)) : 'Bitti · kaydediliyor'}${s.socStart != null ? ` · ${s.socAuto ? '≈' : ''}%${num(s.socStart)}→${s.socEnd != null || s.full ? '' : '≈'}%${num(s.socEnd ?? s.socEst)}` : ''}${s.per100 ? ` · ${num(s.per100, 1)} kWh/100 km` : ''}${s.odo ? ` · ${num(s.odo)} km` : ''}${kes ? ` · <span class="kes-n">${kes} kesinti</span>` : ''}</div>
     </div>
     <div class="sess-amt"><b>${tl(cost, 0)}</b>${num(s.kwh, 1)} kWh</div>
   </button>`;
@@ -124,6 +137,7 @@ function openSession(M, s, app) {
       <div><b>${num(sktt, 0)}</b><span>son kaynakta ₺</span></div>
     </div>
     ${s.socStart != null ? `<p class="chart-note" style="margin:4px 0 6px">${s.socAuto ? '≈ ' : ''}%${num(s.socStart)} → ${s.socAuto ? `<b>%${num(s.socEnd)}</b> (Araç Doldu · Başlangıç Hesaplandı)` : s.socEnd != null ? `<b>%${num(s.socEnd)}</b>` : (s.full ? `%${num(s.socEst)} (Araç Doldu)` : `≈ %${num(s.socEst)} (Tahmin)`)}${s.km >= 1 ? ` · ${s.kmTahmini ? '≈ ' : ''}+${num(s.km)} km Menzil` : ''}${sEff ? ` · Bu Şarjda Verim %${num(sEff * 100)}` : ''}</p>` : ''}
+    ${kesintiHtml(s)}
     <div class="field">
       <div><label for="odo">Kilometre sayacı</label><small>Araçtan kendiliğinden gelir.</small></div>
       <input class="input num" id="odo" inputmode="numeric" placeholder="km" value="${s.odo ?? ''}">

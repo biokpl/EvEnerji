@@ -70,6 +70,7 @@ export function buildDemo(now = new Date()) {
         s.target_kwh = need;
         active = s;
       }
+      if (dayStart % 3 === 0 || s.active) s.kesinti = { [s.start + 1800]: { sn: 14, tur: 'akim', v: 221.4 }, [s.start + 4200]: { sn: 676, tur: 'elektrik', v: null } };
       sessions.togg[id] = s;
     }
   }

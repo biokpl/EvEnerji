@@ -105,30 +105,21 @@ export function parcalar(sessions, { cap, eff, hedef, hava }) {
 // Sürüş karnesi: aracın KENDİ yolculuk ölçümü (km, süre, kWh/100 km) kullanılır. Pil yüzdesi farkı kullanılmaz:
 // kısa yolda %1'lik yuvarlama, dolu pilin ilk yüzdeleri ve park kaybı sürüşe yazılıyordu (21 Aralık: 23,1 yerine 26,9).
 // Beklenen = temel + sabit yük (ısıtma + elektronik, kW) × 100 / hız. Yük havaya, km başına payı trafik hızına bağlıdır:
-// 20 km/s'te 1 kW, 100 km'de 5 kWh eder. Temel, karnesi çıkarılan gün DIŞINDAKİ yolculukların ortalamasıdır.
-// Gün enAz km'yi bulmazsa sonraki güne eklenir; son gün kısaysa beklenir.
+// 20 km/s'te 1 kW, 100 km'de 5 kWh eder. Temel, karnesi çıkarılan yolculuk DIŞINDAKİLERİN ortalamasıdır.
+// Her yolculuk tek başına değerlendirilir. Eskiden 30 km dolması beklenirdi: pil yüzdesinin yuvarlaması içindi, artık gerekmiyor.
 const YUK0 = 0.5, YUK_C = 0.15;    // kW; kW/°C (KONFOR altındaki her derece)
-export function karneGunleri(yollar, hava, enAz = 30) {
+export function karneYollari(yollar, hava) {
   const y = [];
   for (const v of [...yollar].sort((a, b) => a.zaman - b.zaman)) {
     const h = hava[gunKey(v.zaman)], T = h ? ((new Date(v.zaman * 1000).getHours() < 13 ? h.sabah : h.aksam) ?? h.ort) : null;
     if (!(v.km > 0 && v.dk > 0 && v.tuk > 0) || T == null) continue;
     y.push({ t: v.zaman, km: v.km, dk: v.dk, c: v.tuk, T, yuk: (YUK0 + YUK_C * Math.max(0, KONFOR - T)) * (100 / (v.km / (v.dk / 60))) });
   }
-  const gruplar = [];
-  let g = [];
   const kmOf = (l) => l.reduce((t, o) => t + o.km, 0), ort = (l, f) => l.reduce((t, o) => t + o.km * f(o), 0) / kmOf(l);
-  for (const o of y) {
-    if (g.length && kmOf(g) >= enAz && gunKey(g.at(-1).t) !== gunKey(o.t)) { gruplar.push(g); g = []; }
-    g.push(o);
-  }
-  if (kmOf(g) >= enAz) gruplar.push(g);
-  return gruplar.map((l) => {
-    const diger = y.filter((o) => !l.includes(o));
+  return y.map((o) => {
+    const diger = y.filter((x) => x !== o);
     if (kmOf(diger) < 60) return null;                               // karşılaştıracak yol yok
-    const km = kmOf(l);
-    return { t2: l.at(-1).t, km, T: ort(l, (o) => o.T), hiz: km / (l.reduce((t, o) => t + o.dk, 0) / 60),
-      ger: ort(l, (o) => o.c), bek: ort(diger, (o) => o.c - o.yuk) + ort(l, (o) => o.yuk) };
+    return { t2: o.t, km: o.km, T: o.T, hiz: o.km / (o.dk / 60), ger: o.c, bek: ort(diger, (x) => x.c - x.yuk) + o.yuk };
   }).filter(Boolean);
 }
 

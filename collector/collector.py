@@ -144,6 +144,7 @@ class Collector:
         self.state.setdefault("kesinti", {})        # araç şarjında akım kesintileri (kesinti.py)
         self.kesinti: dict[str, KesintiTakip] = {}
         self.lan_q: queue.Queue = queue.Queue()
+        self.saat_kilit, self.saat_durum, self.saat_fb = threading.Lock(), (0.0, {}), None
         self.meta: dict = {}
         self.providers: dict = {}
         # sağlayıcılar arası ortak nesneler; save_cfg: yenilenen eWeLink jetonunu config.json'a yazar
@@ -495,6 +496,9 @@ class Collector:
         if not self.cfg.get("lan_token"):
             self.cfg["lan_token"] = secrets.token_urlsafe(18)
             self.save_cfg()
+        if not self.cfg.get("saat_anahtar"):
+            self.cfg["saat_anahtar"] = secrets.token_urlsafe(32)       # saatteki sarıcı kartı; yalnız indir/topla/dur
+            self.save_cfg()
         token = self.cfg["lan_token"]
         topla = self
 
@@ -518,6 +522,24 @@ class Collector:
                 self.end_headers()
                 self.wfile.write(govde)
 
+            def do_POST(self):
+                """/saat: saatteki sarıcı kartı; gövde imzalı komut {device, action, ts, nonce, sig}."""
+                self.connection.settimeout(6)
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                    if self.path != "/saat" or not 0 < n <= 1000:
+                        raise ValueError
+                    c = json.loads(self.rfile.read(n))
+                except (ValueError, OSError):
+                    self.send_response(404); self.end_headers(); return
+                kod, sonuc = topla.saat_istegi(c)
+                govde = json.dumps(sonuc, ensure_ascii=False).encode()
+                self.send_response(kod)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(govde)))
+                self.end_headers()
+                self.wfile.write(govde)
+
         srv = ThreadingHTTPServer(("0.0.0.0", int(self.cfg.get("lan_port", LAN_PORT))), H)
         threading.Thread(target=srv.serve_forever, daemon=True, name="lan").start()
         log.info("Ev ağı aç kapısı: port %s", srv.server_port)
@@ -530,6 +552,34 @@ class Collector:
             self.fb.safe(self.fb.patch, "settings/lan", {"ac_url": f"http://{ip}:{srv.server_port}/ac/{{cihaz}}?k={token}"})
         except OSError as e:
             log.warning("Pi ev ağı adresi bulunamadı: %s", e)
+
+    def saat_istegi(self, c) -> tuple[int, dict]:
+        """Saatteki sarıcı kartı: durum | indir | topla | dur. Şarj kilidi ve priz kuralı execute() içinde."""
+        with self.komut_kilit:
+            gecerli = isinstance(c, dict) and self.verify(c, str(self.cfg.get("saat_anahtar") or "").encode() or b"-")
+        if not gecerli or c["device"] != "sarici" or c["action"] not in ("durum", "indir", "topla", "dur"):
+            return 403, {"ok": False, "msg": "imza geçersiz"}
+        sonuc = {"ok": True}
+        try:
+            if c["action"] != "durum":
+                fb = FB.__new__(FB)                             # her isteğin kendi oturumu: Dur kimseyi beklemez
+                fb.root, fb.auth, fb.s = self.fb.root, self.fb.auth, requests.Session()
+                sonuc = {"ok": False, **self.execute("sarici", c["action"], fb)}
+                log.info("Saat komutu %s -> %s", c["action"], sonuc)
+                return 200, sonuc
+            with self.saat_kilit:                               # durum en sık 0,4 sn'de bir sorulur
+                if time.time() - self.saat_durum[0] > 0.4:
+                    if self.saat_fb is None:
+                        self.saat_fb = FB.__new__(FB)
+                        self.saat_fb.root, self.saat_fb.auth, self.saat_fb.s = self.fb.root, self.fb.auth, requests.Session()
+                    self.saat_durum = (time.time(), self.saat_fb.get("winder/state") or {})
+                w = self.saat_durum[1]
+            sarj = any(m.get("type") == "ev_sarj" and (lv := self.live.get(i)) and (lv.w or 0) > 50 for i, m in list(self.meta.items()))
+            return 200, {**sonuc, **{k: w.get(k) for k in ("state", "mm", "inis", "bilinir", "hata")},
+                         "online": bool(w.get("online") and time.time() - (w.get("ts") or 0) < 100), "sarj": sarj}
+        except Exception as e:
+            log.warning("Saat isteği: %s", self.fb.redact(e) if hasattr(self.fb, "redact") else e)
+            return 502, {"ok": False, "msg": "internet yok"}
 
     def lan_isle(self):
         while not self.lan_q.empty():
@@ -633,14 +683,15 @@ class Collector:
                            tags="warning", priority=4, open_tab="pano")
 
     # ------------------------------------------------------------ komutlar
-    def verify(self, c: dict) -> bool:
-        if not self.secret:
+    def verify(self, c: dict, anahtar: bytes | None = None) -> bool:
+        anahtar = anahtar or self.secret
+        if not anahtar:
             return False
         try:
             ts = int(c["ts"])
             nonce = str(c["nonce"])
             msg = f"{c['device']}|{c['action']}|{ts}|{nonce}".encode()
-            ok = hmac.compare_digest(hmac.new(self.secret, msg, hashlib.sha256).hexdigest(),
+            ok = hmac.compare_digest(hmac.new(anahtar, msg, hashlib.sha256).hexdigest(),
                                      str(c["sig"]))
         except (KeyError, ValueError, TypeError):
             return False

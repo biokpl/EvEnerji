@@ -32,6 +32,18 @@
       }
     },
 
+    "saat": {
+      "$k": {
+        ".read": "root.child('saat_yetki').child($k).val() === true",
+        "istek": {
+          ".write": "root.child('saat_yetki').child($k).val() === true && newData.exists()",
+          ".validate": "newData.hasChildren(['device', 'action', 'ts', 'nonce', 'sig'])",
+          "ts": { ".validate": "newData.isNumber()" },
+          "$x": { ".validate": "$x.matches(/^(device|action|nonce|sig)$/) && newData.isString() && newData.val().length <= 64" }
+        }
+      }
+    },
+
     "command_results": { "$cid": { ".write": "auth != null && auth.uid === 'H877KbSNOTe6Sw3Kxd7KQFHcHv12' && !newData.exists()" } },
     "discovered": { "$id": { ".write": "auth != null && auth.uid === 'H877KbSNOTe6Sw3Kxd7KQFHcHv12' && !newData.exists()" } }
   }

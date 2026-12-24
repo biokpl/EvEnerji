@@ -73,6 +73,26 @@ def test_eski_haber_cevrimdisi():
     assert c.saat_istegi(sign("sarici", "durum", K))[1]["online"] is False
 
 
+def test_internet_yolu():
+    c, _ = kur()
+    s = sign("sarici", "topla", K)
+    c.saat_internet_istegi(s, c.fb, "kutu")
+    assert c.fb.data["winder"]["cmd"]["c"] == "topla" and c.fb.data["saat"]["kutu"]["cevap"]["nonce"] == s["nonce"] and c.saat_kira > time.time()
+
+
+def test_internet_eski_ve_sahte_istek_islemez():
+    c, _ = kur(); gercek = time.time
+    s = sign("sarici", "topla", K)
+    try:
+        C.time.time = lambda: gercek() + 20                 # Pi 20 sn sonra yeniden açıldı: eski komut akışta duruyor
+        c.saat_internet_istegi(s, c.fb, "kutu")
+    finally:
+        C.time.time = gercek
+    for x in (sign("sarici", "topla", b"x"), sign("pi", "kapat", K), {}, {"ts": "a"}):
+        c.saat_internet_istegi(x, c.fb, "kutu")
+    assert "cmd" not in c.fb.data["winder"] and "saat" not in c.fb.data and c.saat_kira == 0
+
+
 if __name__ == "__main__":
     import sys
     hata = 0

@@ -65,6 +65,7 @@ WINDER_CMDS = {"indir", "topla", "dur", "asagi", "yukari", "inis", "burasi_park"
                "catal", "catal_tur", "catal_orta", "catal_yon", "catal_bas", "catal_tur0", "catal_son", "catal_ilk", "catal_kay", "catal_kol", "makara_bos"}   # 72 sarım yardımcısı (yalnız servo, makara dönmez)
 WINDER_MOVES = {"indir", "topla", "asagi", "yukari", "sarim_gevset", "sarim_sar"}
 OTO_KAPAT_W = 40          # iş bittikten sonra bu gücün altındaysa priz kapatılabilir (Bambu bekleme ~15 W)
+SAAT_ISTEK_S = 15         # saatten internetle gelen istek en çok bu kadar eski olabilir
 LAN_PORT = 8099           # ev ağı "prizi aç" kapısı (yalnız açar, asla kapatmaz)
 
 
@@ -145,6 +146,7 @@ class Collector:
         self.kesinti: dict[str, KesintiTakip] = {}
         self.lan_q: queue.Queue = queue.Queue()
         self.saat_kilit, self.saat_durum, self.saat_fb = threading.Lock(), (0.0, {}), None
+        self.saat_kira, self.saat_uyan = 0.0, threading.Event()
         self.meta: dict = {}
         self.providers: dict = {}
         # sağlayıcılar arası ortak nesneler; save_cfg: yenilenen eWeLink jetonunu config.json'a yazar
@@ -499,6 +501,11 @@ class Collector:
         if not self.cfg.get("saat_anahtar"):
             self.cfg["saat_anahtar"] = secrets.token_urlsafe(32)       # saatteki sarıcı kartı; yalnız indir/topla/dur
             self.save_cfg()
+        if not self.cfg.get("saat_kutu"):
+            self.cfg["saat_kutu"] = secrets.token_urlsafe(32)
+            self.save_cfg()
+        for f in (self.saat_dinle, self.saat_yansit):
+            threading.Thread(target=f, args=(self.cfg["saat_kutu"],), daemon=True, name=f.__name__).start()
         token = self.cfg["lan_token"]
         topla = self
 
@@ -567,19 +574,81 @@ class Collector:
                 sonuc = {"ok": False, **self.execute("sarici", c["action"], fb)}
                 log.info("Saat komutu %s -> %s", c["action"], sonuc)
                 return 200, sonuc
-            with self.saat_kilit:                               # durum en sık 0,4 sn'de bir sorulur
-                if time.time() - self.saat_durum[0] > 0.4:
-                    if self.saat_fb is None:
-                        self.saat_fb = FB.__new__(FB)
-                        self.saat_fb.root, self.saat_fb.auth, self.saat_fb.s = self.fb.root, self.fb.auth, requests.Session()
-                    self.saat_durum = (time.time(), self.saat_fb.get("winder/state") or {})
-                w = self.saat_durum[1]
-            sarj = any(m.get("type") == "ev_sarj" and (lv := self.live.get(i)) and (lv.w or 0) > 50 for i, m in list(self.meta.items()))
-            return 200, {**sonuc, **{k: w.get(k) for k in ("state", "mm", "inis", "bilinir", "hata")},
-                         "online": bool(w.get("online") and time.time() - (w.get("ts") or 0) < 100), "sarj": sarj}
+            return 200, self.saat_durumu()
         except Exception as e:
             log.warning("Saat isteği: %s", self.fb.redact(e) if hasattr(self.fb, "redact") else e)
             return 502, {"ok": False, "msg": "internet yok"}
+
+    def saat_durumu(self) -> dict:
+        with self.saat_kilit:                                   # veritabanı en sık 0,4 sn'de bir okunur
+            if time.time() - self.saat_durum[0] > 0.4:
+                if self.saat_fb is None:
+                    self.saat_fb = FB.__new__(FB)
+                    self.saat_fb.root, self.saat_fb.auth, self.saat_fb.s = self.fb.root, self.fb.auth, requests.Session()
+                self.saat_durum = (time.time(), self.saat_fb.get("winder/state") or {})
+            w = self.saat_durum[1]
+        sarj = any(m.get("type") == "ev_sarj" and (lv := self.live.get(i)) and (lv.w or 0) > 50 for i, m in list(self.meta.items()))
+        return {"ok": True, **{k: w.get(k) for k in ("state", "mm", "inis", "bilinir", "hata")},
+                "online": bool(w.get("online") and time.time() - (w.get("ts") or 0) < 100), "sarj": sarj}
+
+    # ---- saatin internet yolu (telefon mobil verideyken): saat/<kutu>/{istek, cevap, durum}
+    # Kutu adı gizli ve rastgele; kural yalnız saat_yetki/<kutu> varsa okuma/yazma verir. İptal: o kaydı sil.
+    def saat_internet_istegi(self, c, fb, kutu: str) -> None:
+        try:
+            if abs(time.time() * 1000 - float(c["ts"])) > SAAT_ISTEK_S * 1000:      # Pi yeniden açılınca eski komut çalışmasın
+                return
+        except (KeyError, TypeError, ValueError):
+            return
+        kod, sonuc = self.saat_istegi(c)
+        if kod == 403:
+            return
+        self.saat_kira = time.time() + 30                       # bu süre boyunca durum saate yansıtılır
+        self.saat_uyan.set()
+        if c["action"] != "durum":
+            fb.put(f"saat/{kutu}/cevap", {"nonce": c["nonce"], "ok": bool(sonuc.get("ok")), "msg": sonuc.get("msg", "")})
+
+    def saat_dinle(self, kutu: str):
+        fb = FB.__new__(FB)
+        fb.root, fb.auth, fb.s = self.fb.root, self.fb.auth, requests.Session()
+        while self.running:
+            try:
+                fb.put(f"saat_yetki/{kutu}", True)
+                with requests.get(fb._u(f"saat/{kutu}/istek"), params=fb.auth, headers={"Accept": "text/event-stream"},
+                                  stream=True, timeout=(10, 60)) as r:
+                    r.raise_for_status()
+                    olay = ""
+                    for satir in r.iter_lines(chunk_size=1, decode_unicode=True):
+                        if not self.running:
+                            return
+                        if satir.startswith("event:"):
+                            olay = satir[6:].strip()
+                            if olay in ("cancel", "auth_revoked"):
+                                break
+                        elif satir.startswith("data:") and olay == "put":
+                            d = json.loads(satir[5:]) or {}
+                            if d.get("path") == "/" and isinstance(d.get("data"), dict):
+                                self.saat_internet_istegi(d["data"], fb, kutu)
+            except Exception as e:
+                log.warning("Saat akışı koptu: %s", self.fb.redact(e).replace(kutu, "***"))
+            time.sleep(2)
+
+    def saat_yansit(self, kutu: str):
+        """Saat bakarken (30 sn'lik kira) sarıcının durumunu saatin kutusuna yazar."""
+        fb = FB.__new__(FB)
+        fb.root, fb.auth, fb.s = self.fb.root, self.fb.auth, requests.Session()
+        while self.running:
+            if time.time() > self.saat_kira:
+                self.saat_uyan.wait(30)
+                self.saat_uyan.clear()
+                continue
+            bekle = 1.5
+            try:
+                d = self.saat_durumu()
+                fb.put(f"saat/{kutu}/durum", {**d, "an": int(time.time() * 1000)})
+                bekle = 0.4 if d["state"] in ("sariyor", "aciliyor") else 1.0
+            except Exception as e:
+                log.warning("Saat durumu yazılamadı: %s", self.fb.redact(e).replace(kutu, "***"))
+            time.sleep(bekle)
 
     def lan_isle(self):
         while not self.lan_q.empty():

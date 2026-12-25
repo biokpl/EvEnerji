@@ -1,5 +1,24 @@
 // Çevrimdışı önbellek (yalnız uygulama dosyaları; Firebase verisi önbelleğe alınmaz).
-const CACHE = 'evenerji-v18.32';
+const CACHE = 'evenerji-v18.33';
+// Sürümden bağımsız dosyalar (yazı tipi, Google giriş kütüphanesi): güncellemede silinmez.
+// Eskiden sürümle birlikte gidiyor, sonraki açılış bunlar internetten yeniden inene dek bekliyordu.
+const SABIT = 'evenerji-sabit-1';
+const YAZI = 'https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap';   // index.html ile aynı
+const GIRIS = ['app', 'auth'].map((a) => `https://www.gstatic.com/firebasejs/10.12.2/firebase-${a}.js`);   // js/auth.js ile aynı
+const sabitMi = (u) => FONTS.test(u.hostname) || (u.hostname === 'www.gstatic.com' && u.pathname.startsWith('/firebasejs/'));
+async function sabitHazirla() {
+  const c = await caches.open(SABIT);
+  for (const ad of await caches.keys()) {                     // telefonda zaten varsa taşı, yeniden indirme
+    if (ad === SABIT) continue;
+    const eski = await caches.open(ad);
+    for (const r of await eski.keys()) if (sabitMi(new URL(r.url)) && !(await c.match(r))) await c.put(r, await eski.match(r));
+  }
+  const al = async (u) => { const r = await fetch(u); if (r.ok) await c.put(u, r.clone()); return r; };
+  await Promise.all(GIRIS.map(async (u) => (await c.match(u)) || al(u)));
+  const css = await (await al(YAZI)).text();
+  const latin = [...css.matchAll(/\/\* latin(?:-ext)? \*\/[^}]*?url\((https:[^)]+)\)/g)].map((m) => m[1]);
+  await Promise.all([...new Set(latin)].map(async (u) => (await c.match(u)) || al(u)));
+}
 const ASSETS = [
   './', './index.html', './manifest.json', './css/app.css', './vendor/echarts.min.js',
   './js/tema.js', './js/app.js', './js/data.js', './js/demo.js', './js/model.js', './js/ogrenme.js', './js/push.js', './js/takvim.js', './js/yolculuk.js', './js/gidis.js', './js/mesafe.js', './js/tariff.js', './js/ui.js', './js/charts.js', './js/keypad.js', './js/auth.js',
@@ -10,10 +29,10 @@ const ASSETS = [
 self.addEventListener('install', (e) => {
   // cache: 'reload' → tarayıcının HTTP önbelleğindeki eski kopya değil, sunucudaki yeni dosya iner
   // (yoksa yeni sürüm kurulurken bazı dosyalar 10 dk'lık GitHub önbelleğinden eski gelip sürümler karışıyordu)
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))).then(() => sabitHazirla().catch(() => {})).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SABIT).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 // Seyrek değişen dosyalar (resim, ikon, grafik kütüphanesi, yazı tipi): önce önbellekten anında ver,
 // arkada sessizce tazele. Kod dosyaları aşağıda her açılışta sunucuya doğrulatılır.
@@ -22,7 +41,7 @@ const FONTS = /^fonts\.(googleapis|gstatic)\.com$/;
 
 function cacheFirst(e) {
   const fresh = fetch(e.request).then((res) => {
-    if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
+    if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(sabitMi(new URL(e.request.url)) ? SABIT : CACHE).then((c) => c.put(e.request, copy)); }
     return res;
   });
   e.waitUntil(fresh.then(() => {}, () => {}));

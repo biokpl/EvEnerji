@@ -263,7 +263,7 @@ export function build(raw, opts = {}) {
   const per100Km = sonKm;
   // Öğrenen tüketim: sıcaklığa göre (ogrenme.js). Bugünün sıcaklığı için öğrenilen değer varsa o kullanılır.
   const hava = raw.hava || {};
-  const yedekTuk = per100Bat ?? (Number(car.tuketim_kwh_100) || 19);
+  const yedekTuk = per100Bat ?? (arac?.ort > 5 ? arac.ort : Number(car.tuketim_kwh_100) || 19);   // ölçüm yoksa aracın kendi ortalaması
   const ogrOpt = { cap, eff: car.eff, hedef: Number(car.hedef_yuzde) || 100, hava, yedek: yedekTuk };
   const hb = hava[today];
   const bugunT = hb ? ((hb.sabah ?? hb.ort) + (hb.aksam ?? hb.ort)) / 2 : null;   // iş yolu saatlerinin ortalaması
@@ -394,7 +394,11 @@ export function build(raw, opts = {}) {
       a.added = Math.max(0, a.socNow - a.socStart);
       const kayit = sessions.find((s) => s.sid === a.id);
       if (kayit) { kayit.socEst = a.socNow; kayit.socGercek = a.socGercek; }
-      a.menzil = menzilOf(a.socNow);
+      // Kartta menzil ve eklenen km de araç ekranıyla aynı
+      const kmPuan = a.socGercek && arac.menzil > 30 && arac.soc > 5 ? arac.menzil / arac.soc : null;
+      a.menzil = kmPuan ? arac.menzil : menzilOf(a.socNow);
+      a.menzilGercek = !!kmPuan;
+      if (kmPuan) { a.km = a.added * kmPuan; a.kmTahmini = false; }
       a.target = Math.max(a.socNow, Number(car.hedef_yuzde) || 100);
       const remainWall = ((a.target - a.socNow) / 100) * cap / car.eff;   // duvardan çekilecek kWh
       a.etaMin = w > 300 ? (remainWall / (w / 1000)) * 60 : null;
@@ -412,7 +416,7 @@ export function build(raw, opts = {}) {
       ? { soc: activeSession.socNow, w: activeSession.kopuk ? 0 : (activeSession.dev.live?.w || 0), hedef: Number(car.hedef_yuzde) || 100,
           odo: sirali.find((x) => x.sid === activeSession.id)?.odo || null }
       : null);
-  if (aracSimdi && activeSession?.socNow != null) activeSession.menzil = aracSimdi.menzil;   // tek menzil: her yerde aynı
+  if (aracSimdi && activeSession?.socNow != null && !activeSession.menzilGercek) activeSession.menzil = aracSimdi.menzil;
   if (aracSimdi) aracSimdi.ayKm = ayKm(ogrSira, aracSimdi.odo, ogrenme.kmM);
   // Yolculuklar (Pi, araçtan): yeniden eskiye; tl: o yolun evde şarjla bedeli uygulamada hesaplanır
   // var/cik/sur_tuk: Pi'nin okumalardan ayırdığı gerçek varış, yola çıkış ve yalnız yolda tüketim (araç uzun süre park hâlinde açık kaldıysa)
@@ -424,7 +428,9 @@ export function build(raw, opts = {}) {
     && !disSarj.some((d) => Math.abs(d.start - o.ts / 1000) < 12 * 3600))
     .map((o) => ({ ts: o.ts, odo: o.odo, soc: o.soc, bas: o.dc_bas, kwh: o.dc_kwh ?? null }))
     .sort((a, b) => b.ts - a.ts);
-  if (aracSimdi && aracTaze && (aracKullan || aracSimdi.sarjda)) {
+  // Şarj az önce bittiyse Pi yeni okuyana kadar aracın şarj sırasındaki son verisi geçerlidir
+  const sonSarj = sessions[0], aracYeni = !!arac && !!sonSarj && arac.zaman > sonSarj.start && Date.now() / 1000 - arac.zaman < 1200;
+  if (aracSimdi && aracTaze && (aracKullan || aracSimdi.sarjda || aracYeni)) {
     aracSimdi.gercek = arac;
     if (!aracSimdi.sarjda) aracSimdi.soc = arac.soc;
     aracSimdi.odo = Math.round(arac.odo);

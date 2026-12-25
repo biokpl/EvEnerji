@@ -187,6 +187,29 @@ def test_ince_ayar_prize_dokunmaz():
     assert plug.on is False
 
 
+def _bitis(son_soc, surdu=False, veri=True):
+    """Şarj bitişi: %88'den 21 kWh girdi (hesap 'doldu' der); aracın dediği geçerlidir."""
+    c = C.Collector.__new__(C.Collector)
+    c.fb, c.ntfy, c.kesinti, c.live, c.winder = FakeFB(), FakeNtfy(), {}, {}, {}
+    c.bitis_bekleyen = set() if surdu else {"a"}
+    c.fb.data = {"settings": {"car": {"battery_kwh": 89.6, "efficiency": 0.87, "hedef_yuzde": 100}, "soc": {"a": {"basla": 81}}}}
+    now = time.time()
+    c.arac = type("A", (), {"son": {"zaman": now + (5 if veri else -900), "soc": son_soc}})()
+    c.bitis_araca_sor("t", {"name": "Togg"}, {"id": "a", "start": now - 9000, "end": now - 60, "kwh": 21.0, "tl": 60.0}, 150, bekle=0.3, adim=0.1)
+    return c.ntfy.sent
+
+
+def test_doldu_bildirimi_aractan():
+    """24-25.12.2026: hesap 'Araç Doldu' dedi, araç %91 ve %99'daydı."""
+    s = _bitis(91)
+    assert len(s) == 1 and "bitti" in s[0][0] and "Pil %91" in s[0][1] and "dolmadı" in s[0][1], s
+    s = _bitis(100)
+    assert "Doldu" in s[0][0] and "Pil %100" in s[0][1], s
+    assert _bitis(91, surdu=True) == []                 # şarj sürdü: bitti denmez
+    s = _bitis(91, veri=False)                          # araç cevap vermedi: hesaba dönülür
+    assert "Doldu" in s[0][0] and "Pil" not in s[0][1], s
+
+
 if __name__ == "__main__":
     import sys
     fails = 0

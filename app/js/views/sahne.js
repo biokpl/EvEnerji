@@ -59,6 +59,8 @@ const ZEMIN = (() => {
   return `<div class="sh-zoom"><div class="sh-yer"></div>${serit('yakin', tanim + doku + far + ust)}${serit('orta', doku + ust)}${serit('uzak', doku + ust)}</div>`;
 })();
 
+const ekranKm = (M) => { const A = M.aracSimdi, G = A?.gercek; return G?.menzil && (!A.sarjda || M.activeSession?.socGercek) ? `${num(G.menzil)}<small> km</small>` : '–'; };
+
 export function sahne(M) {
   const A = M.aracSimdi, G = A?.gercek, d = durumYaz(M), alt = A?.alt ?? 20;
   return `
@@ -79,7 +81,7 @@ export function sahne(M) {
     ${A ? `<div class="sh-cubuk" data-sh="led" style="--id:${ledEvre()}">${ledler(A.soc, alt)}</div>
     <div class="sh-alt">
       <div><b><span data-sh="menzil">${num(A.menzil)}</span><small> km</small></b><span>gerçekçi menzil</span></div>
-      <div><b>${G?.menzil && (!A.sarjda || aracOnline(G)) ? `${num(G.menzil)}<small> km</small>` : '–'}</b><span>araç ekranı</span></div>
+      <div><b data-sh="ekran">${ekranKm(M)}</b><span>araç ekranı</span></div>
       <div><b>${A.odo ? `${num(A.odo)}<small> km</small>` : '–'}</b><span>toplam</span></div>
     </div>${menzilNot(M)}` : ''}
   </section>`;
@@ -163,6 +165,7 @@ export function sahneGuncelle(el, M) {
     const st = k.querySelector('.sh-saat'); if (d.saat) { if (st) st.lastChild.textContent = d.saat; } else st?.remove();
   }
   yaz('soc', num(A.soc)); yaz('menzil', num(A.menzil));
+  const ek = k.querySelector('[data-sh="ekran"]'), ekm = ekranKm(M); if (ek && ek.innerHTML !== ekm) ek.innerHTML = ekm;
   // Yeni LED yanınca hepsi birlikte yenilenir; tek tek eklenen LED dalganın evresinden kopuyordu
   const c = k.querySelector('.sh-cubuk'), n = Array.from({ length: DILIM }, (_, i) => ((i + 0.5) / DILIM) * 100 <= A.soc).filter(Boolean).length;
   if (c && c.querySelectorAll('i.y').length !== n) { c.style.setProperty('--id', ledEvre()); c.innerHTML = ledler(A.soc, A.alt ?? 20); }

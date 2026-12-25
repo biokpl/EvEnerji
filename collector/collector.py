@@ -162,6 +162,7 @@ class Collector:
         self.live_ts: dict[str, float] = {}
         self.used_nonces: dict[str, float] = {}
         # ayrı bağlantı: kendi iş parçacığında çalışır
+        self.bitis_bekleyen: set[str] = set()      # bildirimi aracın yüzdesini bekleyen şarjlar
         self.arac = AracTakip(FB(self.cfg["firebase_url"], self.cfg.get("base_path", ""), self.cfg.get("firebase_secret", "")),
                               self.ntfy)
         self.t_flush = self.t_meta = self.t_cmd = self.t_disc = 0.0
@@ -337,6 +338,7 @@ class Collector:
                     self.fb.safe(self.fb.patch, f"sessions/{did}/{sess['id']}",
                                  {"id": sess["id"], "start": sess["start"], "kwh": round(sess["kwh"], 3),
                                   "peak_w": sess["peak_w"], "active": True, "end": None, "full": None})
+                    self.bitis_bekleyen.discard(sess["id"])
                     self.arac.devam(sess["id"], self.fb)
                 elif ev == "iptal":
                     log.info("Çok kısa şarj sayılmadı (%.3f kWh): %s", sess["kwh"], sess["id"])
@@ -404,15 +406,53 @@ class Collector:
                   "tl_sktt": round(s["kwh"] * sktt, 2), "minutes": round(dur),
                   "avg_w": round(s["kwh"] * 60000 / dur) if dur > 0 else 0})
         s.pop("last_w", None)
+        arac_var = self.arac.taze()         # doldu mu, araç söyler; hesap yalnız araç verisi yokken
+        if not arac_var:
+            self.dolu_hesapla(s)
+        log.info("Şarj bitti: %s %.2f kWh%s", s["id"], s["kwh"], " (doldu)" if s.get("full") else "")
+        self.fb.safe(self.fb.patch, f"sessions/{did}/{s['id']}", s)   # patch: kullanıcının girdiği km/not silinmesin
+        self.arac.uyandir()
+        if arac_var:
+            self.bitis_bekleyen.add(s["id"])
+            threading.Thread(target=self.bitis_araca_sor, args=(did, m, dict(s), dur), daemon=True, name="bitis").start()
+        else:
+            self.bitis_bildir(did, m, s, dur)
+
+    def dolu_hesapla(self, s):
         if not s.get("full"):
             yuzde = self.fb.safe(self.fb.get, f"settings/soc/{s['id']}") or {}
             car = self.fb.safe(self.fb.get, "settings/car") or {}
             s["full"] = yuzde.get("bitis") is None and dolu_mu(yuzde.get("basla"), s["kwh"], car)
-        log.info("Şarj bitti: %s %.2f kWh%s", s["id"], s["kwh"], " (doldu)" if s["full"] else "")
-        self.fb.safe(self.fb.patch, f"sessions/{did}/{s['id']}", s)   # patch: kullanıcının girdiği km/not silinmesin
-        self.arac.uyandir()
+
+    def bitis_araca_sor(self, did, m, s, dur, bekle=180, adim=2):
+        """Bildirimden önce aracın şarj sonrası yüzdesini bekler (araç ≈ 1 dk'da buluta yazar)."""
+        try:
+            son_an, soc = time.time() + bekle, None
+            while soc is None and time.time() < son_an and s["id"] in self.bitis_bekleyen:
+                o = self.arac.son
+                if o and o["zaman"] >= s["end"]:
+                    soc = o["soc"]
+                else:
+                    time.sleep(adim)
+            if s["id"] not in self.bitis_bekleyen:
+                return                          # şarj bu arada sürdü: bitmedi
+            self.bitis_bekleyen.discard(s["id"])
+            if soc is None:
+                self.dolu_hesapla(s)
+                if s.get("full"):
+                    self.fb.safe(self.fb.patch, f"sessions/{did}/{s['id']}", {"full": True})
+            else:
+                car = self.fb.safe(self.fb.get, "settings/car") or {}
+                s["full"] = soc >= float(car.get("hedef_yuzde") or 100) - 0.5
+            self.bitis_bildir(did, m, s, dur, soc)
+        except Exception as e:
+            log.warning("Şarj bitiş bildirimi: %s", self.fb.redact(e))
+
+    def bitis_bildir(self, did, m, s, dur, soc=None):
         h, mi = divmod(int(dur), 60)
         msg = f"{fmt_kwh(s['kwh'])} · {fmt_tl(s['tl'])} · {h} sa {mi} dk"
+        if soc is not None:
+            msg = f"Pil %{soc:.0f} · {msg}"
         k = self.kesinti.get(did)
         o = k.ozet(s["id"]) if k else {"n": 0}
         if o["n"]:

@@ -16,7 +16,7 @@ function akis(M) {
     .reduce((a, d) => a + (Number(d.live?.w) || 0), 0);
   const sarj = M.evW > 50, soc = M.activeSession?.socNow ?? M.aracSimdi?.soc;
   return { v: M.home?.live?.v, home: M.homeW, priz, sarj,
-    togg: sarj ? wParts(M.evW).join(' ') : M.evKopuk ? 'Priz çevrimdışı' : M.aracSimdi ? `${num(M.aracSimdi.menzil)} km` : 'Boşta',
+    togg: sarj ? wParts(M.evW).join(' ') : M.evKopuk ? 'Priz çevrimdışı' : M.aracSimdi ? `${num(M.aracSimdi.gercek?.menzil || M.aracSimdi.menzil)} km` : 'Boşta',
     soc: soc != null ? `%${num(soc)}` : 'T10X' };
 }
 
@@ -115,7 +115,7 @@ export function chargeCard(M) {
   const known = s.socNow != null;
   // Yüzde biliniyorsa: tahmini şarj durumu ve hedefe kalan süre; hiç araç verisi yoksa yalnız bilgi
   const socLine = known
-    ? `<div class="soc-line"><b>${s.socGercek ? '' : '≈ '}%${num(s.socNow)}</b>${s.menzil ? `<span class="nw menz">· ${num(s.menzil)} km</span>` : ''}<span class="nw">${s.socNow >= s.target - 0.5 ? `Hedef %${num(s.target)} · Araç Doldu` : s.etaMin != null ? `Hedef %${num(s.target)} · ≈ ${dur(s.etaMin)} Kaldı` : `Hedef %${num(s.target)}`}</span></div>`
+    ? `<div class="soc-line"><b>${s.socGercek ? '' : '≈ '}%${num(s.socNow)}</b>${s.menzil ? `<span class="nw menz">· ${s.menzilGercek ? '' : '≈ '}${num(s.menzil)} km</span>` : ''}<span class="nw">${s.socNow >= s.target - 0.5 ? `Hedef %${num(s.target)} · Araç Doldu` : s.etaMin != null ? `Hedef %${num(s.target)} · ≈ ${dur(s.etaMin)} Kaldı` : `Hedef %${num(s.target)}`}</span></div>`
     : '<div class="soc-line"><span>Araç verisi bekleniyor</span></div>';
   // Akan ışık: kart 3 sn'de bir yeniden çizildiği için animasyonun evresi saate bağlanır, kesilmeden akar
   const full = known && s.socNow >= s.target - 0.5;

@@ -24,6 +24,8 @@ log = logging.getLogger("arac")
 ARALIK_S = 600          # olağan okuma sıklığı
 SARJ_S = 300            # şarj sürerken: karttaki yüzde araçla aynı kalsın
 SIK_S = 180             # şarj yeni başladı/bitti: araç verisini tazeleyene kadar
+YENIDEN_S = 60          # okuma internet yüzünden olmadıysa: 10 dk beklemeden yeniden dene (26.12.2026: kart %98'de kaldı, araç %99'du)
+YENIDEN_KEZ = 5         # arka arkaya bu kadar denemeden sonra olağan sıklığa dönülür
 BEKLE_S = 40 * 60       # bu süre içinde taze veri gelmezse eldeki son veriyle yetinilir
 TAZE_S = 3600           # Pi bu süre içinde okuyabildiyse veri güncel sayılır
 ESKI_S = 48 * 3600      # araç bundan uzun süredir veri göndermiyorsa güvenilmez
@@ -214,6 +216,7 @@ class AracTakip:
         self.t = istemci or Trumore()
         self.son: dict | None = None
         self.okundu = 0.0
+        self.hata_say = 0
         self.uyan = threading.Event()
         self.iz_dosya = os.path.join(os.path.dirname(os.path.abspath(__file__)), "arac_iz.json")
         try:
@@ -262,13 +265,19 @@ class AracTakip:
             return ARALIK_S
         except Gecici as e:
             log.info("Araç verisi alınamadı: %s", e)
-            return ARALIK_S
+            return self._yeniden()
         if o is None:
             log.info("Araç verisi eksik geldi")
             return ARALIK_S
         now = time.time()
         self.son, self.okundu = o, now
-        return self.isle(o, now)
+        bekle = self.isle(o, now)
+        self.hata_say = 0
+        return bekle
+
+    def _yeniden(self) -> int:
+        self.hata_say += 1
+        return YENIDEN_S if self.hata_say <= YENIDEN_KEZ else ARALIK_S
 
     def isle(self, o: dict, now: float) -> int:
         eski = self.fb.get("arac") or {}
@@ -336,7 +345,7 @@ class AracTakip:
                 bekle = self.tur()
             except Exception as e:
                 log.warning("Araç verisi işlenemedi: %s", self.fb.redact(e))
-                bekle = ARALIK_S
+                bekle = self._yeniden()
             if self.uyan.wait(bekle):
                 self.uyan.clear()
                 time.sleep(60)          # araç buluta yazsın

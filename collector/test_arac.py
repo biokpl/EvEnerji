@@ -162,6 +162,26 @@ def test_sarj_surerken_sik_okunur():
     assert bekle({"end": now - 7200}, {"basla": 88, "bitis": 95}) == ARALIK_S
 
 
+def test_internet_hatasinda_bir_dakikada_yeniden_denenir():
+    """26.12 00:18: tek zaman aşımı yüzünden kart 15 dk eski yüzdede kaldı."""
+    from arac import YENIDEN_KEZ, YENIDEN_S
+    from trumore import Gecici
+    class T:
+        dosya = __file__
+        def ham(s): raise Gecici("veri: ReadTimeout")
+    a = AracTakip(None, None, istemci=T())
+    assert [a.tur() for _ in range(YENIDEN_KEZ + 1)] == [YENIDEN_S] * YENIDEN_KEZ + [ARALIK_S]
+    import arac
+    eski = arac.ayikla, arac.temizle
+    try:
+        arac.ayikla, arac.temizle = (lambda h: h), (lambda o: o)
+        a.t.ham = lambda: {"soc": 99}
+        a.isle = lambda o, now: ARALIK_S
+        assert a.tur() == ARALIK_S and a.hata_say == 0
+    finally:
+        arac.ayikla, arac.temizle = eski
+
+
 if __name__ == "__main__":
     for ad, f in list(globals().items()):
         if ad.startswith("test_"):

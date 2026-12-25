@@ -22,6 +22,7 @@ from trumore import Gecici, GirisGerek, Trumore, ayikla
 log = logging.getLogger("arac")
 
 ARALIK_S = 600          # olağan okuma sıklığı
+SARJ_S = 300            # şarj sürerken: karttaki yüzde araçla aynı kalsın
 SIK_S = 180             # şarj yeni başladı/bitti: araç verisini tazeleyene kadar
 BEKLE_S = 40 * 60       # bu süre içinde taze veri gelmezse eldeki son veriyle yetinilir
 TAZE_S = 3600           # Pi bu süre içinde okuyabildiyse veri güncel sayılır
@@ -274,7 +275,7 @@ class AracTakip:
         o["lastik"] = lastik_sec(o.get("lastik"), eski.get("lastik"))
         car = self.fb.get("settings/car") or {}
         bekliyor = False
-        sarj_var = False
+        sarj_var = sarj_acik = False
         son_z = (eski.get("son") or {}).get("zaman") or 0
         for did, m in (self.fb.get("devices") or {}).items():
             if m.get("type") != "ev_sarj":
@@ -284,6 +285,7 @@ class AracTakip:
                     continue
                 if not s.get("end") or s["end"] >= son_z:
                     sarj_var = True
+                sarj_acik |= not s.get("end") and now - s["start"] < 3 * 86400
                 if now - (s.get("end") or now) > 6 * 3600:
                     continue
                 v = self.fb.get(f"settings/soc/{sid}") or {}
@@ -326,7 +328,7 @@ class AracTakip:
                     self.fb.patch("arac_yol", {k: None for k in hepsi[:-YOL_SAKLA]})
             son_yol = yeni
         self.fb.put("arac", {**o, "okundu": int(now), "ok": True, **durum, "son_yol": son_yol})
-        return SIK_S if bekliyor else ARALIK_S
+        return SIK_S if bekliyor else SARJ_S if sarj_acik else ARALIK_S
 
     def dongu(self) -> None:
         while True:

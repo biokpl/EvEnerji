@@ -386,8 +386,14 @@ export function build(raw, opts = {}) {
       a.socStart = Math.max(0, ilk);
     }
     if (a.socStart != null) {
-      a.socNow = Math.min(100, a.socStart + a.added);
-      if (aracNow != null && Math.abs(aracNow - a.socNow) >= 1.5) a.socNow = aracNow;
+      // Yüzde araçtan gelir. Hesap yalnız araç verisi kesilirse: aracın bu şarjdaki son yüzdesine o andan beri eklenen konur
+      a.socGercek = aracNow != null;
+      if (a.socGercek) a.socNow = aracNow;
+      else if (arac && arac.zaman > a.start) a.socNow = Math.min(100, arac.soc + socAdd((w / 1000) * (Date.now() / 1000 - arac.zaman) / 3600));
+      else a.socNow = Math.min(100, a.socStart + a.added);
+      a.added = Math.max(0, a.socNow - a.socStart);
+      const kayit = sessions.find((s) => s.sid === a.id);
+      if (kayit) { kayit.socEst = a.socNow; kayit.socGercek = a.socGercek; }
       a.menzil = menzilOf(a.socNow);
       a.target = Math.max(a.socNow, Number(car.hedef_yuzde) || 100);
       const remainWall = ((a.target - a.socNow) / 100) * cap / car.eff;   // duvardan çekilecek kWh

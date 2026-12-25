@@ -1,5 +1,7 @@
 """Çalıştır: python test_arac.py (ya da pytest)"""
-from arac import dis_kayit, lastik_sec, oturum_doldur, surus_noktasi, temizle, yol_ayrinti, yolculuk
+import os
+
+from arac import ARALIK_S, SARJ_S, SIK_S, AracTakip, dis_kayit, lastik_sec, oturum_doldur, surus_noktasi, temizle, yol_ayrinti, yolculuk
 
 CAR = {"battery_kwh": 89.6, "efficiency": 0.87, "hedef_yuzde": 100}
 
@@ -142,6 +144,22 @@ def test_olagan_yolda_yalniz_varis():
     a = yol_ayrinti({"km": 18.0, "dk": 30, "tuk": 25}, 100.0, iz)
     assert a == {"var": 2400}
     assert yol_ayrinti({"km": 18.0, "dk": 30, "tuk": 25}, 100.0, []) == {}
+
+
+def test_sarj_surerken_sik_okunur():
+    """Karttaki yüzde araçtan gelir; şarj sürerken 10 dk geride kalmasın."""
+    now = 1798225265
+    class FB:
+        def __init__(s, son, soc): s.d = {"devices": {"t": {"type": "ev_sarj"}}, "sessions/t": {"a": {"start": now - 15900, "kwh": 8.3, "odo": 4929, **son}}, "settings/soc/a": soc, "settings/car": CAR}
+        def get(s, p, **k): return s.d.get(p)
+        def put(s, p, v): s.d[p] = v
+        patch = put
+    def bekle(son, soc):
+        a = AracTakip.__new__(AracTakip); a.fb, a.iz, a.iz_dosya = FB(son, soc), [], os.devnull
+        return a.isle(_o(now - 40, 95, 4928.8), now)
+    assert bekle({}, {"basla": 88}) == SARJ_S < ARALIK_S
+    assert bekle({}, {}) in (SARJ_S, SIK_S)
+    assert bekle({"end": now - 7200}, {"basla": 88, "bitis": 95}) == ARALIK_S
 
 
 if __name__ == "__main__":

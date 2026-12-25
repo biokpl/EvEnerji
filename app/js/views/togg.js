@@ -53,7 +53,7 @@ function sessItem(M, s) {
     <div class="sess-date"><b>${d.getDate()}</b><span>${AY_K[d.getMonth()]}</span></div>
     <div class="sess-main">
       <div class="t">${live ? 'Şarj sürüyor' : `${GUN_K[d.getDay()]} ${hm(s.start)}${s.end ? ' – ' + hm(s.end) : ''}`}</div>
-      <div class="s">${live ? `Başlangıç ${hm(s.start)}` : s.end || s.minutes ? dur(s.minutes ?? ((s.end - s.start) / 60)) : 'Bitti · kaydediliyor'}${s.socStart != null ? ` · ${s.socAuto ? '≈' : ''}%${num(s.socStart)}→${s.socEnd != null || s.full ? '' : '≈'}%${num(s.socEnd ?? s.socEst)}` : ''}${s.per100 ? ` · ${num(s.per100, 1)} kWh/100 km` : ''}${s.odo ? ` · ${num(s.odo)} km` : ''}${kes ? ` · <span class="kes-n">${kes} kesinti</span>` : ''}</div>
+      <div class="s">${live ? `Başlangıç ${hm(s.start)}` : s.end || s.minutes ? dur(s.minutes ?? ((s.end - s.start) / 60)) : 'Bitti · kaydediliyor'}${s.socStart != null ? ` · ${s.socAuto ? '≈' : ''}%${num(s.socStart)}→${s.socEnd != null || s.full || s.socGercek ? '' : '≈'}%${num(s.socEnd ?? s.socEst)}` : ''}${s.per100 ? ` · ${num(s.per100, 1)} kWh/100 km` : ''}${s.odo ? ` · ${num(s.odo)} km` : ''}${kes ? ` · <span class="kes-n">${kes} kesinti</span>` : ''}</div>
     </div>
     <div class="sess-amt"><b>${tl(cost, 0)}</b>${num(s.kwh, 1)} kWh</div>
   </button>`;
@@ -119,7 +119,8 @@ const ondalikSayi = (v) => { const t = String(v ?? '').trim().replace(/\s/g, '')
 function openSession(M, s, app) {
   const cost = M.sarjTl(s);
   const sktt = s.tl_sktt ?? s.kwh * M.t.sktt_tl;
-  const soc = (s.kwh * M.car.eff) / M.car.battery_kwh * 100;
+  const olc = s.socAuto || s.socStart == null ? null : s.socEnd ?? (s.socGercek ? s.socEst : null);     // araçtan okunan son yüzde
+  const soc = olc != null ? Math.max(0, olc - s.socStart) : (s.kwh * M.car.eff) / M.car.battery_kwh * 100;
   const ended = !!s.end;
   const sEff = !s.socAuto && s.socStart != null && s.socEnd != null && s.kwh > 1 ? ((s.socEnd - s.socStart) / 100) * M.car.battery_kwh / s.kwh : null;
   const d = new Date(s.start * 1000);
@@ -129,14 +130,14 @@ function openSession(M, s, app) {
     <div class="mini-stats">
       <div><b>${num(cost, 2)}</b><span>₺ tuttu</span></div>
       <div><b>${num(s.kwh, 2)}</b><span>kWh</span></div>
-      <div><b>+${pct(soc)}</b><span>≈ batarya</span></div>
+      <div><b>+${pct(soc)}</b><span>${olc != null ? '' : '≈ '}batarya</span></div>
     </div>
     <div class="mini-stats">
       <div><b>${watt(s.peak_w)}</b><span>tepe güç</span></div>
       <div><b>${s.avg_w ? watt(s.avg_w) : '–'}</b><span>ortalama</span></div>
       <div><b>${num(sktt, 0)}</b><span>son kaynakta ₺</span></div>
     </div>
-    ${s.socStart != null ? `<p class="chart-note" style="margin:4px 0 6px">${s.socAuto ? '≈ ' : ''}%${num(s.socStart)} → ${s.socAuto ? `<b>%${num(s.socEnd)}</b> (Araç Doldu · Başlangıç Hesaplandı)` : s.socEnd != null ? `<b>%${num(s.socEnd)}</b>` : (s.full ? `%${num(s.socEst)} (Araç Doldu)` : `≈ %${num(s.socEst)} (Tahmin)`)}${s.km >= 1 ? ` · ${s.kmTahmini ? '≈ ' : ''}+${num(s.km)} km Menzil` : ''}${sEff ? ` · Bu Şarjda Verim %${num(sEff * 100)}` : ''}</p>` : ''}
+    ${s.socStart != null ? `<p class="chart-note" style="margin:4px 0 6px">${s.socAuto ? '≈ ' : ''}%${num(s.socStart)} → ${s.socAuto ? `<b>%${num(s.socEnd)}</b> (Araç Doldu · Başlangıç Hesaplandı)` : s.socEnd != null ? `<b>%${num(s.socEnd)}</b>` : (s.full ? `%${num(s.socEst)} (Araç Doldu)` : s.socGercek ? `<b>%${num(s.socEst)}</b> (Şu An)` : `≈ %${num(s.socEst)} (Tahmin)`)}${s.km >= 1 ? ` · ${s.kmTahmini ? '≈ ' : ''}+${num(s.km)} km Menzil` : ''}${sEff ? ` · Bu Şarjda Verim %${num(sEff * 100)}` : ''}</p>` : ''}
     ${kesintiHtml(s)}
     <div class="field">
       <div><label for="odo">Kilometre sayacı</label><small>Araçtan kendiliğinden gelir.</small></div>

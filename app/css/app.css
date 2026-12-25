@@ -142,7 +142,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .view > *:nth-child(4) { animation-delay: 0.12s; }
 .view > *:nth-child(n+5) { animation-delay: 0.16s; }
 /* Sessiz yenilemede yalnız açılış animasyonları kapanır; sürekli dönenler (şarj ışıkları, durum noktaları) kesilmez */
-.no-anim, .no-anim *:not(.pulse, .isin *, .sk-isin *, .sh-cubuk i, .sh-yuzde b, .sh-durum i, .pi-dur i, .sarj .sh-far) { animation-name: none !important; }
+.no-anim, .no-anim *:not(.pulse, .isin *, .sk-isin *, .sh-cubuk i, .sh-yuzde b, .sh-durum i, .pi-dur i, .sarj .sh-far, .cpil *) { animation-name: none !important; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 /* Limit halkası */
@@ -1348,6 +1348,26 @@ details[open] > summary > svg:last-child { transform: rotate(180deg); }
 
 .sarj-k .soc-line { flex-wrap: wrap; gap: 2px 8px; }
 .pano .sarj-k .charge { grid-template-columns: 1fr; } .pano .sarj-k .car-wrap { display: none; }   /* araç zaten sahnede */
+
+/* Yüzde: cam pil */
+.pano .sarj-k.pilli .charge, .togg-v .sarj-k.pilli .charge { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.sarj-k.pilli .v { font-size: 20px; }
+.cpil { --s1: #39dfe4; --s2: #0b6f78; position: relative; width: 104px; height: 112px; margin: -8px -8px -10px 0; display: grid; place-items: center; }
+:root[data-theme="light"] .cpil { --s1: #3fd0dc; --s2: #0b93a0; }
+.cpil svg { position: absolute; left: -4px; top: 0; width: 112px; height: 112px; overflow: visible; animation: cpIsi 2.8s ease-in-out infinite; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--ev) 38%, transparent)); }
+.cpil .u { stop-color: var(--s1); } .cpil .a { stop-color: var(--s2); }
+.cpil .gv { fill: color-mix(in srgb, var(--text) 6%, transparent); stroke: color-mix(in srgb, var(--text) 30%, transparent); stroke-width: 1.6; }
+.cpil .uc { fill: color-mix(in srgb, var(--text) 34%, transparent); }
+.cpil .d1 { animation: cpDalga 3.2s linear infinite; } .cpil .d2 { fill: var(--ev); opacity: .45; animation: cpDalga 4.7s linear infinite reverse; }
+.cpil circle { fill: #fff; opacity: 0; animation: cpKab 4s ease-in infinite; }
+.cpil b { position: relative; font-size: 28px; font-weight: 800; letter-spacing: -.04em; line-height: 1; white-space: nowrap; color: #fff; text-shadow: 0 1px 5px rgba(0, 30, 35, .75); }
+.cpil b.uc3 { font-size: 22px; }
+:root[data-theme="light"] .cpil b.az { color: #0b2f36; text-shadow: 0 0 5px rgba(255, 255, 255, .9); }   /* sıvı rakamın altında: açık camda koyu yazı */
+ .cpil small { font-size: .5em; font-weight: 700; margin-right: 1px; vertical-align: .55em; letter-spacing: 0; }
+@keyframes cpDalga { to { transform: translateX(80px); } }
+@keyframes cpKab { 0% { transform: none; opacity: 0; } 15% { opacity: .6; } 85% { opacity: .4; } 100% { transform: translateY(var(--yol)); opacity: 0; } }
+@keyframes cpIsi { 0%, 100% { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--ev) 26%, transparent)); } 50% { filter: drop-shadow(0 0 12px color-mix(in srgb, var(--ev) 55%, transparent)); } }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="force"]) .cpil * { animation: none; } }
 
 /* Togg · gün gün pil tahmini: ince çubuklar */
 .gs-b { display: flex; align-items: baseline; gap: 6px; } .gs-b b { font-size: 24px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; } .gs-b span { font-size: 14px; font-weight: 600; }

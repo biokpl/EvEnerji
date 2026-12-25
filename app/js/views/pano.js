@@ -107,6 +107,23 @@ const kenar = () => (motionOK() ? `<svg class="sk-isin" aria-hidden="true" style
 
 const FLOW_MS = 2200;   // akan ışığın bir turu (CSS'teki süreyle aynı)
 
+// Yüzde: cam pil, içinde dalgalanan sıvı. Kart sık yeniden çizildiği için her hareketin evresi saate bağlıdır
+const dalga = (y, g) => `M-80 ${y}${`q20 ${-g} 40 0t40 0`.repeat(4)}V130H-80z`;
+function camPil(s, full) {
+  const evre = (sn, kay = 0) => `animation-delay:-${((Date.now() / 1000 + kay) % sn).toFixed(2)}s`;
+  const n = num(s.socNow), y = 106 - 0.92 * Math.max(0, Math.min(100, s.socNow));
+  const kab = full ? '' : [[42, 1.8, 0], [58, 1.2, 1.3], [71, 2.1, 2.2], [82, 1.4, 3.1]].map(([x, r, k]) =>
+    `<circle cx="${x}" cy="104" r="${r}" style="${evre(4, k)}"/>`).join('');
+  return `<div class="cpil" role="img" aria-label="Pil ${s.socGercek ? '' : 'yaklaşık '}yüzde ${n}" style="--yol:${(y - 98).toFixed(1)}px">
+    <svg viewBox="0 0 120 120" aria-hidden="true" style="${evre(2.8)}"><defs><clipPath id="cpK"><rect x="29" y="14" width="62" height="92" rx="15"/></clipPath>
+      <linearGradient id="cpS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="u"/><stop offset="1" class="a"/></linearGradient>
+      <linearGradient id="cpP"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+      <rect class="uc" x="47" y="4" width="26" height="7" rx="3.5"/><rect class="gv" x="25" y="10" width="70" height="100" rx="19"/>
+      <g clip-path="url(#cpK)"><g transform="translate(0 ${y.toFixed(1)})"><path class="d2" style="${evre(4.7)}" d="${dalga(-1, 7)}"/><path class="d1" style="${evre(3.2)}" fill="url(#cpS)" d="${dalga(1, 6)}"/></g>
+      <g class="kb">${kab}</g><rect x="33" y="18" width="9" height="84" rx="4.5" fill="url(#cpP)" opacity=".5"/></g></svg>
+    <b class="num${n.length > 2 || !s.socGercek ? ' uc3' : ''}${s.socNow < 64 ? ' az' : ''}"><small>${s.socGercek ? '' : '≈'}%</small>${n}</b></div>`;
+}
+
 export function chargeCard(M) {
   const s = M.activeSession;
   if (!s) return '';
@@ -115,7 +132,7 @@ export function chargeCard(M) {
   const known = s.socNow != null;
   // Yüzde biliniyorsa: tahmini şarj durumu ve hedefe kalan süre; hiç araç verisi yoksa yalnız bilgi
   const socLine = known
-    ? `<div class="soc-line"><b>${s.socGercek ? '' : '≈ '}%${num(s.socNow)}</b>${s.menzil ? `<span class="nw menz">· ${s.menzilGercek ? '' : '≈ '}${num(s.menzil)} km</span>` : ''}<span class="nw">${s.socNow >= s.target - 0.5 ? `Hedef %${num(s.target)} · Araç Doldu` : s.etaMin != null ? `Hedef %${num(s.target)} · ≈ ${dur(s.etaMin)} Kaldı` : `Hedef %${num(s.target)}`}</span></div>`
+    ? `<div class="soc-line">${s.menzil ? `<span class="nw menz">${s.menzilGercek ? '' : '≈ '}${num(s.menzil)} km</span>` : ''}<span class="nw">${s.socNow >= s.target - 0.5 ? `Hedef %${num(s.target)} · Araç Doldu` : s.etaMin != null ? `Hedef %${num(s.target)} · ≈ ${dur(s.etaMin)} Kaldı` : `Hedef %${num(s.target)}`}</span></div>`
     : '<div class="soc-line"><span>Araç verisi bekleniyor</span></div>';
   // Akan ışık: kart 3 sn'de bir yeniden çizildiği için animasyonun evresi saate bağlanır, kesilmeden akar
   const full = known && s.socNow >= s.target - 0.5;
@@ -125,7 +142,7 @@ export function chargeCard(M) {
         <span class="tgt" style="left:${Math.min(100, s.target)}%"></span></div>`
     : `<div class="progress"><i${flow || ' style="'}width:${Math.min(100, s.added)}%"></i></div>`;
   return `
-  <div class="card sarj-k no-anim">${kenar()}
+  <div class="card sarj-k no-anim${known ? ' pilli' : ''}">${kenar()}
     <div class="charge">
       <div class="car-wrap"><img class="car-img" src="img/t10x.webp" alt="Togg T10X" width="120" height="63"></div>
       <div>
@@ -133,6 +150,7 @@ export function chargeCard(M) {
         <div class="v">${kwh(s.kwh, 2)} · <span class="tl-ev">${tl(M.sarjTl(s))}</span></div>
         <div class="s"><span class="nw">${s.kopuk ? '<span class="kv-kopuk sm">Bağlantı yok</span>' : wattFine(M.evW)}</span> · <span class="nw">${dur(min)}</span><br><span class="nw">Bu şarjda +${pct(s.added)}</span>${km}</div>
       </div>
+      ${known ? camPil(s, full) : ''}
     </div>
     ${socLine}
     ${bar}

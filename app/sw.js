@@ -1,5 +1,5 @@
 // Çevrimdışı önbellek (yalnız uygulama dosyaları; Firebase verisi önbelleğe alınmaz).
-const CACHE = 'evenerji-v18.33';
+const CACHE = 'evenerji-v18.34';
 // Sürümden bağımsız dosyalar (yazı tipi, Google giriş kütüphanesi): güncellemede silinmez.
 // Eskiden sürümle birlikte gidiyor, sonraki açılış bunlar internetten yeniden inene dek bekliyordu.
 const SABIT = 'evenerji-sabit-1';

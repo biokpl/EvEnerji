@@ -17,7 +17,7 @@ import threading
 import time
 from datetime import datetime
 
-from trumore import Gecici, GirisGerek, Trumore, ayikla
+from trumore import Gecici, GirisGerek, Trumore, ayikla, lastik_gecerli
 
 log = logging.getLogger("arac")
 
@@ -34,6 +34,9 @@ YOL_SAKLA = 300          # en çok bu kadar yolculuk saklanır
 DC_VERIM = 0.93         # istasyon sayacından bataryaya giren pay (istasyon fişte biraz fazla yazar)
 DC_EN_AZ = 5            # yüzde puanı; bundan küçük artış yokuş aşağı geri kazanım olabilir
 DC_EN_AZ_KW = 5         # ev prizi ≈ 3 kW: bundan yavaşsa dışarıda şarj olduğundan emin olunamaz
+LASTIK_ORAN = 0.92      # ortancanın bu kadarının altı düşük sayılır (uygulamada sahne.js ile aynı)
+LASTIK_AZ = 32          # psi (≈2,2 bar); bu aracın olağan değeri 36–37 (28.12.2026)
+LASTIK_AD = ("Ön sol", "Ön sağ", "Arka sol", "Arka sağ")
 YUZDE_KM = 0.25         # km başına ≈ yüzde (fiş çekilip yola çıkıldıktan sonra gelen veriyi geri almak için)
 
 
@@ -57,9 +60,31 @@ def temizle(o: dict) -> dict | None:
 def lastik_sec(yeni, eski) -> list | None:
     """Araç uykuda lastik basıncı göndermez: son geçerli ölçüm korunur."""
     for L in (yeni, eski):
-        if isinstance(L, list) and len(L) == 4 and all(isinstance(x, (int, float)) and x > 5 for x in L):
+        if lastik_gecerli(L, 5):
             return L
     return None
+
+
+def lastik_uyari(L: list | None, onceki: dict | None) -> tuple[dict, list[int]]:
+    """Düşük lastikler: durum {"ön sol" vb. sırası: üst üste kaç ölçümde düşük}, yeni uyarılacak lastikler.
+
+    Isınan/soğuyan lastiklerin hepsi birlikte oynar; o yüzden önce ortancayla kıyaslanır (uygulamadaki kartla aynı kural),
+    ayrıca LASTIK_AZ altı her durumda düşüktür. Uyarı ikinci ölçümde bir kez gider; basınç belirgin düzelince yeniden kurulur.
+    """
+    onceki = {str(k): v for k, v in (enumerate(onceki) if isinstance(onceki, list) else (onceki or {}).items()) if v}
+    if not L:
+        return onceki, []
+    orta = sum(sorted(L)[1:3]) / 2
+    durum, yeni = {}, []
+    for i, x in enumerate(L):
+        say = onceki.get(str(i), 0)
+        if x < orta * LASTIK_ORAN or x < LASTIK_AZ:
+            durum[str(i)] = min(say + 1, 2)
+            if say == 1:
+                yeni.append(i)
+        elif say == 2 and (x < orta * (LASTIK_ORAN + 0.02) or x < LASTIK_AZ + 1):
+            durum[str(i)] = 2           # sınırda oynayan lastik yeniden uyarmasın
+    return durum, yeni
 
 
 def oturum_doldur(s: dict, v: dict, o: dict, car: dict, now: float) -> tuple[dict, dict, bool]:
@@ -281,6 +306,8 @@ class AracTakip:
 
     def isle(self, o: dict, now: float) -> int:
         eski = self.fb.get("arac") or {}
+        # Aynı ölçüm ikinci kez sayılmaz; araç uykudayken eski durum korunur
+        l_durum, l_yeni = lastik_uyari(o.get("lastik") if o["zaman"] != eski.get("zaman") else None, eski.get("lastik_dusuk"))
         o["lastik"] = lastik_sec(o.get("lastik"), eski.get("lastik"))
         car = self.fb.get("settings/car") or {}
         bekliyor = False
@@ -336,8 +363,19 @@ class AracTakip:
                 if len(hepsi) > YOL_SAKLA:
                     self.fb.patch("arac_yol", {k: None for k in hepsi[:-YOL_SAKLA]})
             son_yol = yeni
-        self.fb.put("arac", {**o, "okundu": int(now), "ok": True, **durum, "son_yol": son_yol})
+        self.fb.put("arac", {**o, "okundu": int(now), "ok": True, **durum, "son_yol": son_yol, "lastik_dusuk": l_durum})
+        if l_yeni:
+            self.lastik_bildir(o["lastik"], l_yeni)
         return SIK_S if bekliyor else SARJ_S if sarj_acik else ARALIK_S
+
+    def lastik_bildir(self, L: list, dusuk: list[int]) -> None:
+        yaz = lambda x: f"{x:.0f} psi ({x / 14.5038:.1f} bar)".replace(".", ",")
+        ad = ", ".join(f"{LASTIK_AD[i]} {yaz(L[i])}" for i in dusuk)
+        diger = [x for i, x in enumerate(L) if i not in dusuk]
+        son = f" Diğerleri {yaz(sum(diger) / len(diger))}." if diger else ""
+        log.warning("Lastik düşük: %s", ad)
+        self.ntfy.send("Lastik basıncı düşük", f"{ad}.{son} Yola çıkmadan kontrol et.", tags="warning", priority=4,
+                       open_tab="togg", etiket="lastik")
 
     def dongu(self) -> None:
         while True:

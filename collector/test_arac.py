@@ -1,7 +1,7 @@
 """Çalıştır: python test_arac.py (ya da pytest)"""
 import os
 
-from arac import ARALIK_S, SARJ_S, SIK_S, AracTakip, dis_kayit, lastik_sec, oturum_doldur, surus_noktasi, temizle, yol_ayrinti, yolculuk
+from arac import ARALIK_S, SARJ_S, SIK_S, AracTakip, dis_kayit, lastik_sec, lastik_uyari, oturum_doldur, surus_noktasi, temizle, yol_ayrinti, yolculuk
 
 CAR = {"battery_kwh": 89.6, "efficiency": 0.87, "hedef_yuzde": 100}
 
@@ -180,6 +180,63 @@ def test_internet_hatasinda_bir_dakikada_yeniden_denenir():
         assert a.tur() == ARALIK_S and a.hata_say == 0
     finally:
         arac.ayikla, arac.temizle = eski
+
+
+def _lastik(olcumler, durum=None):
+    uyari = []
+    for L in olcumler:
+        durum, y = lastik_uyari(L, durum)
+        uyari.append(y)
+    return uyari
+
+
+def test_inen_lastik_ikinci_olcumde_bir_kez_uyarir():
+    n, d = [36.8] * 4, [36.8, 33, 36.8, 36.8]
+    assert _lastik([n, d, d, d, d]) == [[], [], [1], [], []]
+    assert _lastik([n, d, n, d, n]) == [[]] * 5                       # tek ölçümlük sapma uyarmaz
+    assert _lastik([d, None, None, d]) == [[], [], [], [1]]           # araya uyku girse de unutulmaz
+    assert _lastik([d, d, n, d, d]) == [[], [1], [], [], [1]]         # şişirildikten sonra yeniden inerse yine uyarır
+
+
+def test_lastik_sinirda_oynarsa_yeniden_uyarmaz():
+    a, b = [36.8, 33.8, 36.8, 36.8], [36.8, 34.2, 36.8, 36.8]
+    assert sum(len(y) for y in _lastik([a, a] + [b, a] * 10)) == 1
+
+
+def test_isinma_soguma_uyarmaz_hepsi_inerse_uyarir():
+    assert not any(_lastik([[x, x + .5, x, x - .5] for x in (36, 38, 40, 41, 37, 34, 33.5)]))
+    assert _lastik([[31, 31.5, 33, 33]] * 2) == [[], [0, 1]]
+
+
+def test_tamamen_inmis_lastik_uyku_sanilmaz():
+    from trumore import ayikla
+    t = lambda *k: ayikla({"telemetry": {"tirePressure": {"content": {a: {a + "Value": x} for a, x in
+                           zip(("frontLeft", "frontRight", "rearLeft", "rearRight"), k)}}}})["lastik"]
+    assert t(-1, -1, -1, -1) is None and t(254, 254, -1, 254) is None and t(0, 0, 0, 0) is None
+    assert t(254, 0, 254, 254) == [36.8, 0.0, 36.8, 36.8]
+    assert lastik_sec([36.8, 0.0, 36.8, 36.8], [36.8] * 4)[1] == 0
+    assert _lastik([[36.8, 0.0, 36.8, 36.8]] * 2) == [[], [1]]
+
+
+def test_lastik_bildirimi_uctan_uca():
+    class F:
+        def __init__(self): self.d = {}
+        def get(self, y, **k): return self.d.get(y)
+        def put(self, y, v): self.d[y] = v
+        def patch(self, y, v): self.d.setdefault(y, {}).update(v)
+    class N:
+        def __init__(self): self.g = []
+        def send(self, b, m, **k): self.g.append((b, m, k))
+    f, n = F(), N()
+    a = AracTakip(f, n, istemci=object())
+    a.iz_dosya = os.devnull
+    z = 1798397707
+    oku = lambda i, L: a.isle({**_o(z + i * 600, 80, 4928.8), "lastik": L}, z + i * 600 + 20)
+    oku(0, [36.8] * 4); oku(1, [36.8, 36.8, 31.2, 36.8]); oku(1, [36.8, 36.8, 31.2, 36.8])
+    assert not n.g                                                    # aynı ölçüm iki kez okundu
+    oku(2, None); oku(3, [36.8, 36.8, 30.9, 36.8]); oku(4, [36.8, 36.8, 30.8, 36.8])
+    assert len(n.g) == 1 and n.g[0][1] == "Arka sol 31 psi (2,1 bar). Diğerleri 37 psi (2,5 bar). Yola çıkmadan kontrol et."
+    assert f.d["arac"]["lastik"][2] == 30.8
 
 
 if __name__ == "__main__":

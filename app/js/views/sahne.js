@@ -6,7 +6,7 @@ const DILIM = 30;                                                    // ışık 
 const ONLINE_S = 20 * 60;                                            // bu kadar taze veri = araç uyanık
 
 export const aracOnline = (G) => !!G && Date.now() / 1000 - G.zaman < ONLINE_S;
-export const lastikGecerli = (L) => Array.isArray(L) && L.length === 4 && L.every((x) => x > 5);   // uykuda -0,1 gelir
+export const lastikGecerli = (L) => Array.isArray(L) && L.length === 4 && L.every((x) => x >= 0) && L.filter((x) => x > 5).length >= 3;   // uykuda -0,1 gelir; tek sıfır = inmiş lastik
 
 function durumYaz(M) {
   const A = M.aracSimdi, G = A?.gercek;
@@ -191,7 +191,7 @@ export const bolumler = (secili, uyari = {}) => `
 export function aracDurum(G) {
   const L = lastikGecerli(G.lastik) ? G.lastik : null;
   const orta = L ? [...L].sort((a, b) => a - b).slice(1, 3).reduce((a, b) => a + b, 0) / 2 : 0;
-  const dusuk = L ? L.map((x) => x < orta * 0.92) : [];             // ortancadan %8+ düşük lastik uyarılır
+  const dusuk = L ? L.map((x) => x < orta * 0.92 || x < 32) : [];   // ortancadan %8+ düşük ya da 32 psi altı (Pi bildirimiyle aynı: arac.py)
   const ad = ['Ön sol', 'Ön sağ', 'Arka sol', 'Arka sağ'];
   const psi = (i) => `<div class="du-l l${i}${dusuk[i] ? ' dusuk' : ''}"><b>${L ? num(L[i], 0) : '–'}</b><span>${ad[i]}</span></div>`;
   const akuKotu = G.aku != null && G.aku < 60;
@@ -205,7 +205,7 @@ export function aracDurum(G) {
         ${[0, 1, 2, 3].map((i) => `<i class="t${i}${dusuk[i] ? ' dusuk' : ''}"></i>`).join('')}
       </div>
     </div>
-    ${dusuk.includes(true) ? `<p class="du-not kotu">${icon('alert')}${ad.filter((_, i) => dusuk[i]).join(', ')} lastik diğerlerinden düşük, kontrol et</p>`
+    ${dusuk.includes(true) ? `<p class="du-not kotu">${icon('alert')}${ad.filter((_, i) => dusuk[i]).join(', ')} lastik düşük, kontrol et</p>`
       : !L ? '<p class="du-not">Lastik basıncı araç uyanınca gelir</p>' : ''}
     <div class="du-uc">
       <div>${icon('sun')}<b>${G.dis != null ? `${num(G.dis, 0)}°` : '–'}</b><span>dışarı</span></div>

@@ -47,7 +47,7 @@ from kesinti import NEDEN, KesintiTakip, acilis, sure_yaz
 from meter import JOB_END_S, JOB_RUN_W, DeviceMeter, JobTracker, SessionTracker, day_key, dolu_mu, merge_months, next_wait
 from notify import Notifier
 from providers import Reading, make_provider
-from tariff import Tarife, ay_maliyeti, birim_fiyat, sktt_ayi_mi, gunluk_butce, yil_durumu, yil_sonu_tahmini
+from tariff import Tarife, ay_maliyeti, asim_metni, birim_fiyat, onceki_son_aylar, sktt_ayi_mi, gunluk_butce, yil_durumu, yil_sonu_tahmini
 
 HERE = Path(__file__).resolve().parent
 CFG_FILE = HERE / "config.json"
@@ -772,7 +772,7 @@ class Collector:
             bas = date.fromisoformat(bas) if bas else None
         except ValueError:
             bas = None
-        proj = yil_sonu_tahmini(ytd, son30, today, bas)
+        proj = yil_sonu_tahmini(ytd, son30, today, bas, *onceki_son_aylar(self.year_months(y - 1), y - 1))
         al = self.state["alerts"]
         esikler = (self.settings.get("alerts") or {}).get("esikler", [70, 85, 95])
         for e in sorted(esikler):
@@ -784,11 +784,14 @@ class Collector:
                                f"Günlük bütçe: {fmt_kwh(gunluk_butce(t.limit_kwh, ytd, today))}.",
                                tags="chart_with_upwards_trend", priority=4 if e >= 85 else 3,
                                open_tab="pano")
-        key = f"tahmin_{today:%Y-%m}"
-        if proj > t.limit_kwh and ytd < t.limit_kwh and not al.get(key):
+        # Yılda bir kez ve gündüz: yıl dönümünde gece yarısı gitmesin, her ay yinelenmesin
+        key = f"tahmin_{y}"
+        if proj > t.limit_kwh and ytd < t.limit_kwh and not al.get(key) and datetime.now().hour >= 9:
             al[key] = True
+            karar = (self.settings.get("tarife_oto") or {}).get("karar") or {}
             self.ntfy.send("Yıl sonu tahmini limiti aşıyor",
-                           f"Bu gidişle {y} sonu ≈ {fmt_kwh(proj)} (limit {fmt_kwh(t.limit_kwh)}).",
+                           f"Bu gidişle {y} sonu ≈ {fmt_kwh(proj)} (limit {fmt_kwh(t.limit_kwh)}). "
+                           + asim_metni(t, months, proj, today, karar.get("evde")),
                            tags="warning", priority=4, open_tab="pano")
 
     # ------------------------------------------------------------ komutlar

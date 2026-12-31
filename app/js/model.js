@@ -83,7 +83,8 @@ export function build(raw, opts = {}) {
   // (her ay için ana sayaç ölçümü ile faturadan büyük olan).
   const prevBills = S.bills?.[y - 1] || {};
   const prevMeter = home ? monthsOf(raw, home.id, y - 1) : z12();
-  const prevTotal = sum(prevMeter.map((v, i) => Math.max(v, Number(prevBills[String(i + 1).padStart(2, '0')] || 0))));
+  const prevMonths = prevMeter.map((v, i) => Math.max(v, Number(prevBills[String(i + 1).padStart(2, '0')] || 0)));
+  const prevTotal = sum(prevMonths);
   const TY0 = S.tariff?.[y] || {};
   const oncekiOto = TY0.onceki_yil_kwh == null && prevTotal > 0;
   const TY = oncekiOto ? { ...TY0, onceki_yil_kwh: Math.round(prevTotal) } : TY0;
@@ -125,7 +126,11 @@ export function build(raw, opts = {}) {
   const avgAll = measured / measuredDays;
   const lastBillMi = [...homeMonths.keys()].filter((i) => Number(bills[String(i + 1).padStart(2, '0')] || 0) > 0).pop();
   const recent = tamOrt > 0 ? tamOrt : lastBillMi != null ? homeMonths[lastBillMi] / new Date(y, lastBillMi + 1, 0).getDate() : avgAll;
-  const rate = measured > 0 ? 0.6 * recent + 0.4 * avgAll : 0;
+  // Yılın ilk 120 gününde kendi ortalaması henüz bir şey söylemez: önceki yılın son 4 ayı eklenir (collector/tariff.py ile aynı)
+  const oncAy = prevMonths.map((v, i) => (i >= 8 && v > 0 ? [v, new Date(y - 1, i + 1, 0).getDate()] : null)).filter(Boolean);
+  const yilGun = Math.round((today0 - new Date(y, 0, 1)) / DAY) + 1;
+  const rate = yilGun < 120 && oncAy.length ? (measured + sum(oncAy.map((a) => a[0]))) / (measuredDays + sum(oncAy.map((a) => a[1])))
+    : measured > 0 ? 0.6 * recent + 0.4 * avgAll : 0;
   // Ay ay tahmin: boşluk (geçmiş) ve yarından yıl sonuna (gelecek)
   const daysIn = (i, a, b) => {   // i. ayın [a, b) aralığına düşen gün sayısı
     const from = Math.max(new Date(y, i, 1).getTime(), a.getTime());

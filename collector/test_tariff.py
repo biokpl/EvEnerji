@@ -95,3 +95,19 @@ def test_yasal_limit_2027():
     assert Tarife.from_dict(2026, {}).limit_kwh == 4000
     assert Tarife.from_dict(2027, {}).limit_kwh == 3000
     assert Tarife.from_dict(2027, {"limit_kwh": 3500}).limit_kwh == 3500
+
+
+def test_yil_basinda_onceki_aylar():
+    from tariff import asim_metni, onceki_son_aylar
+    kwh, gun = onceki_son_aylar([0] * 7 + [165.7, 436.6, 453.4, 465.2, 563.0], 2026)
+    assert gun == 122 and abs(kwh - 1918.2) < 0.1          # taşınılan yarım ağustos sayılmaz
+    b = date(2027, 1, 1)
+    p = yil_sonu_tahmini(0.4, 559.4, b, None, kwh, gun)
+    assert 5600 < p < 5800, p                                # eskiden 4.073 çıkıyordu
+    assert yil_sonu_tahmini(1830, 300, date(2027, 7, 2), None, kwh, gun) == yil_sonu_tahmini(1830, 300, date(2027, 7, 2))
+    t = Tarife(yil=2027, limit_kwh=3000, onceki_yil_kwh=2084)
+    m = asim_metni(t, [0.4] + [0] * 11, p, b, True)
+    assert m == "Sınır temmuz gibi aşılır, pahalı fiyat ekimde başlar. Evde şarj yine daha ucuz, bir şey yapman gerekmiyor.", m
+    assert "DC'de" in asim_metni(t, [0.4] + [0] * 11, p, b, False)
+    assert asim_metni(t, [250] * 10 + [0, 0], 3100, date(2027, 10, 31), None) == "Sınır aralık gibi aşılır, pahalı fiyat gelecek yıl martta başlar."
+    assert "bütün yıl" in asim_metni(Tarife(yil=2027, limit_kwh=3000, onceki_yil_kwh=5000), [0] * 12, p, b, None)

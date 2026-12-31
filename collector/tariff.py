@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import calendar
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 
 GECIS_GECIKME_AY = 3  # aşılan ayı izleyen 3. ayın 1'i
 
@@ -109,11 +109,48 @@ def birim_fiyat(t: Tarife, durum: YilDurumu, ay: int) -> float:
     return t.normal_tl
 
 
+YIL_BASI_GUN = 120
+
+
+def onceki_son_aylar(aylik_kwh: list[float], yil: int) -> tuple[float, int]:
+    """Önceki yılın verisi olan son (en çok 4) ayı: toplam kWh ve gün sayısı."""
+    dolu = [(k, calendar.monthrange(yil, i + 1)[1]) for i, k in enumerate(aylik_kwh) if i >= 8 and k > 0]
+    return sum(k for k, _ in dolu), sum(g for _, g in dolu)
+
+
+AYLAR = ["ocak", "şubat", "mart", "nisan", "mayıs", "haziran", "temmuz", "ağustos", "eylül", "ekim", "kasım", "aralık"]
+# "... ayında" yerine tek kelimeyle: ocakta, ekimde
+_AYDA = ["ocakta", "şubatta", "martta", "nisanda", "mayısta", "haziranda", "temmuzda", "ağustosta", "eylülde", "ekimde", "kasımda", "aralıkta"]
+
+
+def asim_metni(t: Tarife, aylik_kwh: list[float], tahmin: float, bugun: date, evde_karli: bool | None) -> str:
+    """Limit uyarısının açıklaması: ne zaman aşılır, pahalı fiyat ne zaman başlar, ne yapmalı."""
+    gun_yil = 366 if calendar.isleap(bugun.year) else 365
+    kalan = gun_yil - bugun.timetuple().tm_yday
+    hiz = (tahmin - sum(aylik_kwh)) / kalan if kalan > 0 else 0.0
+    plan = (list(aylik_kwh) + [0.0] * 12)[:12]
+    for i in range(12):
+        son = date(bugun.year, i + 1, calendar.monthrange(bugun.year, i + 1)[1])
+        plan[i] += hiz * max(0, (son - max(bugun, date(bugun.year, i + 1, 1) - timedelta(days=1))).days)
+    d = yil_durumu(t, plan)
+    m = []
+    if sktt_ayi_mi(t, d, 1):
+        m.append("Geçen yılki tüketim yüzünden bütün yıl pahalı fiyat geçerli.")
+    elif d.sktt_baslangic:
+        y, a = d.sktt_baslangic
+        m.append(f"Sınır {AYLAR[d.asim_ayi - 1]} gibi aşılır, pahalı fiyat {'gelecek yıl ' if y > t.yil else ''}{_AYDA[a - 1]} başlar.")
+    if evde_karli is not None:
+        m.append("Evde şarj yine daha ucuz, bir şey yapman gerekmiyor." if evde_karli else "DC'de şarj artık daha ucuz: Togg sekmesindeki karara bak.")
+    return " ".join(m)
+
+
 def yil_sonu_tahmini(ytd_kwh: float, son30_kwh: float, bugun: date,
-                     baslangic: date | None = None) -> float:
+                     baslangic: date | None = None, onceki_kwh: float = 0.0, onceki_gun: int = 0) -> float:
     """Yıl sonu tahmini: kalan günler son 30 günün ortalamasıyla dolar
     (dönem ortalamasıyla harmanlanır). Abonelik yıl içinde başladıysa
-    (taşınma) ortalama o tarihten itibaren hesaplanır."""
+    (taşınma) ortalama o tarihten itibaren hesaplanır.
+    Yılın ilk aylarında kendi ortalaması henüz bir şey söylemez (1 Ocak 00:00'da sıfırdır, tahmini düşürürdü):
+    önceki yılın son ayları (onceki_kwh, onceki_gun) eklenerek uzun ortalama kullanılır."""
     gun_yil = 366 if calendar.isleap(bugun.year) else 365
     gecen = bugun.timetuple().tm_yday
     kalan = gun_yil - gecen
@@ -121,6 +158,8 @@ def yil_sonu_tahmini(ytd_kwh: float, son30_kwh: float, bugun: date,
         gecen = max(1, gecen - baslangic.timetuple().tm_yday + 1)
     if gecen <= 0:
         return ytd_kwh
+    if gecen < YIL_BASI_GUN and onceki_gun > 0:
+        return ytd_kwh + (ytd_kwh + onceki_kwh) / (gecen + onceki_gun) * kalan
     ort_yil = ytd_kwh / gecen
     ort_30 = son30_kwh / 30.0 if son30_kwh > 0 else ort_yil
     gunluk = 0.6 * ort_30 + 0.4 * ort_yil

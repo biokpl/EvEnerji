@@ -12,7 +12,7 @@ const onbellekOku = () => { try { return JSON.parse(LS(ONBELLEK) || 'null'); } c
 const onbellekYaz = (raw) => { try { LS(ONBELLEK, JSON.stringify(raw)); } catch { /* yer yoksa geç */ } };
 
 const subs = new Set();
-let es = null, esWinder = null, demoTimer = null, refreshTimer = null;
+let es = null, esWinder = null, esKlima = null, demoTimer = null, refreshTimer = null;
 
 export const store = {
   raw: null,
@@ -38,7 +38,7 @@ export const store = {
     }
     // Google oturumu: giriş/çıkışta sayfa yeniden yüklenir; saatlik jeton yenilemesinde canlı akış yeni jetonla yeniden açılır
     await authBaslat(() => {
-      if (!oturum.user) LS(ONBELLEK, null);
+      if (!oturum.user) { LS(ONBELLEK, null); ozelSil(); }
       if (!oturum.user || this.mode === 'giris') location.reload();
       else if (this.mode === 'live') this.startStreams();
     });
@@ -60,7 +60,7 @@ export const store = {
     } catch (e) {
       console.warn(e);
       this.guncelleniyor = false;
-      if (e.status === 401) { LS(ONBELLEK, null); this.raw = null; this.mode = 'giris'; this.reason = oturum.user ? 'Bu hesabın erişim izni yok.' : ''; this.emit('giris'); return; }
+      if (e.status === 401) { LS(ONBELLEK, null); ozelSil(); this.raw = null; this.mode = 'giris'; this.reason = oturum.user ? 'Bu hesabın erişim izni yok.' : ''; this.emit('giris'); return; }
       this.startDemo('Sunucuya ulaşılamadı; örnek verilerle gösteriliyor.');
     }
   },
@@ -88,7 +88,7 @@ export const store = {
   },
 
   startStreams() {
-    es?.close(); esWinder?.close();
+    es?.close(); esWinder?.close(); esKlima?.close();
     es = stream(`${this.fb}/live.json`, (path, data) => {
       this.raw.live = applyPatch(this.raw.live || {}, path, data);
       this.lastLive = Date.now(); this.online = true;
@@ -98,6 +98,7 @@ export const store = {
       this.raw.winder = { ...(this.raw.winder || {}), state: applyPatch(this.raw.winder?.state || {}, path, data) };
       this.emit('live');
     });
+    esKlima = stream(`${this.fb}/klima.json`, (path, data) => { this.raw.klima = applyPatch(this.raw.klima || {}, path, data); this.emit('live'); });
   },
 
   // ---------- yazma
@@ -147,8 +148,8 @@ const q = (start) => `?orderBy=${encodeURIComponent('"$key"')}&startAt=${encodeU
 
 async function loadAll(fb) {
   const get = (p, query = '') => req('GET', `${fb}/${p}.json${query}`).catch(() => null);
-  const [devices, live, months, sessions, settings, status, discovered, winder, hava, arac, aracYol] = await Promise.all(
-    ['devices', 'live', 'months', 'sessions', 'settings', 'status', 'discovered', 'winder', 'hava', 'arac', 'arac_yol'].map((p) => get(p)));
+  const [devices, live, months, sessions, settings, status, discovered, winder, hava, arac, aracYol, klima] = await Promise.all(
+    ['devices', 'live', 'months', 'sessions', 'settings', 'status', 'discovered', 'winder', 'hava', 'arac', 'arac_yol', 'klima'].map((p) => get(p)));
   if (devices === null && status === null) {
     // ikisi de boşsa yine de sunucu yanıt verdi mi kontrol et
     await req('GET', `${fb}/status.json`);
@@ -163,7 +164,22 @@ async function loadAll(fb) {
   ]);
   const pack = (arr) => Object.fromEntries(ids.map((id, i) => [id, arr[i] || {}]));
   return { devices: devices || {}, live: live || {}, months: months || {}, sessions: sessions || {}, settings: settings || {},
-    status: status || {}, discovered: discovered || {}, winder: winder || {}, hava: hava || {}, arac: arac || null, arac_yol: aracYol || {}, days: pack(days), hours: pack(hours) };
+    status: status || {}, discovered: discovered || {}, winder: winder || {}, hava: hava || {}, arac: arac || null, arac_yol: aracYol || {}, klima: klima || {}, days: pack(days), hours: pack(hours) };
+}
+
+// Klima ekranının kabin görseli Togg'a ait: herkese açık depoda yoktur, girişle veritabanından bir kez iner ve telefonda saklanır
+const OZEL = 'evenerji-sabit-1', KABIN = 'kabin-1', ozelAd = (k) => new URL(`_ozel/${KABIN}/${k}`, document.baseURI).href;   // OZEL: sw.js SABIT ile aynı
+const ozelSil = () => caches?.open(OZEL).then(async (c) => { for (const r of await c.keys()) if (r.url.includes('/_ozel/')) await c.delete(r); }).catch(() => {});
+export async function kabinGorsel() {
+  const ad = ['kabin', 'maske', 'isik'];
+  try {
+    const c = await caches.open(OZEL), var_ = await Promise.all(ad.map((k) => c.match(ozelAd(k))));
+    if (var_.every(Boolean)) return Object.fromEntries(await Promise.all(ad.map(async (k, i) => [k, await var_[i].blob()])));
+    if (store.mode !== 'live') return null;
+    const g = await req('GET', `${store.fb}/gorsel/${KABIN}.json`), out = {};
+    for (const k of ad) { out[k] = new Blob([Uint8Array.from(atob(g[k]), (x) => x.charCodeAt(0))], { type: k === 'isik' ? 'image/png' : 'image/webp' }); await c.put(ozelAd(k), new Response(out[k])); }
+    return out;
+  } catch (e) { console.warn('Kabin görseli alınamadı', e); return null; }
 }
 
 function stream(url, onData, onError) {
@@ -236,6 +252,13 @@ async function demoCommand(st, device, action) {
     }, 500);
     st.emit('live');
     return { ok: true, msg: 'Kablo çekiciye iletildi' };
+  }
+  if (device === 'klima') {
+    if (action === 'oku') return { ok: true };
+    const [, h, m] = action.split(':'), k = raw.klima ||= {};
+    Object.assign(k, h ? { durum: 'aciliyor', istek_hedef: +h, istek_mod: +m } : { durum: 'kapaniyor' }); st.emit('live');
+    setTimeout(() => { Object.assign(k, { durum: 'bosta', acik: !!h, hedef: +h || k.hedef, mod: +m || null, bas: h ? Date.now() / 1000 : null }); st.emit('live'); }, 4000);
+    return { ok: true, msg: 'Araca iletildi' };
   }
   const L = raw.live[device];
   if (!L) return { ok: false, msg: 'Cihaz çevrimdışı' };

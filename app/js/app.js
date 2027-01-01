@@ -7,6 +7,7 @@ import { takvim, takvimTahmin } from './takvim.js';
 import { bildirimTazele } from './push.js';
 import { gelisHazirla } from './views/sahne.js';
 import { renderTogg, updateTogg } from './views/togg.js';
+import { klimaGizle, renderKlima, updateKlima } from './views/klima.js';
 import { renderEv, updateEv } from './views/ev.js';
 import { renderCihazlar, updateCihazlar } from './views/cihazlar.js';
 import { renderSarici, renderSariciAyar, updateSarici, updateSariciAyar } from './views/sarici.js';
@@ -18,6 +19,7 @@ import { cikisYap, girisYap, oturum } from './auth.js';
 const VIEWS = {
   pano: { title: 'Pano', render: renderPano, update: updatePano },
   togg: { title: 'Togg T10X', render: renderTogg, update: updateTogg },
+  'togg-klima': { title: 'Klima', render: renderKlima, update: updateKlima },      // Togg sekmesinin içi, tam ekran
   ev: { title: 'Ev', render: renderEv, update: updateEv },
   cihazlar: { title: 'Cihazlar', render: renderCihazlar, update: updateCihazlar, live: 'render' },
   sarici: { title: 'Kablo Çekici', render: renderSarici, update: updateSarici, live: 'render' },
@@ -96,7 +98,7 @@ function header() {
 // Saat de imzaya girer ki gün/saat dönümünde grafikler kendiliğinden güncellensin.
 let shownSig = '';
 function dataSig() {
-  const { live, winder, ...rest } = store.raw;
+  const { live, winder, klima, ...rest } = store.raw;
   const d = new Date();
   return `${current}|${document.documentElement.dataset.theme}|${d.toDateString()} ${d.getHours()}|${JSON.stringify(rest)}`;
 }
@@ -115,6 +117,7 @@ function refresh({ keepScroll = true, silent = false, force = false } = {}) {
   document.getElementById('title').textContent = v.title;
   document.querySelectorAll('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.tab === current.split('-')[0]));
   header();
+  if (current !== 'togg-klima') klimaGizle();
   const wrap = document.createElement('div');
   wrap.className = silent ? 'view no-anim' : 'view';
   viewEl.replaceChildren(wrap);
@@ -215,7 +218,7 @@ window.addEventListener('scroll', kaydir, { passive: true });
   const ESIK = 70; let y0 = null;
   const sifirla = () => { ptr.style.transition = ''; ptr.style.transform = ''; ptr.style.opacity = ''; ptr.classList.remove('hazir'); };
   window.addEventListener('touchstart', (e) => {
-    y0 = window.scrollY <= 0 && e.touches.length === 1 && !sheetOpen() && !e.target.closest('.sheet, input, textarea, select') ? e.touches[0].clientY : null;
+    y0 = window.scrollY <= 0 && e.touches.length === 1 && !sheetOpen() && !e.target.closest('.sheet, .klima, input, textarea, select') ? e.touches[0].clientY : null;
   }, { passive: true });
   window.addEventListener('touchmove', (e) => {
     if (y0 == null) return;

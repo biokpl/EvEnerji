@@ -16,6 +16,7 @@ Firebase düzeni (base_path altında):
   settings/...        tarife, faturalar, uyarı eşikleri (uygulama yazar)
   commands/{push}     imzalı komutlar (Pi uygular ve siler)
   winder/state|cmd    kablo çekici (ESP32-C3) durumu ve komutu {c, v, ts}
+  klima               Togg kliması (klima.py)
   discovered/{id}     Tuya bulutunda bulunan ama henüz eklenmemiş prizler
   status              servis kalp atışı
 """
@@ -43,6 +44,7 @@ import requests
 
 from arac import AracTakip
 from fb import FB
+from klima import Klima
 from kesinti import NEDEN, KesintiTakip, acilis, sure_yaz
 from meter import JOB_END_S, JOB_RUN_W, DeviceMeter, JobTracker, SessionTracker, day_key, dolu_mu, merge_months, next_wait
 from notify import Notifier
@@ -66,6 +68,7 @@ WINDER_CMDS = {"indir", "topla", "dur", "asagi", "yukari", "inis", "burasi_park"
 WINDER_MOVES = {"indir", "topla", "asagi", "yukari", "sarim_gevset", "sarim_sar"}
 OTO_KAPAT_W = 40          # iş bittikten sonra bu gücün altındaysa priz kapatılabilir (Bambu bekleme ~15 W)
 SAAT_ISTEK_S = 15         # saatten internetle gelen istek en çok bu kadar eski olabilir
+HAVA_SIMDI = "https://api.open-meteo.com/v1/forecast?latitude=41.01&longitude=28.97&current=temperature_2m"
 LAN_PORT = 8099           # ev ağı "prizi aç" kapısı (yalnız açar, asla kapatmaz)
 
 
@@ -165,8 +168,26 @@ class Collector:
         self.bitis_bekleyen: set[str] = set()      # bildirimi aracın yüzdesini bekleyen şarjlar
         self.arac = AracTakip(FB(self.cfg["firebase_url"], self.cfg.get("base_path", ""), self.cfg.get("firebase_secret", "")),
                               self.ntfy)
+        self.klima = self.klima_kur()
         self.t_flush = self.t_meta = self.t_cmd = self.t_disc = 0.0
         self.running = True
+
+    def klima_kur(self):
+        """Togg istemcisi depoda yoktur; dosya yoksa yalnız klima çalışmaz."""
+        try:
+            from togg_klima import KlimaIstemci
+        except ImportError:
+            log.warning("togg_klima.py yok: uzaktan klima kapalı")
+            return None
+        fb = FB(self.cfg["firebase_url"], self.cfg.get("base_path", ""), self.cfg.get("firebase_secret", ""))
+
+        def hava() -> float:
+            try:
+                r = requests.get(HAVA_SIMDI, timeout=15)
+                return float(r.json()["current"]["temperature_2m"])
+            except (requests.RequestException, KeyError, TypeError, ValueError):
+                return float(self.arac.son["dis"])          # hava servisi yoksa aracın son ölçümü
+        return Klima(fb, self.ntfy, self.arac, KlimaIstemci(lambda: self.arac.t), hava)
 
     def restore_meter(self, did: str):
         """Pi hafızasında (state.json) bu cihaz yoksa — yeni cihaz ya da hafıza kaybolmuş — bu ayın ve
@@ -886,6 +907,8 @@ class Collector:
             log.warning("Pi %s komutu alındı", "kapatma" if action == "kapat" else "yeniden başlatma")
             return {"ok": True, "msg": "Pi kapanıyor; ışığı sönünce fişi çekebilirsin" if action == "kapat"
                     else "Pi yeniden başlıyor (~1 dk)"}
+        if did == "klima":
+            return self.klima.komut(action) if self.klima else {"msg": "Uzaktan klima Pi'de kurulu değil"}
         if did == "sarici":
             # Kablo çekici (ESP32-C3) komutları; değerli olanlar "ad:değer" (asagi:200 mm, inis:3.5 m)
             ad, _, deger = action.partition(":")
@@ -968,6 +991,8 @@ class Collector:
             log.warning("Ev ağı kapısı açılamadı: %s", e)
         threading.Thread(target=self.komut_dinle, daemon=True).start()
         threading.Thread(target=self.arac.dongu, daemon=True, name="arac").start()
+        if self.klima:
+            threading.Thread(target=self.klima.dongu, daemon=True, name="klima").start()
         while self.running:
             t0 = time.time()
             if t0 - self.t_meta >= 60:

@@ -8,6 +8,7 @@ import { HIZLAR, IL, TATIL, YEDEK, havaHazir, planla, yerKoord, yolHavasi, yolMe
 
 import { openYerler } from '../gidis.js';
 import { karneYollari } from '../ogrenme.js';
+import { klimaKart } from './klima.js';
 import { aracDurum, aracGelis, bolumler, hizli, sahne, sahneGuncelle } from './sahne.js';
 
 let bolum = 'arac';                // Togg sekmesinin açık bölümü
@@ -844,6 +845,7 @@ export function renderTogg(el, M, app) {
   el.innerHTML = `
     ${sahne(M)}
     <div data-slot="hizli">${hizli(M)}</div>
+    <div data-slot="klima">${klimaKart()}</div>
     <div data-slot="charge">${chargeCard(M)}</div>
     <div data-sekme></div>
     <div class="view" data-govde></div>`;
@@ -856,6 +858,7 @@ export function renderTogg(el, M, app) {
     else if (b?.hizli === 'priz') app.go('cihazlar');
     else if (b && 'kur' in b) openYerler(() => { hz.innerHTML = hizli(M); });
   });
+  el.querySelector('[data-slot="klima"]').addEventListener('click', () => app.go('togg-klima'));
   yolHavasi(...yerKoord('Antalya'), yarinGun(), ...yerKoord('İstanbul'));      // plan açılmadan hava hazır olsun (3 saatte bir sorar)
   sekme.addEventListener('click', (e) => {
     const b = e.target.closest('[data-bolum]');
@@ -912,5 +915,7 @@ export function updateTogg(el, M) {
   if (slot) slot.innerHTML = chargeCard(M);
   const hz = el.querySelector('[data-slot="hizli"]'), yeni = hizli(M);
   if (hz && hz.dataset.son !== yeni) { hz.dataset.son = yeni; hz.innerHTML = yeni; }     // saat ilerleyince İşe/Eve git değişir
+  const kl = el.querySelector('[data-slot="klima"]'), kk = klimaKart();
+  if (kl && kl.dataset.son !== kk) { kl.dataset.son = kk; kl.innerHTML = kk; }
   sahneGuncelle(el, M);
 }

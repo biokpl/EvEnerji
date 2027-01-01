@@ -14,3 +14,5 @@ collector/trumore_token.json*
 # Togg bulutuna giriş modülü: yalnız bu bilgisayarda ve Pi'de durur (depo herkese açık)
 collector/trumore.py
 collector/arac_iz.json
+# Klima servisi istemcisi: aynı nedenle yalnız yerelde
+collector/togg_klima.py

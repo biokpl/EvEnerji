@@ -36,7 +36,7 @@ import subprocess
 import sys
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -55,6 +55,8 @@ HERE = Path(__file__).resolve().parent
 CFG_FILE = HERE / "config.json"
 LOCAL_FILE = HERE / "devices_local.json"
 STATE_FILE = HERE / "state.json"
+PRIZ_KOMUT_S = 30     # bundan geç ulaşan aç/kapa uygulanmaz: kullanıcı çoktan vazgeçmiştir
+OKUMA_SINIR_S = 3.5   # yavaş yanıt veren priz bütün turu bekletmesin
 WATCHDOG_S = 600   # ağdaki priz bu kadar süre bozuk yanıt verirse servis yeniden başlar
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s",
@@ -160,7 +162,13 @@ class Collector:
         self.settings: dict = {}
         self.winder: dict = {}
         self.komut_kilit = threading.Lock()
+        self.komut_yerel = threading.local()
         self.komut_islenen = collections.deque(maxlen=200)
+        self.komut_havuz = ThreadPoolExecutor(max_workers=4, thread_name_prefix="komut")
+        self.priz_kilit: dict[str, threading.Lock] = collections.defaultdict(threading.Lock)
+        self.son_istek: dict[str, int] = {}              # priz -> en yeni aç/kapa isteğinin zamanı (ms)
+        self.son_anahtar: dict[str, tuple[float, Reading]] = {}   # priz -> (ne zaman anahtarlandı, o andaki durum)
+        self.okunan: dict = {}                            # priz -> (başlama, süren okuma)
         self.live: dict[str, Reading] = {}
         self.live_ts: dict[str, float] = {}
         self.used_nonces: dict[str, float] = {}
@@ -323,7 +331,7 @@ class Collector:
         live_out = {}
         # prizler aynı anda okunur: priz sayısı artınca tur süresi uzamasın
         provs = list(self.providers.items())
-        readings = list(self.pool.map(lambda p: p[1].read(), provs))
+        readings = self.prizleri_oku(provs)
         for (did, prov), r in zip(provs, readings):
             m = self.meta.get(did, {})
             w = r.w if r.ok else None
@@ -341,9 +349,11 @@ class Collector:
             if r.ok:
                 self.live[did] = r
                 self.live_ts[did] = now
-            live_out[did] = {"ok": r.ok, "on": r.on, "w": round(r.w or 0, 1),
-                             "v": None if r.v is None else round(r.v, 1),
-                             "a": None if r.a is None else round(r.a, 3),
+            # Tek tük okuma hatasında priz "çevrimdışı" görünmesin: 30 sn'ye kadar son bilinen durum gösterilir
+            g = r if r.ok or now - self.live_ts.get(did, 0) > 30 else self.live.get(did, r)
+            live_out[did] = {"ok": g.ok, "on": g.on, "w": round(g.w or 0, 1),
+                             "v": None if g.v is None else round(g.v, 1),
+                             "a": None if g.a is None else round(g.a, 3),
                              "ts": int(now), "err": r.err,
                              "today": round(self.meters[did].st["days"].get(day_key(now), 0), 4)}
             if did in self.sessions:
@@ -379,8 +389,41 @@ class Collector:
                     self.on_job_resume(did, m, data["gap"], end_s)
                 self.oto_kapat_kontrol(did, m, r, w, now)
             self.check_safety(did, m, r, now)
+        for did, (t, d) in list(self.son_anahtar.items()):
+            if t >= now and did in live_out:          # bu tur sürerken basıldı: eski durum yazılmasın
+                live_out[did].update(on=d.on, w=round(d.w or 0, 1), a=d.a, ok=True, ts=int(time.time()))
         if live_out:
             self.fb.safe(self.fb.patch, "live", live_out)
+
+    def prizleri_oku(self, provs) -> list[Reading]:
+        """Hepsini aynı anda okur. Geciken priz turu bekletmez: sonucu sonraki turda alınır, o arada son durumu geçerlidir."""
+        for did, prov in provs:
+            if did not in self.okunan:
+                self.okunan[did] = (time.time(), self.pool.submit(prov.read))
+        wait([self.okunan[did][1] for did, _ in provs], timeout=OKUMA_SINIR_S)
+        out = []
+        for did, _ in provs:
+            bas, f = self.okunan[did]
+            if f.done():
+                del self.okunan[did]
+                r = f.result()
+            elif time.time() - self.live_ts.get(did, 0) < 15:
+                r = self.live[did]
+            else:
+                r = Reading(ok=False, err="yanıt gecikti")
+            t, d = self.son_anahtar.get(did, (0.0, None))
+            out.append(d if d and bas <= t else r)      # okuma anahtarlamadan önce başladıysa eskidir
+        return out
+
+    def anahtarla(self, did: str, ac: bool) -> Reading:
+        """Prizi açar/kapatır ve yeni durumu hemen geçerli sayar; uygulama sonraki ölçümü beklemez."""
+        self.providers[did].set_switch(ac)
+        es = self.live.get(did)
+        r = Reading(ok=True, on=ac, w=(es.w if es and es.on and ac else 0.0), v=es.v if es else None,
+                    a=(es.a if es and es.on and ac else 0.0))
+        self.son_anahtar[did] = (time.time(), r)
+        self.live[did], self.live_ts[did] = r, time.time()
+        return r
 
     def kesinti_bak(self, did, m, r: Reading, now):
         """Şarj sürerken akım kesildiyse kaydeder (sessions/{did}/{sid}/kesinti/{baş}) ve haber verir."""
@@ -539,7 +582,7 @@ class Collector:
             return
         prov = self.providers.get(did)
         try:
-            prov.set_switch(False)
+            self.anahtarla(did, False)
         except Exception as e:
             log.warning("%s otomatik kapatılamadı: %s", did, e)
             bek["zaman"] = now + 60
@@ -838,7 +881,8 @@ class Collector:
 
     def komut_dinle(self):
         """Kablo çekici komutları beklemesin: Firebase olay akışını dinler, "sarici" komutunu hemen işler.
-        Ölçüm döngüsü (prizler) uzun sürse de Dur gecikmez. Diğer cihaz komutları ana döngüde kalır."""
+        Ölçüm döngüsü (prizler) uzun sürse de Dur gecikmez. Priz aç/kapa da buradan hemen, ayrı iş parçacığında yapılır;
+        kalan komutlar (klima, bildirim, Pi) ana döngüdedir."""
         fb = FB.__new__(FB)                    # ana döngünün oturumundan ayrı (requests.Session iş parçacığı güvenli değil)
         fb.root, fb.auth, fb.s = self.fb.root, self.fb.auth, requests.Session()
         while self.running:
@@ -861,11 +905,38 @@ class Collector:
                                 continue
                             kalem = {yol: veri} if yol and "/" not in yol else (veri if not yol else {})
                             for key, c in kalem.items():
-                                if isinstance(c, dict) and c.get("device") == "sarici" and "sig" in c:
+                                if not isinstance(c, dict) or "sig" not in c:
+                                    continue
+                                if c.get("device") == "sarici":
                                     self.komut_uygula(key, c, fb)
+                                elif c.get("device") in self.providers:
+                                    self.komut_havuz.submit(self.priz_komutu, key, c)
             except Exception as e:
                 log.warning("Komut akışı koptu: %s", self.fb.redact(e))
             time.sleep(2)
+
+    def priz_komutu(self, key, c):
+        yerel = self.komut_yerel
+        if not hasattr(yerel, "fb"):           # requests.Session iş parçacığına özel
+            yerel.fb = FB.__new__(FB)
+            yerel.fb.root, yerel.fb.auth, yerel.fb.s = self.fb.root, self.fb.auth, requests.Session()
+        try:
+            self.komut_uygula(key, c, yerel.fb)
+        except Exception as e:
+            log.warning("Priz komutu: %s", self.fb.redact(e))
+
+    def priz_uygula(self, c: dict, fb) -> dict:
+        did, ts = c["device"], int(c["ts"])
+        with self.priz_kilit[did]:             # aynı prize art arda basışlar sırayla; yalnız sonuncusu uygulanır
+            if ts < self.son_istek.get(did, 0):
+                return {"msg": "Yerine yeni istek geldi", "eski": True}
+            if time.time() - ts / 1000 > PRIZ_KOMUT_S:
+                return {"msg": "İstek geç ulaştı, uygulanmadı"}
+            r = self.execute(did, c["action"], fb)
+            if r.get("ok"):                    # ekran ölçüm turunu beklemesin
+                d = self.live[did]
+                fb.safe(fb.patch, f"live/{did}", {"ok": True, "on": d.on, "w": round(d.w or 0, 1), "a": d.a, "ts": int(time.time())})
+            return r
 
     def komut_uygula(self, key, c, fb):
         with self.komut_kilit:                 # akış ve ana döngü aynı komutu iki kez uygulamasın
@@ -873,15 +944,19 @@ class Collector:
                 return
             self.komut_islenen.append(key)
             gecerli = isinstance(c, dict) and self.verify(c)
+            priz = gecerli and c["device"] in self.providers
+            if priz:
+                self.son_istek[c["device"]] = max(self.son_istek.get(c["device"], 0), int(c["ts"]))
         res = {"ok": False, "ts": int(time.time() * 1000)}
         try:
             if not gecerli:
                 res["msg"] = "İmza geçersiz (Ayarlar > Kontrol anahtarı)"
             else:
-                res.update(self.execute(c["device"], c["action"], fb))
+                res.update(self.priz_uygula(c, fb) if priz else self.execute(c["device"], c["action"], fb))
         except Exception as e:
             res["msg"] = fb.redact(e) if hasattr(fb, "redact") else str(e)
-        log.info("Komut %s -> %s", c, res)
+        log.info("Komut %s %s -> %s", c.get("device") if isinstance(c, dict) else c, c.get("action") if isinstance(c, dict) else "",
+                 {**res, "gecen_ms": res["ts"] - int(c["ts"])} if gecerli else res)
         fb.safe(fb.put, f"command_results/{key}", res)
         fb.safe(fb.delete, f"commands/{key}")
 
@@ -938,7 +1013,7 @@ class Collector:
         if action == "on" and m.get("type") == "ev_sarj" and self.winder.get("online") \
                 and self.winder.get("state") in WINDER_BLOCKS_CHARGE:
             return {"msg": "Kablo sarılı/hareket halinde; önce kabloyu aç."}
-        prov.set_switch(action == "on")
+        self.anahtarla(did, action == "on")
         return {"ok": True, "msg": "Açıldı" if action == "on" else "Kapatıldı"}
 
     def sarj_prizi(self, ac: bool, neden: str) -> bool:
@@ -953,7 +1028,7 @@ class Collector:
                 continue
             for i in range(3):
                 try:
-                    prov.set_switch(ac)
+                    self.anahtarla(did, ac)
                     log.info("Şarj prizi %s: %s", "açıldı" if ac else "kapatıldı", neden)
                     break
                 except Exception as e:
@@ -1007,7 +1082,12 @@ class Collector:
             if t0 - self.t_disc >= 6 * 3600:
                 self.discover()
                 self.t_disc = t0
-            # komutlar ölçüm aralığı içinde de hızlı kontrol edilir
+            if time.time() - t0 > 8:
+                log.info("Ölçüm turu %.1f sn sürdü", time.time() - t0)
+            # tur uzasa da her turda en az bir kez bakılır; komutlar ölçüm aralığı içinde de hızlı kontrol edilir
+            self.run_commands()
+            self.t_cmd = time.time()
+            self.lan_isle()
             while self.running and time.time() - t0 < self.poll:
                 if time.time() - self.t_cmd >= 3:
                     self.run_commands()

@@ -1,4 +1,5 @@
 """Şarj kesintisi testleri:  python test_kesinti.py"""
+from concurrent.futures import Future
 import time
 
 import collector as C
@@ -74,7 +75,11 @@ def test_arac_dolunca_sonraki_kisa_cekis_sayilmaz():
 
 def test_kayit_ve_bildirim_uctan_uca():
     c, plug = make()
-    c.pool = type('Havuz', (), {'map': staticmethod(map), 'submit': staticmethod(lambda f, *a, **kw: f(*a, **kw))})()
+    def hemen(f, *a, **kw):
+        g = Future()
+        g.set_result(f(*a, **kw))
+        return g
+    c.pool = type('Havuz', (), {'submit': staticmethod(hemen)})()
     t, real = time.time(), time.time
     try:
         for sn, w in [(900, 1900.0), (60, 0.0), (900, 1900.0), (15, 0.0), (900, 1900.0), (300, 0.0)]:

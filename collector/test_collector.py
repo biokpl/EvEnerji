@@ -385,3 +385,101 @@ def test_bildirim_yuku():
     p = n.payload("Şarj bitti", "12 kWh", tags="white_check_mark", priority=4, open_tab="togg/bitis/1", etiket="togg-1")
     assert p["title"] == "✅ Şarj bitti" and p["url"] == "https://x.io/app/#togg/bitis/1" and p["tag"] == "togg-1"
     assert p["oncelik"] == 4 and p["buton"] == "Uygulamayı aç"
+
+
+class YavasPriz(FakePlug):
+    """Gerçekteki gibi: okuma 2 sn, aç/kapa 0,1 sn; aynı anda tek iş."""
+    def __init__(self, oku=2.0):
+        super().__init__()
+        import threading
+        self.k, self.oku, self.sayi = threading.Lock(), oku, []
+
+    def read(self):
+        r = super().read()                 # okumanın başındaki durum: bittiğinde eskimiş olabilir
+        time.sleep(self.oku)
+        return r
+
+    def set_switch(self, on):
+        with self.k:
+            time.sleep(0.1)
+            self.on = on
+            self.sayi.append(on)
+
+
+def test_okuma_surerken_basilan_dugme_eski_durumla_ezilmez():
+    import threading
+    c, _ = make()
+    c.providers["togg"] = p = YavasPriz(1.0)
+    t = threading.Thread(target=c.poll_once)
+    t.start()
+    time.sleep(0.3)
+    c.komut_uygula("k", sign("togg", "off"), c.fb)
+    assert c.fb.data["command_results"]["k"]["ok"] and c.fb.data["live"]["togg"]["on"] is False     # tur bitmeden ekranda
+    t.join()
+    assert p.on is False and c.fb.data["live"]["togg"]["on"] is False
+    c.poll_once()
+    assert c.fb.data["live"]["togg"]["on"] is False
+
+
+def test_geciken_priz_turu_bekletmez():
+    c, _ = make()
+    c.poll_once()
+    c.providers["togg"] = YavasPriz(5.0)
+    t0 = time.time()
+    c.poll_once()
+    assert time.time() - t0 < 4.2 and c.fb.data["live"]["togg"]["ok"] is True
+
+
+def test_art_arda_basista_son_istek_gecerli():
+    c, _ = make()
+    c.providers["togg"] = p = YavasPriz(0)
+    ac = sign("togg", "on")
+    time.sleep(0.01)
+    kapat = sign("togg", "off")
+    c.komut_uygula("2", kapat, c.fb)
+    c.komut_uygula("1", ac, c.fb)           # eski istek sonradan ulaştı
+    assert p.sayi == [False] and c.fb.data["command_results"]["1"]["ok"] is False
+
+
+def test_gec_ulasan_ac_kapa_uygulanmaz():
+    c, plug = make()
+    ts, nonce = int((time.time() - 45) * 1000), "n45"
+    sig = hmac.new(b"gizli", f"togg|off|{ts}|{nonce}".encode(), hashlib.sha256).hexdigest()
+    c.komut_uygula("k", {"device": "togg", "action": "off", "ts": ts, "nonce": nonce, "sig": sig}, c.fb)
+    assert plug.on is True and "geç" in c.fb.data["command_results"]["k"]["msg"]
+
+
+def test_tek_okuma_hatasi_cevrimdisi_gostermez():
+    c, plug = make()
+    c.poll_once()
+    plug.read = lambda: Reading(ok=False, err="x")
+    c.poll_once()
+    assert c.fb.data["live"]["togg"]["ok"] is True and c.fb.data["live"]["togg"]["on"] is True
+    c.live_ts["togg"] -= 40
+    c.poll_once()
+    assert c.fb.data["live"]["togg"]["ok"] is False
+
+
+def test_tuya_ac_kapa_dogrulanir_ve_yeniden_denenir():
+    import providers.tuya_local as T
+
+    class Dev:
+        def __init__(self): self.on, self.n = True, 0
+        def turn_off(self):
+            self.n += 1
+            if self.n > 1:
+                self.on = False
+            return {}
+        def status(self): return {"dps": {"1": self.on}}
+        def close(self): pass
+    p = T.TuyaPlug.__new__(T.TuyaPlug)
+    p.t, p.dps, p.d, p.fails, p.skip_until = {"dev_id": "x"}, T.DEFAULT_DPS, Dev(), 0, 0.0
+    p.set_switch(False)
+    assert p.d.on is False and p.d.n == 2
+    p.d.turn_on = lambda: {"Error": "Network Error"}
+    try:
+        p.set_switch(True)
+    except RuntimeError as e:
+        assert "ulaşılamadı" in str(e)
+    else:
+        raise AssertionError("hata bekleniyordu")

@@ -12,7 +12,7 @@ export const pendingSwitch = new Map();
 function withPending(id, live) {
   const p = pendingSwitch.get(id);
   if (!p) return live;
-  if (Date.now() > p.until || (live && live.on === p.on && (live.ts || 0) * 1000 >= p.since)) {
+  if (Date.now() > p.until || (live && live.on === p.on && (live.ts || 0) * 1000 >= p.since - 1000)) {
     pendingSwitch.delete(id);
     return live;
   }

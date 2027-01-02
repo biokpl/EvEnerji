@@ -28,7 +28,8 @@ const COLORS = [
   '#f472b6', '#ef4444', '#fb923c', '#f59e0b', '#facc15', '#a3e635',
   '#34d399', '#14b8a6', '#a16207', '#e5e7eb', '#94a3b8',
 ];
-const busy = new Set();
+const busy = new Map();   // priz -> son basışın sırası; yanıt beklenirken yeniden basılabilir, sonuncusu geçerlidir
+let basis = 0;
 let sorting = false;   // "Sırala" modu: kartlarda yukarı/aşağı okları
 
 // Kartın canlı veriyle değişen kısmı (ilk çizimde ve anlık güncellemede ortak)
@@ -390,7 +391,8 @@ export function renderCihazlar(el, M, app) {
     const turnOn = !b.classList.contains('on');
     // Düğme anında döner; Pi yeni durumu bildirince gerçek veriyle birleşir
     pendingSwitch.set(id, { on: turnOn, since: Date.now(), until: Date.now() + 20e3 });
-    busy.add(id);
+    const sira = ++basis;
+    busy.set(id, sira);
     b.classList.add('busy'); b.classList.toggle('on', turnOn);
     b.closest('.dev')?.classList.toggle('on', turnOn);
     app.store.emit('live');
@@ -398,9 +400,10 @@ export function renderCihazlar(el, M, app) {
     try {
       const r = await app.store.command(id, turnOn ? 'on' : 'off');
       ok = !!r.ok;
+      if (busy.get(id) !== sira) return;   // bu arada yeniden basıldı
       if (!ok) toast(r.msg || 'Başarısız');
       if (r.needKey) app.go('ayarlar');
-    } catch { toast('Komut gönderilemedi'); }
+    } catch { if (busy.get(id) !== sira) return; toast('Komut gönderilemedi'); }
     busy.delete(id);
     if (!ok) pendingSwitch.delete(id);   // başarısızsa eski duruma dön
     document.querySelectorAll(`[data-sw="${CSS.escape(id)}"]`).forEach((x) => x.classList.remove('busy'));

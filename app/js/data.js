@@ -20,6 +20,7 @@ export const store = {
   reason: '',
   online: false,
   lastLive: 0,
+  akisAn: 0,              // canlı akışın son açılışı
   guncelleniyor: false,   // önbellekteki veri gösteriliyor, taze veri bekleniyor
   get fb() { return LS('evEnerji.fb') || DEFAULT_FB; },
   get forcedDemo() { return LS('evEnerji.demo') === '1'; },
@@ -55,7 +56,10 @@ export const store = {
       onbellekYaz(raw);
       this.startStreams();
       refreshTimer = setInterval(() => this.reload(), 120e3);
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) this.reload(); });
+      // Arka plandan dönünce canlı akış donmuş olabilir: veri akmıyorsa yeniden açılır
+      const akisBak = (ms) => { if (!document.hidden && this.mode === 'live' && Date.now() - Math.max(this.lastLive, this.akisAn) > ms) this.startStreams(); };
+      setInterval(() => akisBak(30e3), 10e3);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) { akisBak(5e3); this.reload(); } });
       this.emit(ilk ? 'all' : 'reload');
     } catch (e) {
       console.warn(e);
@@ -79,7 +83,7 @@ export const store = {
     if (this.mode !== 'live') return;
     try {
       const raw = await loadAll(this.fb);
-      raw.live = { ...raw.live, ...this.raw.live };
+      raw.live = canliBirlestir(raw.live, this.raw.live);
       this.raw = raw;
       onbellekYaz(raw);
       this.online = true;
@@ -88,7 +92,7 @@ export const store = {
   },
 
   startStreams() {
-    es?.close(); esWinder?.close(); esKlima?.close();
+    es?.close(); esWinder?.close(); esKlima?.close(); this.akisAn = Date.now();
     es = stream(`${this.fb}/live.json`, (path, data) => {
       this.raw.live = applyPatch(this.raw.live || {}, path, data);
       this.lastLive = Date.now(); this.online = true;
@@ -126,11 +130,12 @@ export const store = {
     const nonce = crypto.getRandomValues(new Uint32Array(2)).join('');
     const sig = await hmacHex(this.key, `${device}|${action}|${ts}|${nonce}`);
     const { name } = await req('POST', `${this.fb}/commands.json`, { device, action, ts, nonce, sig });
-    for (let i = 0; i < 30; i++) {
-      await sleep(700);
-      const r = await req('GET', `${this.fb}/command_results/${name}.json`);
+    for (const son = Date.now() + 20e3; Date.now() < son;) {
+      await sleep(300);
+      const r = await req('GET', `${this.fb}/command_results/${name}.json`).catch(() => null);
       if (r) { req('DELETE', `${this.fb}/command_results/${name}.json`).catch(() => {}); return r; }
     }
+    req('DELETE', `${this.fb}/commands/${name}.json`).catch(() => {});   // sonradan kendiliğinden uygulanmasın
     return { ok: false, msg: 'Pi yanıt vermedi. Servis çalışıyor mu?' };
   },
 };
@@ -194,6 +199,13 @@ function stream(url, onData, onError) {
   });
   s.onerror = () => onError && onError();
   return s;
+}
+
+/** Sunucudan okunan ile akıştan gelen canlı veri: her cihazda yeni olan geçerlidir. */
+export function canliBirlestir(sunucu, akis) {
+  const out = { ...(sunucu || {}) };
+  for (const [id, L] of Object.entries(akis || {})) if (!out[id] || (L?.ts || 0) >= (out[id].ts || 0)) out[id] = L;
+  return out;
 }
 
 function applyPatch(obj, path, data) {

@@ -108,21 +108,24 @@ export function parcalar(sessions, { cap, eff, hedef, hava }) {
 // 20 km/s'te 1 kW, 100 km'de 5 kWh eder. Temel, karnesi çıkarılan yolculuk DIŞINDAKİLERİN ortalamasıdır.
 // Her yolculuk tek başına değerlendirilir. Eskiden 30 km dolması beklenirdi: pil yüzdesinin yuvarlaması içindi, artık gerekmiyor.
 // EN_AZ_KM'den kısa yol hiç sayılmaz: soğuk araç ilk kilometrelerde kabini ve pili ısıtır, iyi sürülse de kötü görünür.
-const EN_AZ_KM = 5;
+// EN_AZ_HIZ'den yavaş çıkan kayıtta park süresi yola karışmıştır (31.12.2026: 17 km, 676 dk); ne puanlanır ne temele girer.
+// Temel ortalama değil ortancadır: tek bozuk kayıt bütün sürüşleri "fazla" göstermesin.
+const EN_AZ_KM = 5, EN_AZ_HIZ = 12;
 const YUK0 = 0.5, YUK_C = 0.15;    // kW; kW/°C (KONFOR altındaki her derece)
 export function karneYollari(yollar, hava) {
   const y = [];
   for (const v of [...yollar].sort((a, b) => a.zaman - b.zaman)) {
     const h = hava[gunKey(v.zaman)], T = h ? ((new Date(v.zaman * 1000).getHours() < 13 ? h.sabah : h.aksam) ?? h.ort) : null;
-    if (!(v.km >= EN_AZ_KM && v.dk > 0 && v.tuk > 0) || T == null) continue;
+    if (!(v.km >= EN_AZ_KM && v.dk > 0 && v.tuk > 0) || v.km / (v.dk / 60) < EN_AZ_HIZ || T == null) continue;
     y.push({ t: v.zaman, km: v.km, dk: v.dk, c: v.tuk, T, yuk: (YUK0 + YUK_C * Math.max(0, KONFOR - T)) * (100 / (v.km / (v.dk / 60))) });
   }
-  const kmOf = (l) => l.reduce((t, o) => t + o.km, 0), ort = (l, f) => l.reduce((t, o) => t + o.km * f(o), 0) / kmOf(l);
+  const kmOf = (l) => l.reduce((t, o) => t + o.km, 0);
+  const ortanca = (l, f) => { const s = l.map((o) => [f(o), o.km]).sort((a, b) => a[0] - b[0]), yari = kmOf(l) / 2; let t = 0; for (const [v, w] of s) { t += w; if (t >= yari) return v; } return s.at(-1)[0]; };
   return y.map((o) => {
     const diger = y.filter((x) => x !== o);
     if (kmOf(diger) < 60) return null;                               // karşılaştıracak yol yok
-    return { t2: o.t, km: o.km, T: o.T, hiz: o.km / (o.dk / 60), ger: o.c, bek: ort(diger, (x) => x.c - x.yuk) + o.yuk };
-  }).filter(Boolean);
+    return { t2: o.t, km: o.km, T: o.T, hiz: o.km / (o.dk / 60), ger: o.c, bek: ortanca(diger, (x) => x.c - x.yuk) + o.yuk };
+  }).filter(Boolean).map((o) => ({ ...o, fark: (o.ger / o.bek - 1) * 100 }));   // fark: beklenenden % kaç fazla (+) / az (−)
 }
 
 // Km tahmini: kullanıcının düzeni — hafta içi 08:00 işe ~20 km, 17:00 dönüş ~20 km. İki şarj arasında kaç iş

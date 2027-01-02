@@ -28,8 +28,10 @@ TARAMA_KILIDI = threading.Lock()
 class TuyaPlug:
     son_arama = 0.0          # son adres arama zamanı (sınıf düzeyinde varsayılan; __init__ da kurar)
     can_switch = True
+    kilit = threading.Lock()  # okuma ile aç/kapa aynı anda prize gitmesin (__init__ her prize kendi kilidini verir)
 
     def __init__(self, dev_id: str, local: dict):
+        self.kilit = threading.Lock()
         self.t = local["tuya"]
         self.dps = {**DEFAULT_DPS, **self.t.get("dps", {})}
         self.scale = {**DEFAULT_SCALE, **self.t.get("scale", {})}
@@ -61,6 +63,10 @@ class TuyaPlug:
         return None if v is None else float(v) * self.scale[key]
 
     def read(self) -> Reading:
+        with self.kilit:
+            return self._oku()
+
+    def _oku(self) -> Reading:
         now = time.monotonic()
         if now < self.skip_until:           # art arda hata: prize toparlanması için ara ver
             return Reading(ok=False, err=self.last_err)
@@ -136,6 +142,26 @@ class TuyaPlug:
             log.debug("%s tazeleme isteği gitmedi: %s", self.t["dev_id"], e)
 
     def set_switch(self, on: bool) -> None:
-        res = self.d.turn_on() if on else self.d.turn_off()
-        if isinstance(res, dict) and res.get("Error"):
-            raise RuntimeError(res["Error"])
+        """Açar/kapatır ve prizin gerçekten o duruma geçtiğini okuyarak doğrular; olmadıysa bir kez daha dener."""
+        hata = "priz yanıt vermedi"
+        with self.kilit:
+            for deneme in range(2):
+                try:
+                    res = self.d.turn_on() if on else self.d.turn_off()
+                    if isinstance(res, dict) and res.get("Error"):
+                        raise RuntimeError(res["Error"])
+                    st = self.d.status()
+                    son = (st.get("dps") or {}).get(self.dps["switch"]) if isinstance(st, dict) else None
+                    if son is None or bool(son) == on:      # komutu kabul etti; okunamadıysa sonraki ölçüm gösterir
+                        self.fails, self.skip_until = 0, 0.0
+                        return
+                    hata = "priz durum değiştirmedi"
+                except Exception as e:
+                    hata = str(e)
+                    try:
+                        self.d.close()
+                    except Exception:
+                        pass
+                if deneme == 0:
+                    time.sleep(0.3)
+        raise RuntimeError(f"Prize ulaşılamadı: {hata}")

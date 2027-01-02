@@ -26,10 +26,20 @@ function yillar(M) {
 }
 function yilModeli(M, yil) {
   if (yil === M.y) return M;
-  if (yilOnbellek?.raw === M.raw && yilOnbellek.yil === yil) return yilOnbellek.M;
-  const Y = build(M.raw, { now: new Date(yil, 11, 31, 23, 59).getTime() });
-  yilOnbellek = { raw: M.raw, yil, M: Y };
-  return Y;
+  if (yilOnbellek?.raw !== M.raw) yilOnbellek = { raw: M.raw, yil: {} };
+  return yilOnbellek.yil[yil] ||= build(M.raw, { now: new Date(yil, 11, 31, 23, 59).getTime() });
+}
+// Sürüşün beklenene göre sözü: yol kartı ve karne aynı ölçüyü kullanır
+const farkSozu = (f) => (Math.round(Math.abs(f)) < 1 ? { yuz: '', ad: 'beklendiği gibi' } : { yuz: `%${num(Math.abs(f))}`, ad: f < 0 ? 'az' : 'fazla' });
+// LPG'li araca göre biriken: aracı aldığından beri bütün yıllar. Yol aracın km sayacından, gider evde ve dışarıda ödenenden.
+export function tasarruf(M) {
+  const c = M.car, lpg100 = ((Number(c.lpg_l100) || 10) * (Number(c.lpg_tl) || 50.7)) / 100;
+  const Y = yillar(M).map((y) => yilModeli(M, y)), evTl = Y.reduce((t, x) => t + (x.evTl || 0), 0);
+  const odo = Number(M.raw?.arac?.odo) || 0, bas = c.takvim?.tescil || null;
+  if (odo > 0) { const gider = evTl + (M.disSarj || []).reduce((t, d) => t + (Number(d.tl) || 0), 0); return { km: odo, lpgTl: odo * lpg100, gider, tl: odo * lpg100 - gider, bas }; }
+  // km sayacı okunamıyorsa: yalnız evde şarjla gidilen yol, yıl yıl
+  const km = Y.reduce((t, x) => t + (x.per100Duvar > 0 ? (x.evYtd / x.per100Duvar) * 100 : 0), 0);
+  return km > 0 ? { km, lpgTl: km * lpg100, gider: evTl, tl: km * lpg100 - evTl, bas } : null;
 }
 
 // Şarj sürerken akımın kesildiği anlar (Pi yazar): sessions/{cihaz}/{sid}/kesinti/{başlangıç} = {sn, tur, v}
@@ -215,7 +225,9 @@ export function yollarCard(M) {
   const on = Y.slice(1, 40).filter((y) => y.tuk > 0), onKm = on.reduce((t, y) => t + y.km, 0);
   const ort = onKm >= 30 ? on.reduce((t, y) => t + y.tuk * y.km, 0) / onKm : null;
   const fark = ort && s.tuk ? Math.round((s.tuk / ort - 1) * 100) : null;
-  const soz = fark == null ? '' : Math.abs(fark) < 5 ? '<em>her zamanki gibi</em>' : `<em class="${fark < 0 ? 'iyi' : 'cok'}">her zamankinden %${Math.abs(fark)} ${fark < 0 ? 'az' : 'fazla'}</em>`;
+  // Karneye giren yolculukta karnenin ölçüsü kullanılır (hava ve trafik hesaba katılır); iki kart çelişmesin
+  const krn = karneYollari(Y, M.hava).find((p) => p.t2 === s.zaman), kf = krn ? farkSozu(krn.fark) : null;
+  const soz = kf ? `<em class="${!kf.yuz ? '' : krn.fark < 0 ? 'iyi' : 'cok'}">${kf.yuz ? `beklenenden ${kf.yuz} ${kf.ad}` : kf.ad}</em>` : fark == null ? '' : Math.abs(fark) < 5 ? '<em>her zamanki gibi</em>' : `<em class="${fark < 0 ? 'iyi' : 'cok'}">her zamankinden %${Math.abs(fark)} ${fark < 0 ? 'az' : 'fazla'}</em>`;
   // Liste o günün bütün yolculuklarını gösterir (en sondaki dahil); gün başlığındaki toplam görünen satırların toplamıdır
   const liste = Y.slice(0, yolHepsi ? 40 : 5), enUzun = Math.max(...liste.map((y) => y.km));
   const gunler = [...new Set(liste.map(gunId))];
@@ -394,17 +406,14 @@ function openYolculuk(M) {
 
 // Sürüş karnesi (yolculuk yolculuk, havaya göre beklenenle kıyas) + LPG'ye göre tasarruf kumbarası
 function karneCard(M) {
-  const c = M.car, lpgTl = Number(c.lpg_tl) || 50.7, lpgL = Number(c.lpg_l100) || 10;
+  const c = M.car;
   const parca = karneYollari(M.yollar, M.hava).slice(-6);
   const birim = M.toggAyBirim(M.mi) / (M.carEff || 0.87);                       // bataryaya giren 1 kWh'in ₺'si
   const kart = parca.map((p) => {
-    return { p, puan: (p.bek / p.ger) * 100, tl: ((p.bek - p.ger) / 100) * p.km * birim };
+    return { p, tl: ((p.bek - p.ger) / 100) * p.km * birim };
   });
   const son = kart[kart.length - 1];
-  // Kumbara: bu yıl LPG'li araca göre biriken (km kartıyla aynı hesap)
-  const ev = M.evAvgTl > 0 ? (M.per100Duvar * M.evAvgTl) / 100 : null, lpg = (lpgL * lpgTl) / 100;
-  const kmYil = M.per100Duvar > 0 ? (M.evYtd / M.per100Duvar) * 100 : 0;
-  const biriken = ev != null ? kmYil * lpg - M.evTl : null;            // bu yıl LPG'ye gidecek − Togg'a ödenen
+  const tas = tasarruf(M), biriken = tas ? tas.tl : null;
   const K = c.kumbara || {};
   const hedef = Number(K.tutar) || 0;
   const oran = hedef && biriken != null ? Math.min(100, (biriken / hedef) * 100) : null;
@@ -413,12 +422,12 @@ function karneCard(M) {
   <div class="card karar karne evde">
     <div class="kr-head">
       <div><div class="kr-lbl">Sürüş karnesi</div>
-        <div class="kr-title">${son ? (son.puan >= 100 ? `Beklenenden <span style="color:var(--good)">%${num(son.puan - 100)}</span> verimli` : `Beklenenden <span style="color:var(--mid)">%${num(100 - son.puan)}</span> fazla`) : 'Sürüş bekleniyor'}</div></div>
-      ${son ? `<span class="kr-pill" style="--pc:${son.puan >= 100 ? 'var(--good)' : 'var(--mid)'}">${son.tl >= 0 ? '+' : '−'}${num(Math.abs(son.tl))} ₺</span>` : ''}
+        <div class="kr-title">${son ? (() => { const f = farkSozu(son.p.fark); return f.yuz ? `Beklenenden <span style="color:var(${son.p.fark < 0 ? '--good' : '--mid'})">${f.yuz}</span> ${f.ad}` : 'Tam beklendiği gibi'; })() : 'Sürüş bekleniyor'}</div></div>
+      ${son ? `<span class="kr-pill" style="--pc:${son.p.fark <= 0 ? 'var(--good)' : 'var(--mid)'}">${son.tl >= 0 ? '+' : '−'}${num(Math.abs(son.tl))} ₺</span>` : ''}
     </div>
     ${son ? `<p class="kr-not">Son sürüş: ${new Date(son.p.t2 * 1000).toLocaleString('tr-TR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} · ${num(son.p.km)} km · ${num(son.p.T, 0)} °C · ort. ${num(son.p.hiz, 0)}&nbsp;km/s<br>Bu hava ve trafikte beklenen ${num(son.p.bek, 1)} · aracın ölçtüğü ${num(son.p.ger, 1)} kWh/100 km</p>
     ${(() => {
-      const fark = kart.map((k) => k.puan - 100), ort = fark.reduce((t, x) => t + x, 0) / fark.length;
+      const fark = kart.map((k) => -k.p.fark), ort = fark.reduce((t, x) => t + x, 0) / fark.length;
       const iyi = fark.filter((x) => x >= 0).length, enIyi = Math.max(...fark), enKotu = Math.min(...fark);
       const yz = (x) => (Math.abs(x) < 0.05 ? '%0' : `${x > 0 ? '+' : '−'}%${num(Math.abs(x), Math.abs(x) < 1 ? 1 : 0)}`);
       return `<div class="kn-ozet">
@@ -427,8 +436,9 @@ function karneCard(M) {
       </div>`;
     })()}` : ''}
     ${biriken != null ? `<div class="kr-cam">
-      <div class="kr-row" style="margin-top:0"><span class="kr-lbl">Tasarruf kumbarası · ${M.y}</span><button class="kn-hedef" id="kn-hedef">${icon('edit')}</button></div>
+      <div class="kr-row" style="margin-top:0"><span class="kr-lbl">Tasarruf kumbarası${tas.bas ? ` · ${new Date(tas.bas).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })}’dan beri` : ''}</span><button class="kn-hedef" id="kn-hedef">${icon('edit')}</button></div>
       <div class="kn-tutar"><b>≈ ${num(biriken)} ₺</b><span>LPG'li araca göre cebinde kaldı</span></div>
+      <div class="kr-not">${num(tas.km)} km · LPG ${num(tas.lpgTl)} ₺ − şarj ${num(tas.gider)} ₺</div>
       ${hedef ? `<div class="kr-bar"><i style="width:${oran.toFixed(1)}%;background:var(--good)"></i></div>
       <p class="kr-not">${esc(K.ad || 'Hedef')}: ${num(hedef)} ₺ · %${num(oran)}${oran >= 100 ? ' · hedefe ulaştın' : ` · ≈ ${num(hedef - biriken)} ₺ kaldı`}</p>`
       : '<p class="kr-not">Bir hedef koy (örneğin kışlık lastik); ilerlemesini burada izle.</p>'}

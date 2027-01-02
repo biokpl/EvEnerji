@@ -1,5 +1,6 @@
 // Togg sekmesinin sahnesi: kırmızı T10X, büyük şarj yüzdesi, ışık çubuğu, hızlı düğmeler ve bölüm sekmeleri
 import { gidis, gidisDugme } from '../gidis.js';
+import { camGuncelle, camTak } from './canli.js';
 import { hm, icon, motionOK, num } from '../ui.js';
 
 const DILIM = 30;                                                    // ışık çubuğundaki LED sayısı
@@ -106,7 +107,17 @@ let oynayan = null;
 // Araç gelirken kamera yaklaşır (0,7 → 1; çizimlerin ZUM eğrisi, 4 karede bir). Duvar, zemin, sayı ve yansıması da aynı noktadan (kaçış noktası) birlikte büyür
 const ZUM = [[0, .7], [44, .7], [48, .7052], [52, .7237], [56, .7528], [60, .7894], [64, .8304], [68, .8728], [72, .9136], [76, .9497], [80, .9781], [84, .9957], [88, 1], [102, 1]]
   .map(([k, scale]) => ({ scale, offset: k / 102 }));
+let kam = 'bitir';
+function zum() {                                             // cam rakamlı sahne (canli.js) aynı yaklaşmayı izler
+  if (kam === 'bekle') return .7;
+  const o = (Date.now() - sonGelis) / GELIS_MS; if (kam !== 'oyna' || o >= 1) return 1;
+  const i = Math.max(1, ZUM.findIndex((x) => x.offset >= o)), a = ZUM[i - 1], b = ZUM[i];
+  return a.scale + (b.scale - a.scale) * ((o - a.offset) / (b.offset - a.offset));
+}
+const camDurum = (A) => (A.sarjda ? 'sarj' : A.soc <= (A.alt ?? 20) ? 'az' : 'normal');
+export function camRakam(el, M) { const k = el.querySelector('[data-sahne]'), A = M.aracSimdi; if (k && A) camTak(k, A.soc, camDurum(A), zum); }
 function kamera(k, durum) {                                  // durum: 'bekle' (uzakta dur) | 'oyna' | 'bitir'
+  kam = durum;
   const s = k.closest('.sahne')?.querySelector(':scope > .sh-yuzde'), L = [...k.querySelectorAll('.sh-zoom')];
   if (s) { s.style.transformOrigin = `${k.offsetLeft - s.offsetLeft + k.offsetWidth * .4933}px ${k.offsetTop - s.offsetTop + k.offsetHeight * .3793}px`; L.push(s); }
   for (const x of L) {
@@ -148,8 +159,10 @@ export async function aracGelis(el, yeni = true) {
   await bekle(DURDU_MS + 120); far.animate(SELEKTOR, 380);                                   // park edince iki hızlı selektör
   await bekle(GELIS_MS - DURDU_MS); im.replaceWith(netles(duran, 350)); URL.revokeObjectURL(im.src);
   await bekle(450);
+  oynayan.parentElement?.classList.add('indi');                                               // altta ışıklı araç hazır; üstteki yumuşakça çekilir
+  if (oynayan.closest('.canli')) await oynayan.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {});
   const p = oynayan.parentElement; oynayan.remove(); oynayan = null;
-  p?.classList.remove('geliyor'); p?.classList.add('geldi');
+  p?.classList.remove('geliyor', 'indi'); p?.classList.add('geldi');
 }
 
 // Canlı şarjda: sahneyi yeniden kurmadan yalnız sayılar ve LED'ler
@@ -164,7 +177,7 @@ export function sahneGuncelle(el, M) {
     k.querySelector('.sh-durum').innerHTML = `<i></i>${d.ad}`;
     const st = k.querySelector('.sh-saat'); if (d.saat) { if (st) st.lastChild.textContent = d.saat; } else st?.remove();
   }
-  yaz('soc', num(A.soc)); yaz('menzil', num(A.menzil));
+  camGuncelle(A.soc, camDurum(A)); yaz('soc', num(A.soc)); yaz('menzil', num(A.menzil));
   const ek = k.querySelector('[data-sh="ekran"]'), ekm = ekranKm(M); if (ek && ek.innerHTML !== ekm) ek.innerHTML = ekm;
   // Yeni LED yanınca hepsi birlikte yenilenir; tek tek eklenen LED dalganın evresinden kopuyordu
   const c = k.querySelector('.sh-cubuk'), n = Array.from({ length: DILIM }, (_, i) => ((i + 0.5) / DILIM) * 100 <= A.soc).filter(Boolean).length;

@@ -9,7 +9,7 @@ import { HIZLAR, IL, TATIL, YEDEK, havaHazir, planla, yerKoord, yolHavasi, yolMe
 import { openYerler } from '../gidis.js';
 import { karneYollari } from '../ogrenme.js';
 import { klimaKart } from './klima.js';
-import { aracDurum, aracGelis, bolumler, hizli, sahne, sahneGuncelle } from './sahne.js';
+import { aracDurum, aracGelis, camRakam, bolumler, hizli, sahne, sahneGuncelle } from './sahne.js';
 
 let bolum = 'arac';                // Togg sekmesinin açık bölümü
 let showAll = false;
@@ -859,7 +859,7 @@ export function renderTogg(el, M, app) {
     <div data-slot="charge">${chargeCard(M)}</div>
     <div data-sekme></div>
     <div class="view" data-govde></div>`;
-  aracGelis(el, !el.classList.contains('no-anim'));
+  aracGelis(el, !el.classList.contains('no-anim')); camRakam(el, M);
   const govde = el.querySelector('[data-govde]'), sekme = el.querySelector('[data-sekme]');
   const hz = el.querySelector('[data-slot="hizli"]');
   hz.addEventListener('click', (e) => {

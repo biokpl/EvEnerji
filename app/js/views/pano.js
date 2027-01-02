@@ -1,6 +1,7 @@
 // Pano: akşam sahnesi (ev + T10X + canlı elektrik), bugünün özeti, yıllık limit, son 30 gün, Togg'un kazancı, uyarılar
 import { colors, mount, stackedBars } from '../charts.js';
 import { kademeSiniri } from '../tariff.js';
+import { evGuncelle, evTak, gunIsigi } from './canli.js';
 import { AYLAR, ayDa, ayDan, dur, esc, icon, kwh, num, pct, tl, wattFine, motionOK } from '../ui.js';
 
 // Güç değerini sayı + birim olarak ayırır (birim ayrı, küçük yazılır)
@@ -21,12 +22,13 @@ function akis(M) {
 }
 
 // Sahne koordinatları: 1180 × 1430'luk görüntü (gece img/ev-sahne.webp, gündüz img/ev-gunduz.webp)
+// Durağan görüntü yalnız canlı sahne (canli.js) hazırlanana dek ya da WebGL2 yoksa görünür
 function sahne(M) {
-  const f = akis(M);
+  const f = akis(M), ad = gunIsigi() > 0.4 ? 'ev-gunduz' : 'ev-sahne';
   return `
   <section class="ps ${f.sarj ? 'sarj' : ''}" data-ps>
-    <img src="img/${document.documentElement.dataset.theme === 'light' ? 'ev-gunduz' : 'ev-sahne'}.webp" alt="Ev ve kapının arkasında kırmızı Togg T10X" width="1180" height="1430">
-    <img class="ps-kablo" src="img/${document.documentElement.dataset.theme === 'light' ? 'ev-gunduz' : 'ev-sahne'}-kablo.webp" alt="" style="left:14.831%;top:28.671%;width:17.712%">
+    <img src="img/${ad}.webp" alt="Ev ve kapının arkasında kırmızı Togg T10X" width="1180" height="1430">
+    <img class="ps-kablo" src="img/${ad}-kablo.webp" alt="" style="left:14.831%;top:28.671%;width:17.712%">
     <svg viewBox="0 0 1180 1430" aria-hidden="true">
       <defs><path id="psK" pathLength="100" d="M202 436 C202 454 202 510 202 544 C202 578 203 611 204 642 C205 673 207 701 208 728 C209 755 210 780 212 804 C214 828 216 850 218 871 C220 892 222 910 225 927 C228 944 230 960 233 973 C236 986 240 998 243 1008 C246 1018 250 1026 254 1032 C258 1038 262 1042 267 1044 C272 1046 276 1045 281 1042 C286 1039 292 1035 297 1027 C302 1019 311 1001 314 996"/><mask id="psA" maskUnits="userSpaceOnUse" x="150" y="400" width="260" height="710"><image href="img/kapi-maske.webp" x="150" y="400" width="260" height="710"/></mask></defs>
       <g mask="url(#psA)">${isin('psK')}</g>
@@ -234,6 +236,7 @@ export function renderPano(el, M, app) {
     ${kazanc(M)}
     ${uyari.length ? `<section class="card"><h2>Bilmen gerekenler</h2><div class="uylar">${uyari.join('')}</div></section>` : ''}`;
 
+  evTak(el.querySelector('[data-ps]'), akis(M).sarj);
   el.querySelectorAll('[data-go]').forEach((k) => k.addEventListener('click', () => app.go(k.dataset.go)));
 
   if (M.home) {
@@ -267,7 +270,7 @@ export function updatePano(el, M) {
   if (M.home) { set('todayHome', num(M.todayHome, 1)); set('todayTl', tl(M.todayHome * M.priceNow, 0)); }
   set('ayTl', num(M.monthTlNow));
   const bar = el.querySelector('[data-live-bar="ay"]'); if (bar) bar.style.width = `${ayOran(M)}%`;
-  el.querySelector('[data-ps]')?.classList.toggle('sarj', f.sarj);
+  el.querySelector('[data-ps]')?.classList.toggle('sarj', f.sarj); evGuncelle(f.sarj);
   const slot = el.querySelector('[data-slot="charge"]');
   if (slot) slot.innerHTML = chargeCard(M);
 }

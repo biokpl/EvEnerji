@@ -12,6 +12,8 @@ import { renderEv, updateEv } from './views/ev.js';
 import { renderCihazlar, updateCihazlar } from './views/cihazlar.js';
 import { renderSarici, renderSariciAyar, updateSarici, updateSariciAyar } from './views/sarici.js';
 import { renderAyarlar } from './views/ayarlar.js';
+import { gunIsigi, havaVer } from './views/canli.js';
+import { EkranHava } from './views/ekran_hava.js';
 import { initKeypad } from './keypad.js';
 import { cikisYap, girisYap, oturum } from './auth.js';
 
@@ -175,6 +177,9 @@ function temaKontrol() {
 }
 setInterval(temaKontrol, 30 * 1000);
 document.addEventListener('visibilitychange', temaKontrol);
+// Gerçek hava: Togg sahnesi ve ekranın camı (damla, kar) her sayfada aynı bilgiyi izler
+const ekranHava = new EkranHava(() => (gunIsigi() > 0.4 ? 'img/ev-gunduz.webp' : 'img/ev-sahne.webp'));
+function havaEkrana() { const h = store.raw?.status?.hava || null; havaVer(h); ekranHava.hava(h); }
 window.addEventListener('sheet-kapandi', temaKontrol);
 
 // Veritabanı kilitli ve oturum yok (ya da yetkisiz hesap): Google ile giriş ekranı
@@ -201,6 +206,7 @@ function renderGiris() {
 let pending = false;
 store.subscribe((kind) => {
   if (kind === 'giris') return renderGiris();
+  havaEkrana();
   if (kind === 'live') return onLive();
   if (kind === 'reload') { if (M) header(); refresh({ silent: true }); return; }
   if (pending) return;

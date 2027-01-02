@@ -294,17 +294,25 @@ vec3 boncuk(vec2 p,float olc,float esik,float t){p/=olc;vec2 h=floor(p);vec3 o=v
   for(int i=0;i<4;i++){vec2 k=h+vec2(i&1,i>>1)-.5+.0;k=floor(p-.5)+vec2(i&1,i>>1);float r=h2(k+olc),r2=h2(k*1.7+3.);if(r<esik)continue;
     vec2 m=k+.5+(vec2(r2,h2(k+9.))-.5)*.6,d=p-m;d.y*=.86;float R0=(.16+.30*fract(r*17.))*smoothstep(0.,.12,fract(t*.045+r2*3.));float l=length(d)/R0;
     if(l<1.){o=vec3(d/R0,1.-smoothstep(.72,1.,l));}}return o;}
+// Aracın zemindeki aynası (araç resmi pikseliyle): her sütun, o yüzeyin yere indiği çizgiden çevrilir; ön yüz ile yan yüzün çizgisi ön köşede birleşir
+float yer(float x){return x<650.?532.+(x-178.)*.0502:545.-.1639*(x-715.);}
+vec4 ayna(vec2 q,float buz){float g=yer(q.x),uz=q.x<830.?517.-.1245*(q.x-305.):452.+.038*(q.x-830.),h=max(0.,q.y-g);vec4 t=vec4(0.);
+  for(int i=0;i<7;i++){float k=(float(i)-3.)/3.,w=exp(-k*k*1.5);vec2 s=vec2(q.x+(h2(q+float(i))-.5)*(1.+h*.05)*buz,2.*g-q.y+k*(1.+h*.13)*buz);vec4 r=vec4(0.);
+    if(s.x>2.&&s.x<1318.&&s.y>2.&&s.y<600.){r=textureLod(C,s/vec2(1320.,650.),min(3.5,h*.022*buz));r.rgb=L(r.rgb)*r.a;}
+    float alt=smoothstep(168.,182.,s.x)*smoothstep(1200.,1188.,s.x)*smoothstep(418.,428.,s.y);r.a=max(r.a,alt);t+=r*w;}          // gövdenin altı: karanlık
+  t/=4.166;return t*smoothstep(uz-5.,uz+7.,q.y);}
 // ORG/KT: aracın ekrandaki yeri; ZM: araç gelirken kameranın yaklaşması (kaçış noktasından); ARAC: araç sahnede mi
 void main(){vec2 p=(v*EKR-ORG)/KT+vec2(-36.,165.),pe=p;p=vec2(181.05,247.2)+(p-vec2(181.05,247.2))/ZM;rk2=mix(RK,vec3(1.),.30);vec3 c;
-  vec2 cu=(pe-vec2(-36.,165.))/vec2(440.,216.67),cz=(p-vec2(-36.,165.))/vec2(440.,216.67);float ic=step(0.,cu.x)*step(cu.x,1.)*step(0.,cu.y)*step(cu.y,1.)*ARAC;vec4 a=texture(C,cu);a.a*=ic;vec3 m=texture(M,cu).rgb*ic;
+  vec2 cu=(pe-vec2(-36.,165.))/vec2(440.,216.67),cz=(p-vec2(-36.,165.))/vec2(440.,216.67);float ic=step(0.,cu.x)*step(cu.x,1.)*step(0.,cu.y)*step(cu.y,1.)*ARAC;vec4 a=texture(C,cu);a.a*=ic*smoothstep(.02,.06,a.a);vec3 m=texture(M,cu).rgb*ic;
   if(p.y<DIP)c=hale(p,0.);
   else{float q=p.y-DIP,d=3087.*.987/max(1.,(p.y-165.)/216.67*533.8-205.6),mx=(cz.x-.4933)*1054./3087.*d;
     // cilalı beton: uzaklaştıkça yayılan yansıma
     float yr=fb(vec2(mx*3.,d*1.6)),in1=ns(vec2(mx*40.,d*18.));vec3 y=vec3(0.);float tp=0.;
     for(int i=0;i<9;i++){float k=(float(i)-4.)/4.,w=exp(-k*k*1.6);vec2 s=vec2(p.x+(yr-.5)*5.+(h2(p+float(i))-.5)*(2.+q*.06),DIP-q*(1.02+k*.16)-k*(3.+q*.10));y+=hale(vec2(s.x,max(s.y,3.)),1.)*w;tp+=w;}y/=tp;
+    vec4 ay=ayna(cu*vec2(1320.,650.),mix(1.,.45,ISL))*ARAC;y=y*(1.-ay.a)+ay.rgb*mix(.62,1.,ACK);float gl=texture(AK,cu).b*ic;y*=1.-.85*smoothstep(.1,.9,gl);
     float fre=mix(.85,.42,clamp(q/133.,0.,1.))*(.72+.5*yr);vec2 dr=abs(fract(vec2(mx,d)/1.2+.37)-.5)*1.2;float dz=smoothstep(.0,.010,min(.6-dr.x,(.6-dr.y)*.5));
-    vec3 zb=mix(vec3(.012,.014,.018),vec3(.62,.63,.65),ACK)*(.8+.4*yr);
-    c=zb*(1.+.8*in1*.2)+y*fre*mix(1.,.75,ACK)+RK*.05*exp(-q/50.);c*=mix(.72,1.,dz);
+    vec3 zb=mix(vec3(.012,.014,.018),vec3(.62,.63,.65),ACK)*(.8+.4*yr)*exp(-4.4*gl)*(1.-.34*ACK*ay.a*smoothstep(150.,30.,cu.y*650.-yer(cu.x*1320.)));
+    c=zb*(1.+.8*in1*.2)+y*fre*mix(1.,.75,ACK)+RK*.05*exp(-q/50.)*(1.-gl);c*=mix(.72,1.,dz);
     // aracın altında toplanan ışık
   }
   float dk=exp(-abs(p.y-DIP)/3.);c*=1.-.35*dk;
@@ -314,14 +322,14 @@ void main(){vec2 p=(v*EKR-ORG)/KT+vec2(-36.,165.),pe=p;p=vec2(181.05,247.2)+(p-v
     if(YAG>.01){for(int i=0;i<2;i++){vec2 g=vec2(p.x,q*2.6)/(17.+float(i)*9.)+float(i)*3.7,h=floor(g),f=fract(g)-.5;float r=h2(h+float(i)*9.),t=fract(T*(1.7+r)+r*7.);f-=(vec2(h2(h+3.),h2(h+5.))-.5)*.45;float w=length(f)-t*.33;c+=(RK*.5+mix(.05,.35,ACK))*exp(-w*w*700.)*(1.-t)*step(.4,r)*YAG*.5*(1.-ak.b);}}
     if(KR>.005){float pr=1./max(.10,(q+16.)/150.);vec2 zq=vec2((p.x-195.)*pr,pr*330.);float gn=fb(zq/30.)*.6+fb(zq/110.+3.)*.4,zk=smoothstep(0.,.3,KR*1.5-gn*.85-.05)*(1.-ak.b*.93);
       float eg=fb(zq/30.+vec2(.05,0.))-fb(zq/30.-vec2(.05,0.));vec3 isi=mix(vec3(.060,.068,.082)*smoothstep(150.,0.,q)+.030+RK*.30*exp(-q/46.),vec3(.80,.83,.88),ACK);
-      float gol=smoothstep(.0,.5,texture(AK,cu-vec2(.0,.035)).b*ic);c=mix(c,isi*(.9+eg*.9)*(1.-gol*.45),zk*.96);a.a*=mix(1.,max(smoothstep(.03,.2,m.g),smoothstep(.15,.6,ak.b)*smoothstep(560.,545.,cu.y*650.)),zk);}
+      float gol=smoothstep(.0,.5,texture(AK,cu-vec2(.0,.035)).b*ic);c=mix(c,isi*(.9+eg*.9)*(1.-gol*.45),zk*.96);}
   }
-  // araç: arkadaki ışık silüeti çizer, camdan geçer, zeminden alta vurur
+  // araç: arkadaki ışık yalnız kenarını ince çizer (rakam araçtan görünmez), zeminden alta vurur
   vec3 ar=L(a.rgb);vec3 isk=RK;float gc=.60+.4*SOC/100.;
   float gv=m.g;vec3 k=ar*mix(.52+.20*smoothstep(330.,190.,p.y),1.,ACK);
-  k+=isk*pow(m.r,1.6)*smoothstep(270.,205.,p.y)*(.25+1.1*rak(vec2(p.x,min(p.y-14.,190.)),3.).b)*gc*.8*(1.-ACK*.7);
+  k+=isk*pow(m.r,1.6)*smoothstep(270.,205.,p.y)*exp(-pow((p.x-215.)/130.,2.))*gc*.26*(1.-ACK*.7);
   float lum=dot(ar,vec3(.3,.55,.15));
-  k+=isk*gv*(lum*.55+.006)*smoothstep(300.,372.,p.y)*.75*(1.-ACK*.6);                                         // zeminden seken
+  k+=isk*gv*(lum*.55+.0008)*smoothstep(300.,372.,p.y)*.5*(1.-ACK*.6);                                         // zeminden seken
   float ph=fract(T*.085)*2.6-.5,bn=exp(-pow((cu.x*.95+m.b*.55-ph)/.050,2.))+.45*exp(-pow((cu.x*.95+m.b*.55-ph+.13)/.022,2.));
   k+=(ar*2.6+vec3(.012))*bn*gv*smoothstep(.02,.16,m.b)*(.75-.45*ACK);                                                // tavandaki ışık şeridi kaportada gezer
   float sul=ISL*(1.-smoothstep(.05,.3,KR));if(sul>.01&&ak.g>.05){                                             // su boncukları ve kapıdan, camdan süzülen yollar
@@ -337,7 +345,7 @@ void main(){vec2 p=(v*EKR-ORG)/KT+vec2(-36.,165.),pe=p;p=vec2(181.05,247.2)+(p-v
     float kp=smoothstep(.90-KR*.95,1.02-KR*.95,ak.r);if(kp>.002){
       float ust=textureLod(AK,cu+vec2(0.,.016),1.).r-textureLod(AK,cu-vec2(0.,.016),1.).r,yn=textureLod(AK,cu+vec2(.007,0.),1.).r-textureLod(AK,cu-vec2(.007,0.),1.).r;
       float dk=dot(L(textureLod(C,cu,3.5).rgb),vec3(.4,.4,.2));float sg=.74+ust*.60-yn*.20+clamp(dk*1.3,0.,.22)+(fb(cu*vec2(440.,216.)/9.)-.5)*.42+(ns(cu*vec2(440.,216.)*1.3)-.5)*.16;sg-=.20*smoothstep(.0,.5,texture(AK,cu-vec2(0.,.05)).r-ak.r*.2)*smoothstep(.22,.42,cu.y);
-      vec3 isi=mix(vec3(.50,.53,.58)*(.50+.50*smoothstep(330.,170.,p.y))+RK*(.05+.8*rak(vec2(p.x,min(p.y-14.,190.)),3.).b)*gc*.30,vec3(.86,.89,.94),ACK);
+      vec3 isi=mix(vec3(.50,.53,.58)*(.50+.50*smoothstep(330.,170.,p.y))+RK*exp(-pow((p.x-215.)/130.,2.))*gc*.10,vec3(.86,.89,.94),ACK);
       c=mix(c,isi*clamp(sg,.35,1.25),kp);}}
   
   c+=isk*SRJ*(1.-KR*.6)*exp(-length((p-vec2(352.,232.))*vec2(1.,1.2))/7.)*(.16+.10*sin(T*2.2));                          // arka çamurluktaki şarj kapağı
@@ -356,7 +364,7 @@ const RENK = { normal: [.03, .62, .72], sarj: [.03, .72, .46], az: [1, .085, .04
 const tg = { soc: 0, hedef: 0, yazi: null, tema: null, rk: null, srj: 0, durum: 'normal', yag: 0, ky: 0, kr: 0, isl: 0 };
 let C = null, yerKutu = null;
 const acikMi = () => document.documentElement.dataset.theme === 'light';
-const aracResmi = () => `img/t10x-sahne${acikMi() ? '-g' : ''}.webp`;
+const aracResmi = () => `img/canli/arac${acikMi() ? '-g' : ''}.webp`;
 // yer: .sahne · soc: araçtan gelen yüzde · durum: normal | sarj | az · zum(): açılışta kameranın uzaklığı
 export function camTak(yer, soc, durum, zum) {
   camGuncelle(soc, durum); tg.zum = zum;

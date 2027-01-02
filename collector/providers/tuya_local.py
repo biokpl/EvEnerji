@@ -150,7 +150,8 @@ class TuyaPlug:
                     res = self.d.turn_on() if on else self.d.turn_off()
                     if isinstance(res, dict) and res.get("Error"):
                         raise RuntimeError(res["Error"])
-                    st = self.d.status()
+                    # çoğu priz yeni durumunu yanıtta bildirir; bildirmezse ayrıca okunur
+                    st = res if isinstance(res, dict) and self.dps["switch"] in (res.get("dps") or {}) else self.d.status()
                     son = (st.get("dps") or {}).get(self.dps["switch"]) if isinstance(st, dict) else None
                     if son is None or bool(son) == on:      # komutu kabul etti; okunamadıysa sonraki ölçüm gösterir
                         self.fails, self.skip_until = 0, 0.0

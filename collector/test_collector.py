@@ -16,7 +16,9 @@ class FakeFB:
         d = self.data
         for p in parts[:-1]:
             d = d.setdefault(p, {})
-        if parts:
+        if parts and val is None:            # Firebase'de boş değer silmektir
+            d.pop(parts[-1], None)
+        elif parts:
             d[parts[-1]] = val
 
     def get(self, path, **_):

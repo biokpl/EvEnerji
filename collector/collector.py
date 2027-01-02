@@ -164,7 +164,7 @@ class Collector:
         self.komut_kilit = threading.Lock()
         self.komut_yerel = threading.local()
         self.komut_islenen = collections.deque(maxlen=200)
-        self.komut_havuz = ThreadPoolExecutor(max_workers=4, thread_name_prefix="komut")
+        self.komut_havuz = ThreadPoolExecutor(max_workers=2, thread_name_prefix="komut")
         self.priz_kilit: dict[str, threading.Lock] = collections.defaultdict(threading.Lock)
         self.son_istek: dict[str, int] = {}              # priz -> en yeni aç/kapa isteğinin zamanı (ms)
         self.son_anahtar: dict[str, tuple[float, Reading]] = {}   # priz -> (ne zaman anahtarlandı, o andaki durum)
@@ -933,9 +933,6 @@ class Collector:
             if time.time() - ts / 1000 > PRIZ_KOMUT_S:
                 return {"msg": "İstek geç ulaştı, uygulanmadı"}
             r = self.execute(did, c["action"], fb)
-            if r.get("ok"):                    # ekran ölçüm turunu beklemesin
-                d = self.live[did]
-                fb.safe(fb.patch, f"live/{did}", {"ok": True, "on": d.on, "w": round(d.w or 0, 1), "a": d.a, "ts": int(time.time())})
             return r
 
     def komut_uygula(self, key, c, fb):
@@ -948,6 +945,7 @@ class Collector:
             if priz:
                 self.son_istek[c["device"]] = max(self.son_istek.get(c["device"], 0), int(c["ts"]))
         res = {"ok": False, "ts": int(time.time() * 1000)}
+        bas = time.time()
         try:
             if not gecerli:
                 res["msg"] = "İmza geçersiz (Ayarlar > Kontrol anahtarı)"
@@ -956,9 +954,14 @@ class Collector:
         except Exception as e:
             res["msg"] = fb.redact(e) if hasattr(fb, "redact") else str(e)
         log.info("Komut %s %s -> %s", c.get("device") if isinstance(c, dict) else c, c.get("action") if isinstance(c, dict) else "",
-                 {**res, "gecen_ms": res["ts"] - int(c["ts"])} if gecerli else res)
-        fb.safe(fb.put, f"command_results/{key}", res)
-        fb.safe(fb.delete, f"commands/{key}")
+                 {**res, "ulasma_ms": res["ts"] - int(c["ts"]), "islem_ms": int((time.time() - bas) * 1000)} if gecerli else res)
+        # Hepsi tek istekte: yavaş ağda her ayrı istek bir saniyeyi bulabiliyor
+        upd = {f"command_results/{key}": res, f"commands/{key}": None}
+        if priz and res.get("ok"):             # ekran ölçüm turunu beklemesin
+            d = self.live[c["device"]]
+            upd.update({f"live/{c['device']}/{k}": v for k, v in
+                        {"ok": True, "on": d.on, "w": round(d.w or 0, 1), "a": d.a, "ts": int(time.time())}.items()})
+        fb.safe(fb.patch, "", upd)
 
     def run_commands(self):
         cmds = self.fb.safe(self.fb.get, "commands") or {}

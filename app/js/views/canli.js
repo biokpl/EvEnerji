@@ -13,8 +13,8 @@ const resimAl = async (src) => { const im = new Image(); im.src = src; await im.
 
 // Bir tuval = bir sahne. Sayfa yeniden çizilince aynı tuval yeni yerine taşınır; animasyon baştan başlamaz.
 class Sahne {
-  constructor(sinif, FS, dosya) {
-    Object.assign(this, { FS, dosya, T: 5 + Math.random() * 20, kal: Math.min(2, devicePixelRatio || 1), yav: 0, z: 0, gorunur: true });
+  constructor(sinif, FS, dosya, ek) {
+    Object.assign(this, { FS, dosya, ek, T: 5 + Math.random() * 20, kal: Math.min(2, devicePixelRatio || 1), yav: 0, z: 0, gorunur: true });
     const cv = this.cv = document.createElement('canvas'); cv.className = sinif; cv.setAttribute('aria-hidden', 'true');
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.hazir = false; this.isaretle(); });
     cv.addEventListener('webglcontextrestored', () => this.kur());
@@ -28,9 +28,10 @@ class Sahne {
       const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; };
       const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, this.FS)); gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
-      gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      this.p = p; gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, 0); this.yer = {}; this.doku = {};
       for (const ad in im) this.yukle(ad, im[ad]);
+      if (this.ek) { const q = this.q = gl.createProgram(); gl.attachShader(q, sh(gl.VERTEX_SHADER, this.ek.VS)); gl.attachShader(q, sh(gl.FRAGMENT_SHADER, this.ek.FS)); gl.linkProgram(q); if (!gl.getProgramParameter(q, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(q)); this.qyer = {}; }
     } catch (e) { console.warn('Canlı sahne açılamadı', e); return; }
     this.hazir = true; if (this.cv.isConnected) { this.boy(); this.cizim(0); this.isaretle(); this.don(); }
   }
@@ -46,6 +47,13 @@ class Sahne {
     const gl = this.gl, u = this.adim(d); gl.viewport(0, 0, this.cv.width, this.cv.height);
     for (const k in u) { const x = u[k]; if (Array.isArray(x)) gl[`uniform${x.length}f`](this.U(k), ...x); else gl.uniform1f(this.U(k), x); }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const e = this.q && this.ek.say(u); if (!e?.length) return;          // ikinci geçiş: yağış taneleri (her biri ayrı dörtgen)
+    gl.useProgram(this.q); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const Q = (k) => (this.qyer[k] ??= gl.getUniformLocation(this.q, k));
+    for (const k of this.ek.alan) { const x = u[k]; if (Array.isArray(x)) gl.uniform2f(Q(k), ...x); else gl.uniform1f(Q(k), x); }
+    gl.uniform2f(Q('EKR'), this.cv.width, this.cv.height); gl.uniform1i(Q('K1'), this.doku.K1.i);
+    for (const [tur, n] of e) { gl.uniform1f(Q('TUR'), tur); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }
+    gl.disable(gl.BLEND); gl.useProgram(this.p);
   }
   isaretle() { const k = this.cv.parentElement; if (k) k.classList.toggle('canli', !!this.hazir); }   // canlı görüntü çizildi: durağan katmanlar gizlenir
   tak(yer) {
@@ -67,7 +75,7 @@ class Sahne {
 
 // ---------------------------------------------------------------- Ev
 const EV = `#version 300 es
-precision highp float;in vec2 v;out vec4 o;uniform sampler2D D,N,BD,BN,KD,KN,K1,K2,Z,Y;uniform float T,GUN,LS,LW,LP,YAG,ISL,SRJ,RZ,FAR,KRT;uniform vec2 BAK;
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D D,N,BD,BN,KD,KN,K1,K2,K3,Z,Y;uniform float T,GUN,LS,LW,LP,YAG,KY,KR,ISL,SRJ,RZ,FAR,KRT;uniform vec2 BAK;
 const vec2 B=vec2(1180.,1430.);const vec3 ORT=vec3(.0185,.025,.0382);
 ${GUR}
 // u: sahne noktası. Gündüz ışığı × yüzey + gece lambalarının payı
@@ -79,9 +87,9 @@ vec3 isikla(vec3 d,vec3 n,vec3 z,vec2 p,float tv){
   float sn=smoothstep(.30,-.25,(p.y-380.+(p.x-500.)*.28)/900.+ (1.-g)*.55-.34);
   vec3 c=d*gok*(1.+al*vec3(.62,.24,-.12)*(sn*1.6-.45));
   // bulut gölgesi ve yaprakların duvarda gezinen gölgesi
-  float bl=fb(p/900.+vec2(T*.035,T*.012));c*=1.-smoothstep(.5,1.,g)*.30*smoothstep(.42,.64,bl)*(1.-YAG);
-  float yp=smoothstep(.47,.62,fb(p/vec2(95.,80.)+vec2(sin(T*.7)*.12*RZ+T*.01,sin(T*.9+1.)*.08*RZ)));c*=1.-g*.20*yp*smoothstep(900.,250.,p.y)*(1.-YAG);
-  c=mix(c,vec3(dot(c,vec3(.25,.6,.15)))*vec3(.60,.68,.80),YAG*.42*smoothstep(0.,.5,g));c*=1.-YAG*.22*g;
+  float gr=max(YAG,KY);float bl=fb(p/900.+vec2(T*.035,T*.012));c*=1.-smoothstep(.5,1.,g)*.30*smoothstep(.42,.64,bl)*(1.-gr);
+  float yp=smoothstep(.47,.62,fb(p/vec2(95.,80.)+vec2(sin(T*.7)*.12*RZ+T*.01,sin(T*.9+1.)*.08*RZ)));c*=1.-g*.20*yp*smoothstep(900.,250.,p.y)*(1.-gr);
+  c=mix(c,vec3(dot(c,vec3(.25,.6,.15)))*vec3(.60,.68,.80),gr*.42*smoothstep(0.,.5,g));c*=1.-(YAG*.22+KY*.08)*g;
   vec3 e=max(n-d*ORT,0.);
   float k1=1.-.05*(ns(vec2(T*5.,1.))-.5)-.03*sin(T*1.7),k2=1.-.05*(ns(vec2(T*4.3,9.))-.5)-.03*sin(T*1.3+2.);
   c+=e*(z.r*LS*k1+z.g*LW*k2+z.b*LP+max(0.,1.-z.r-z.g-z.b)*max(LW,LP));
@@ -109,10 +117,20 @@ vec3 sahne(vec2 p,float lod){
   // kablo
   vec2 ku=(p-vec2(60.,380.))/vec2(400.,780.);float ic=step(0.,ku.x)*step(ku.x,1.)*step(0.,ku.y)*step(ku.y,1.);
   vec4 kd=texture(KD,ku)*ic*SRJ,kn=texture(KN,ku)*ic*SRJ;d=mix(d,kd.rgb,kd.a);n=mix(n,kn.rgb,kn.a);
-  return isikla(L(d),L(n),z,p,k2.b*(1.-bolge*0.));
+  vec3 dl=L(d),nl=L(n);
+  if(KR>.005){                                                   // kar örtüsü: raflar, saksılar, kapı ve zemin; ışığını bulunduğu yerden alır
+    vec3 k3=textureLod(K3,u,lod).rgb;float yz=texture(K1,u).b,kp=smoothstep(.86-KR*.95,1.06-KR*.95,k3.r)*(1.-a),sg=k3.g*1.085;
+    if(yz>.01){float pr=1./max(.12,(p.y-880.)/550.);vec2 q=vec2((p.x-590.)*pr,pr*900.);
+      float gn=fb(q/46.)*.55+fb(q/150.+3.)*.45,iz=0.;             // yolda tekerlek izleri daha ince kar tutar
+      float yv=p.y-(1372.-(p.x-590.)*.02);iz=exp(-yv*yv/190.)+exp(-(yv-46.)*(yv-46.)/260.);iz*=.75+.5*fb(vec2(p.x/60.,p.y/9.));
+      float zk=smoothstep(.0,.30,KR*1.42-gn*.85-iz*.40*(1.-KR*.35)-.06);
+      float eg=fb(q/46.+vec2(.05,.0))-fb(q/46.-vec2(.05,.0))+(fb(q/9.)-.5)*.22+(ns(p*.9)-.5)*.05;
+      sg=mix(sg,(.86+eg*.95)*(.35+k3.b*1.3)*mix(1.,.80,iz*(1.-KR*.5)),zk*yz);kp=max(kp,zk*yz*.97);}
+    kp=max(kp,(bolge==1.?0.:a)*.58*smoothstep(.62-KR*.3,.80-KR*.3,ns(p/5.)*.6+dot(d,vec3(.33))*.55)*smoothstep(0.,.3,KR));
+    const vec3 Y3=vec3(.3,.55,.15);float ia=dot(L(textureLod(BN,u,5.5).rgb),Y3)/max(dot(L(textureLod(BD,u,5.5).rgb),Y3),.06);vec3 is=vec3(1.05,.74,.44)*ia/(1.+ia*1.1);
+    vec3 kr=vec3(.80,.83,.88)*clamp(sg,.35,1.12);dl=mix(dl,kr,kp);nl=mix(nl,kr*is*.85,kp);}
+  return isikla(dl,nl,z,p,k2.b*(1.-bolge*0.));
 }
-float yagmur(vec2 p,float olc,float hiz,float t){p/=olc;p.x+=p.y*.07;float s=floor(p.x);float r=h2(vec2(s,7.));p.y=p.y*.055-t*hiz*(.8+r*.4)-r*19.;float j=floor(p.y),f=fract(p.y),q=h2(vec2(s,j));
-  float x=fract(p.x)-.5-(q-.5)*.6;return step(.62,q)*smoothstep(.09,.0,abs(x))*smoothstep(.0,.25,f)*smoothstep(.62,.35,f);}
 void main(){
   vec2 p=v*B;vec3 c=sahne(p,0.);
   vec2 u=v-BAK*(textureLod(K2,v,1.).g-.38);float zm=texture(K1,u).b;
@@ -122,12 +140,12 @@ void main(){
     float pr=1./max(.12,(p.y-880.)/550.);vec2 zp=vec2((p.x-590.)*pr,pr*900.);
     vec2 dl=vec2(fb(zp/38.)-.5,fb(zp/26.+9.)-.5);
     vec2 hk=vec2(0.);                                            // damla halkaları
-    for(int i=0;i<2;i++){vec2 g=vec2(p.x,p.y*2.3)/(62.+float(i)*37.)+float(i)*3.7,h=floor(g),f=fract(g)-.5;float r=h2(h+float(i)*9.),t=fract(T*(.9+r*.5)+r*7.);f-=(vec2(h2(h+3.),h2(h+5.))-.5)*.45;float d=length(f),w=d-t*.34;hk+=normalize(f+1e-4)*sin(w*62.)*exp(-w*w*900.)*(1.-t)*step(.35,r);}
-    dl+=hk*.30*YAG;
+    for(int i=0;i<2;i++){vec2 g=vec2(p.x,p.y*2.3)/(34.+float(i)*21.)+float(i)*3.7,h=floor(g),f=fract(g)-.5;float r=h2(h+float(i)*9.),t=fract(T*(1.9+r*.9)+r*7.);f-=(vec2(h2(h+3.),h2(h+5.))-.5)*.45;float d=length(f),w=d-t*.34;hk+=normalize(f+1e-4)*sin(w*62.)*exp(-w*w*900.)*(1.-t)*step(.35,r);}
+    dl+=hk*.20*YAG;
     vec3 y=vec3(0.);float gz=.22+.55*smoothstep(.40,.62,fb(zp/120.+4.));
     for(int i=0;i<7;i++){float k=(float(i)-3.)/3.;vec2 q=vec2(p.x+dl.x*26.,y0-uz*(1.75+k*.35)-k*12.+dl.y*70.);y+=sahne(clamp(q,vec2(4.),B-4.),2.5);}
     y/=7.;float fr=mix(.34,.13,clamp(uz/260.,0.,1.));
-    vec3 is=c*mix(1.,.50,ISL);is+=y*(fr+gz*.55)*1.25;c=mix(c,is,zm*ISL);
+    vec3 is=c*mix(1.,.50,ISL);is+=y*(fr+gz*.55)*1.25;c=mix(c,is,zm*ISL*(1.-smoothstep(.15,.6,KR)*.9));
   }
   // şarj: kabloda akan enerji ve çevresine vuran ışık
   vec2 ku=(u*B-vec2(60.,380.))/vec2(400.,780.);if(SRJ>.01&&ku.x>0.&&ku.x<1.&&ku.y>0.&&ku.y<1.){
@@ -140,15 +158,59 @@ void main(){
   float pf=length((u*B-vec2(314.,996.))*vec2(1.,1.1));c+=vec3(.05,.55,.62)*exp(-pf/20.)*SRJ*(.10+.07*sin(T*2.2))*(.4+texture(K2,u).g);
   // lambaların havadaki halesi, yağmurda büyür
   vec2 q=u*B;float h=exp(-length(q-vec2(56.,760.))/70.)+exp(-length(q-vec2(174.,750.))/80.),h3=exp(-length(q-vec2(832.,728.))/80.);
-  c+=vec3(1.,.60,.24)*(h*LS+h3*LW)*(.02+.13*YAG)*(1.-GUN*.8);
-  if(YAG>.01){float is=.10+dot(c,vec3(.3,.5,.2))*.55+ (h*LS+h3*LW)*.9+GUN*.14;
-    float y=yagmur(p,9.,1.5,T)*.35+yagmur(p+31.,15.,1.25,T)*.55+yagmur(p+77.,27.,1.,T)*.7;c+=vec3(.78,.84,.95)*y*is*YAG*.55;
-    c=mix(c,vec3(.30,.34,.40)*(.04+GUN*.9),YAG*.10*(1.-texture(K2,u).g));}
+  c+=vec3(1.,.60,.24)*(h*LS+h3*LW)*(.02+.11*max(YAG,KY))*(1.-GUN*.8);
+  // yağışın perdesi: uzaktaki cephe silikleşir, perde rüzgârla dalgalanır
+  float hv=max(YAG*.8,KY);if(hv>.01){float pr=.55+.9*fb(vec2(p.x/230.+p.y*.0012,p.y/620.-T*mix(1.1,.35,KY)));
+    c=mix(c,vec3(.44,.49,.55)*(.018+GUN*.95)+vec3(1.,.62,.28)*(h*LS+h3*LW)*.16,hv*mix(.10,.17,KY)*pr*(1.15-texture(K2,u).g));}
   c=pow(max(c,0.),vec3(.4545));
   // yazı için üstte, zemine karışmak için altta yumuşak karartma (bugünküyle aynı)
   c*=1.-KRT*exp(-pow(length((v-vec2(.5,.26))/vec2(.42,.17)),2.))*(.55+.45*GUN);
   c+=(h2(gl_FragCoord.xy+fract(T)*61.)-.5)/170.;o=vec4(c,1.);
 }`;
+// Yağış taneleri. Her tane kameradan kendi uzaklığında (1,4–13 m) gerçek hızıyla düşer: yağmur ~7 m/sn, kar ~1 m/sn.
+// Uzaklık; boyu, hızı, bulanıklığı ve saydamlığı belirler. TUR 0 yağmur, 1 yere çarpan damla, 2 kar.
+const TANE = { alan: ['T', 'GUN', 'LS', 'LW', 'YAG', 'KY', 'RZ', 'BAK'],
+  say: (u) => [u.YAG > .01 && [0, Math.round(500 + 2100 * u.YAG)], u.YAG > .01 && u.KR < .5 && [1, Math.round(120 + 380 * u.YAG)], u.KY > .01 && [2, Math.round(500 + 2300 * u.KY)]].filter(Boolean),
+  VS: `#version 300 es
+precision highp float;uniform sampler2D K1;uniform vec2 EKR,BAK;uniform float T,GUN,LS,LW,YAG,KY,RZ,TUR;out vec2 q;out vec4 r;out vec3 s;
+const vec2 B=vec2(1180.,1430.);
+float h1(float n){n=fract(n*.1031+.137);n*=n+33.33;n*=n+n;return fract(n);}
+vec3 isik(vec2 p){float a=exp(-length(p-vec2(56.,760.))/130.)+exp(-length(p-vec2(174.,750.))/150.),b=exp(-length(p-vec2(832.,728.))/150.);
+  return vec3(.60,.66,.74)*(.16+GUN*.9)+vec3(1.,.66,.34)*(a*LS+b*LW)*(1.-GUN)*.95+vec3(.9,.7,.42)*.10*LW*smoothstep(500.,1100.,p.y)*(1.-GUN);}
+void main(){
+  float i=float(gl_InstanceID);q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+  float a=h1(i*1.37+.5),b=h1(i*2.11+9.),c=h1(i*3.73+4.);vec2 p,e,y=vec2(0.,1.);float al;
+  if(TUR==1.){                                                     // sıçrama: yere değen damlanın kısa ömürlü tacı
+    float om=.13+.09*a,t=T/om+b*50.,k=floor(t),f=fract(t);float hx=h1(k*.731+i*7.3),hy=h1(k*1.317+i*3.1);
+    p=vec2(hx*1180.,1126.+304.*hy);float F=1900./mix(11.5,6.2,hy);
+    if(textureLod(K1,p/B,0.).b<.5){gl_Position=vec4(2.,2.,0.,1.);return;}
+    e=vec2(.030,.030)*F*(.55+.6*c);p.y-=e.y*.82;al=(1.-f)*.62*(.5+.5*a)*smoothstep(0.,.25,YAG);s=vec3(f,c,a);p+=BAK*B*(hy*.6);
+    r=vec4(isik(p)*1.15,al);
+  }else{
+    bool kar=TUR==2.;float z=1.4+11.6*pow(a,.46),F=1900./z;         // uzaktakiler çok, yakındakiler az
+    float hz=kar?.75+.65*b:6.2+2.2*b,bo=1430./F,t=T*hz/(bo*1.25)+c*40.,k=floor(t),f=fract(t);
+    float hx=h1(k*.917+i*5.77);float ru=RZ*(.8+.35*sin(T*.37+1.)+.2*sin(T*.9));
+    float eg=kar?ru*.62:ru*.085+.02*(b-.5);
+    float yy=(f*1.25-.125)*bo;float xx=-yy*eg;if(kar)xx+=(sin(T*(1.1+b)+i)*.07+sin(T*(2.3+c*1.4)+i*2.)*.03)*(.6+RZ*.5);
+    p=vec2(mix(-120.,1700.+(kar?500.:0.),hx)+xx*F,yy*F);
+    y=normalize(vec2(-eg,1.));
+    float boy=(kar?.0035*hz:.021*hz)*F*.5,en=(kar?.0055+.0070*c*c:.0009+.0006*c)*F;
+    float bl=abs(1./z-1./10.)*(kar?15.:9.);                          // odak dışı: yakındaki tane geniş ve soluk
+    float px=.62*B.y/EKR.y,g=max(en,px)+bl;
+    al=kar?min(1.,en*en/(g*g)*2.1+.06)*.95:min(1.,en/g*2.1+.04)*.50;if(kar)al*=smoothstep(1.,1.25,z);
+    e=vec2(g,boy+g);r=vec4(isik(p)*(kar?1.4:1.15),al*(.55+.45*b)*smoothstep(0.,.2,kar?KY:YAG));
+    s=vec3(e.y/e.x,en/g,kar?1.:0.);p+=BAK*B*(.55/z*2.);
+  }
+  vec2 d=p+vec2(y.y,-y.x)*q.x*e.x+y*q.y*e.y;gl_Position=vec4(d.x/B.x*2.-1.,1.-d.y/B.y*2.,0.,1.);
+}`,
+  FS: `#version 300 es
+precision highp float;in vec2 q;in vec4 r;in vec3 s;uniform float TUR;out vec4 o;
+void main(){float a;
+  if(TUR==1.){vec2 k=vec2(q.x,-q.y);a=0.;                          // k.y yukarı: dipte yassı halka, üstte 4 küçük damla
+    float h=length(vec2(k.x,(k.y+.82)*3.2))-(.16+.62*s.x);a+=exp(-h*h*150.)*.5*(1.-s.x);
+    for(int i=0;i<4;i++){float f=float(i),w=(f-1.5)*.42+(s.y-.5)*.3,yk=(1.1+.5*fract(s.z*7.+f*.37))*s.x*(1.-s.x*.95)*1.9-.82;a+=exp(-dot(k-vec2(w*s.x*1.4,yk),k-vec2(w*s.x*1.4,yk))*190.);}
+  }else{float n=s.x,y=max(0.,abs(q.y)*n-(n-1.));float d=length(vec2(q.x,y));if(s.z>.5)d*=1.+.055*sin(atan(q.y,q.x)*3.+r.a*40.)+.045*sin(atan(q.y,q.x)*5.+r.a*90.);a=smoothstep(1.,mix(.0,.45,s.y),d);a*=a;if(s.z<.5)a*=smoothstep(1.,.35,abs(q.y));}
+  a=clamp(a*r.a,0.,1.);o=vec4(pow(r.rgb,vec3(.4545))*a,a);}` };
 // Güneş: 1 gündüz, 0 gece. Batıştan 75 dk önce alçalmaya başlar, 50 dk sonra hava tam kararır (doğuşta tersi).
 // Tema elle çevrildiyse sahne ona uyar: düğmeye basınca gün gözünün önünde batar ya da doğar.
 export function gunIsigi(ms = Date.now()) {
@@ -157,27 +219,29 @@ export function gunIsigi(ms = Date.now()) {
   const acik = document.documentElement.dataset.theme === 'light';
   return acik ? (g < 0.25 ? 1 : g) : (g > 0.6 ? 0 : g);
 }
-// Gerçek hava (status/hava, Pi 10 dk'da bir İstanbul için okur): yağmurun şiddeti, yağmurdan sonra bir saat kuruyan zemin, rüzgâr.
+// Gerçek hava (status/hava, Pi 10 dk'da bir İstanbul için okur): yağmurun ve karın şiddeti, yerdeki kar, yağmurdan sonra bir saat kuruyan zemin, rüzgâr.
 // Bilgi 45 dakikadan eskiyse hava bilinmiyor sayılır: kuru ve hafif rüzgârlı.
 export function havaSahne(h, simdi = Date.now() / 1000) {
-  if (!h || !(simdi - h.ts < 45 * 60)) return { yag: 0, isl: 0, rz: 1 };
-  return { yag: h.yagmur ? Math.min(1, 0.45 + (h.mm || 0) * 0.5) : 0, isl: h.yagmur ? 1 : h.islak ? Math.max(0, 1 - (simdi - h.islak) / 3600) : 0,
+  if (!h || !(simdi - h.ts < 45 * 60)) return { yag: 0, ky: 0, kr: 0, isl: 0, rz: 1 };
+  const kr = h.yerde > 0.004 ? Math.min(1, 0.35 + h.yerde * 9) : 0;               // yerde: kar kalınlığı (m)
+  return { yag: h.yagmur ? Math.min(1, 0.35 + (h.mm || 0) * 0.5) : 0, ky: h.kar ? Math.min(1, 0.45 + (h.kar_cm || 0) * 1.6) : 0, kr: h.kar ? Math.max(0.3, kr) : kr,
+    isl: h.yagmur ? 1 : h.kar || kr ? 0.6 : h.islak ? Math.max(0, 1 - (simdi - h.islak) / 3600) : 0,
     rz: Math.max(0.6, Math.min(1.9, 0.6 + (h.ruz || 0) / 30)) };
 }
-const ev = { srj: 0, sarj: false, g: null, bx: 0, tut: null, hava: null, yag: 0, isl: 0, rz: 1 };
+const ev = { srj: 0, sarj: false, g: null, bx: 0, tut: null, hava: null, yag: 0, ky: 0, kr: 0, isl: 0, rz: 1 };
 let E = null;
 export function evTak(yer, sarj, hava) {
   ev.sarj = sarj; ev.hava = hava;
   if (!E) {
-    E = new Sahne('ps-canli', EV, () => ({ D: 'img/ev-gunduz.webp', N: 'img/ev-sahne.webp', BD: 'img/canli/bos-gunduz.webp', BN: 'img/canli/bos-gece.webp', KD: 'img/canli/kablo-gunduz.webp', KN: 'img/canli/kablo-gece.webp', K1: 'img/canli/kat.webp', K2: 'img/canli/kat2.webp', Z: 'img/canli/bolge.webp', Y: 'img/canli/yol.webp' }));
+    E = new Sahne('ps-canli', EV, () => ({ D: 'img/ev-gunduz.webp', N: 'img/ev-sahne.webp', BD: 'img/canli/bos-gunduz.webp', BN: 'img/canli/bos-gece.webp', KD: 'img/canli/kablo-gunduz.webp', KN: 'img/canli/kablo-gece.webp', K1: 'img/canli/kat.webp', K2: 'img/canli/kat2.webp', K3: 'img/canli/kar.webp', Z: 'img/canli/bolge.webp', Y: 'img/canli/yol.webp' }), TANE);
     E.adim = (d) => {
       const hr = motionOK(); if (hr) E.T += d;
       const h = gunIsigi(); ev.g = ev.g == null || !hr ? h : Math.abs(h - ev.g) < 0.002 ? h : ev.g + Math.sign(h - ev.g) * Math.min(Math.abs(h - ev.g), d * 0.34);
       ev.srj = d && hr ? YUMUSAK(ev.srj, ev.sarj ? 1 : 0, d, 2) : ev.sarj ? 1 : 0; if (!ev.tut) ev.bx *= Math.exp(-d * 1.6);
-      const w = havaSahne(ev.hava), ge = d && hr;
-      for (const [k, hiz] of [['yag', .8], ['isl', w.isl > ev.isl ? .5 : .15], ['rz', .4]]) ev[k] = ge ? YUMUSAK(ev[k], w[k], d, hiz) : w[k];
+      const w = havaSahne(ev.hava), ge = d && hr && (ev.belli || !ev.hava); if (ev.hava) ev.belli = true;   // ilk bilgi hemen yerleşir, sonraki değişimler yavaşça
+      for (const [k, hiz] of [['yag', .8], ['ky', .8], ['kr', .25], ['isl', w.isl > ev.isl ? .5 : .15], ['rz', .4]]) ev[k] = ge ? YUMUSAK(ev[k], w[k], d, hiz) : w[k];
       const T = E.T, g = ev.g;
-      return { T, GUN: g, LS: aralik(.34, .26, g), LW: aralik(.30, .22, g), LP: aralik(.24, .12, g), YAG: ev.yag, ISL: ev.isl, SRJ: ev.srj, RZ: ev.rz, KRT: acikMi() ? 0 : .34, FAR: ((T / 17 + .1) % 1) * 1.3, BAK: [ev.bx * .034 + .0035 * Math.sin(T * .23), .002 * Math.sin(T * .31)] };
+      return { T, GUN: g, LS: aralik(.34, .26, g), LW: aralik(.30, .22, g), LP: aralik(.24, .12, g), YAG: ev.yag, KY: ev.ky, KR: ev.kr, ISL: ev.isl, SRJ: ev.srj, RZ: ev.rz, KRT: acikMi() ? 0 : .34, FAR: ((T / 17 + .1) % 1) * 1.3, BAK: [ev.bx * .034 + .0035 * Math.sin(T * .23), .002 * Math.sin(T * .31)] };
     };
     const cv = E.cv, birak = () => { ev.tut = null; };               // parmakla sağa sola: yakındaki saksılar duvardan ayrı kayar
     cv.addEventListener('pointerdown', (e) => { ev.tut = [e.clientX, ev.bx]; });

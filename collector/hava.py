@@ -10,21 +10,25 @@ import requests
 
 log = logging.getLogger("hava")
 URL = ("https://api.open-meteo.com/v1/forecast?latitude=41.01&longitude=28.97"
-       "&current=temperature_2m,rain,showers,weather_code,wind_speed_10m")
+       "&current=temperature_2m,rain,showers,snowfall,snow_depth,weather_code,wind_speed_10m")
 ARALIK_S = 600
-# WMO kodları: çisenti, yağmur, sağanak, gök gürültülü (kar: 71-77, 85, 86 yağmur sayılmaz)
+# WMO kodları: çisenti, yağmur, sağanak, gök gürültülü 
 YAGMUR = {51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99}
+KAR = {71, 73, 75, 77, 85, 86}
 
 
 def coz(js: dict, now: float, onceki: dict | None) -> dict:
-    """Servis yanıtı → {ts, t, kod, mm, yagmur, ruz, islak}. islak: son yağmurun görüldüğü an (yer bir süre ıslak kalır)."""
+    """Servis yanıtı → {ts, t, kod, mm, yagmur, kar, kar_cm, yerde, ruz, islak}. kar_cm: yağan, yerde: birikmiş kar (m). islak: son yağmurun görüldüğü an (yer bir süre ıslak kalır)."""
     c = js["current"]
     mm = float(c.get("rain") or 0) + float(c.get("showers") or 0)
     kod = int(c["weather_code"])
     yagmur = mm > 0 or kod in YAGMUR
+    kar_cm = float(c.get("snowfall") or 0)
+    kar = kar_cm > 0 or kod in KAR
     islak = int(now) if yagmur else (onceki or {}).get("islak")
     out = {"ts": int(now), "t": float(c["temperature_2m"]), "kod": kod, "mm": round(mm, 2),
-           "yagmur": yagmur, "ruz": float(c.get("wind_speed_10m") or 0)}
+           "yagmur": yagmur, "kar": kar, "kar_cm": round(kar_cm, 2), "yerde": round(float(c.get("snow_depth") or 0), 3),
+           "ruz": float(c.get("wind_speed_10m") or 0)}
     if islak:
         out["islak"] = islak
     return out

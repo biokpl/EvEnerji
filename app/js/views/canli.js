@@ -157,18 +157,27 @@ export function gunIsigi(ms = Date.now()) {
   const acik = document.documentElement.dataset.theme === 'light';
   return acik ? (g < 0.25 ? 1 : g) : (g > 0.6 ? 0 : g);
 }
-const ev = { srj: 0, sarj: false, g: null, bx: 0, tut: null };
+// Gerçek hava (status/hava, Pi 10 dk'da bir İstanbul için okur): yağmurun şiddeti, yağmurdan sonra bir saat kuruyan zemin, rüzgâr.
+// Bilgi 45 dakikadan eskiyse hava bilinmiyor sayılır: kuru ve hafif rüzgârlı.
+export function havaSahne(h, simdi = Date.now() / 1000) {
+  if (!h || !(simdi - h.ts < 45 * 60)) return { yag: 0, isl: 0, rz: 1 };
+  return { yag: h.yagmur ? Math.min(1, 0.45 + (h.mm || 0) * 0.5) : 0, isl: h.yagmur ? 1 : h.islak ? Math.max(0, 1 - (simdi - h.islak) / 3600) : 0,
+    rz: Math.max(0.6, Math.min(1.9, 0.6 + (h.ruz || 0) / 30)) };
+}
+const ev = { srj: 0, sarj: false, g: null, bx: 0, tut: null, hava: null, yag: 0, isl: 0, rz: 1 };
 let E = null;
-export function evTak(yer, sarj) {
-  ev.sarj = sarj;
+export function evTak(yer, sarj, hava) {
+  ev.sarj = sarj; ev.hava = hava;
   if (!E) {
     E = new Sahne('ps-canli', EV, () => ({ D: 'img/ev-gunduz.webp', N: 'img/ev-sahne.webp', BD: 'img/canli/bos-gunduz.webp', BN: 'img/canli/bos-gece.webp', KD: 'img/canli/kablo-gunduz.webp', KN: 'img/canli/kablo-gece.webp', K1: 'img/canli/kat.webp', K2: 'img/canli/kat2.webp', Z: 'img/canli/bolge.webp', Y: 'img/canli/yol.webp' }));
     E.adim = (d) => {
       const hr = motionOK(); if (hr) E.T += d;
       const h = gunIsigi(); ev.g = ev.g == null || !hr ? h : Math.abs(h - ev.g) < 0.002 ? h : ev.g + Math.sign(h - ev.g) * Math.min(Math.abs(h - ev.g), d * 0.34);
       ev.srj = d && hr ? YUMUSAK(ev.srj, ev.sarj ? 1 : 0, d, 2) : ev.sarj ? 1 : 0; if (!ev.tut) ev.bx *= Math.exp(-d * 1.6);
+      const w = havaSahne(ev.hava), ge = d && hr;
+      for (const [k, hiz] of [['yag', .8], ['isl', w.isl > ev.isl ? .5 : .15], ['rz', .4]]) ev[k] = ge ? YUMUSAK(ev[k], w[k], d, hiz) : w[k];
       const T = E.T, g = ev.g;
-      return { T, GUN: g, LS: aralik(.34, .26, g), LW: aralik(.30, .22, g), LP: aralik(.24, .12, g), YAG: 0, ISL: 0, SRJ: ev.srj, RZ: 1, KRT: acikMi() ? 0 : .34, FAR: ((T / 17 + .1) % 1) * 1.3, BAK: [ev.bx * .034 + .0035 * Math.sin(T * .23), .002 * Math.sin(T * .31)] };
+      return { T, GUN: g, LS: aralik(.34, .26, g), LW: aralik(.30, .22, g), LP: aralik(.24, .12, g), YAG: ev.yag, ISL: ev.isl, SRJ: ev.srj, RZ: ev.rz, KRT: acikMi() ? 0 : .34, FAR: ((T / 17 + .1) % 1) * 1.3, BAK: [ev.bx * .034 + .0035 * Math.sin(T * .23), .002 * Math.sin(T * .31)] };
     };
     const cv = E.cv, birak = () => { ev.tut = null; };               // parmakla sağa sola: yakındaki saksılar duvardan ayrı kayar
     cv.addEventListener('pointerdown', (e) => { ev.tut = [e.clientX, ev.bx]; });
@@ -177,7 +186,7 @@ export function evTak(yer, sarj) {
   }
   E.tak(yer);
 }
-export const evGuncelle = (sarj) => { ev.sarj = sarj; };
+export const evGuncelle = (sarj, hava) => { ev.sarj = sarj; ev.hava = hava; };
 
 // ---------------------------------------------------------------- Togg: cam rakam
 const CAM = `#version 300 es

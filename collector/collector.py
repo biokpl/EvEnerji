@@ -43,6 +43,7 @@ from pathlib import Path
 import requests
 
 from arac import AracTakip
+from hava import HavaSimdi
 from fb import FB
 from klima import Klima
 from kesinti import NEDEN, KesintiTakip, acilis, sure_yaz
@@ -177,6 +178,7 @@ class Collector:
         self.arac = AracTakip(FB(self.cfg["firebase_url"], self.cfg.get("base_path", ""), self.cfg.get("firebase_secret", "")),
                               self.ntfy)
         self.klima = self.klima_kur()
+        self.hava = HavaSimdi(self.state.get("hava"))
         self.t_flush = self.t_meta = self.t_cmd = self.t_disc = 0.0
         self.running = True
 
@@ -816,6 +818,9 @@ class Collector:
                 upd[f"sessions/{did}/{a['id']}/peak_w"] = a["peak_w"]
         upd["status"] = {"ts": int(now), "devices": len(self.providers),
                          "host": os.uname().nodename if hasattr(os, "uname") else "pc"}
+        self.hava.tazele(now)
+        if self.hava.son:
+            upd["status"]["hava"] = self.state["hava"] = self.hava.son
         self.fb.safe(self.fb.patch, "", upd)
         save_json(STATE_FILE, self.state)
         self.check_limits()

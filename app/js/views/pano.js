@@ -236,7 +236,7 @@ export function renderPano(el, M, app) {
     ${kazanc(M)}
     ${uyari.length ? `<section class="card"><h2>Bilmen gerekenler</h2><div class="uylar">${uyari.join('')}</div></section>` : ''}`;
 
-  evTak(el.querySelector('[data-ps]'), akis(M).sarj);
+  evTak(el.querySelector('[data-ps]'), akis(M).sarj, M.raw?.status?.hava);
   el.querySelectorAll('[data-go]').forEach((k) => k.addEventListener('click', () => app.go(k.dataset.go)));
 
   if (M.home) {
@@ -270,7 +270,7 @@ export function updatePano(el, M) {
   if (M.home) { set('todayHome', num(M.todayHome, 1)); set('todayTl', tl(M.todayHome * M.priceNow, 0)); }
   set('ayTl', num(M.monthTlNow));
   const bar = el.querySelector('[data-live-bar="ay"]'); if (bar) bar.style.width = `${ayOran(M)}%`;
-  el.querySelector('[data-ps]')?.classList.toggle('sarj', f.sarj); evGuncelle(f.sarj);
+  el.querySelector('[data-ps]')?.classList.toggle('sarj', f.sarj); evGuncelle(f.sarj, M.raw?.status?.hava);
   const slot = el.querySelector('[data-slot="charge"]');
   if (slot) slot.innerHTML = chargeCard(M);
 }
